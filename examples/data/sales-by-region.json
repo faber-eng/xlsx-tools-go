@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "region": "Jakarta",
+    "branch_count": 4,
+    "branch": "Sudirman",
+    "q1": 274000000,
+    "q2": 222000000,
+    "q3": 312000000,
+    "q4": 266000000
+  },
+  {
+    "id": 2,
+    "region": "Jakarta",
+    "branch_count": 4,
+    "branch": "Kemang",
+    "q1": 163000000,
+    "q2": 269000000,
+    "q3": 261000000,
+    "q4": 187000000
+  },
+  {
+    "id": 3,
+    "region": "Jakarta",
+    "branch_count": 4,
+    "branch": "Kelapa Gading",
+    "q1": 216000000,
+    "q2": 116000000,
+    "q3": 391000000,
+    "q4": 167000000
+  },
+  {
+    "id": 4,
+    "region": "Jakarta",
+    "branch_count": 4,
+    "branch": "Puri",
+    "q1": 353000000,
+    "q2": 205000000,
+    "q3": 163000000,
+    "q4": 316000000
+  },
+  {
+    "id": 5,
+    "region": "Surabaya",
+    "branch_count": 2,
+    "branch": "Darmo",
+    "q1": 274000000,
+    "q2": 218000000,
+    "q3": 365000000,
+    "q4": 192000000
+  },
+  {
+    "id": 6,
+    "region": "Surabaya",
+    "branch_count": 2,
+    "branch": "Rungkut",
+    "q1": 246000000,
+    "q2": 108000000,
+    "q3": 197000000,
+    "q4": 96000000
+  },
+  {
+    "id": 7,
+    "region": "Bandung",
+    "branch_count": 3,
+    "branch": "Dago",
+    "q1": 241000000,
+    "q2": 285000000,
+    "q3": 217000000,
+    "q4": 113000000
+  },
+  {
+    "id": 8,
+    "region": "Bandung",
+    "branch_count": 3,
+    "branch": "Buah Batu",
+    "q1": 188000000,
+    "q2": 370000000,
+    "q3": 241000000,
+    "q4": 188000000
+  },
+  {
+    "id": 9,
+    "region": "Bandung",
+    "branch_count": 3,
+    "branch": "Pasteur",
+    "q1": 335000000,
+    "q2": 282000000,
+    "q3": 314000000,
+    "q4": 153000000
+  }
+]

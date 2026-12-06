@@ -1,0 +1,80 @@
+package xlsx
+
+import (
+	"regexp"
+	"strconv"
+	"testing"
+)
+
+var (
+	referenceDatePattern   = regexp.MustCompile(`(?i)^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?(Z|[+-]\d{2}:?\d{2})?$`)
+	referenceNumberPattern = regexp.MustCompile(`^-?(0|[1-9]\d*)(\.\d+)?$`)
+)
+
+func dateCandidates() []string {
+	dates := []string{"2026-12-05", "2026-1-05", "202-12-05", "2026/12/05", "2026-12-5", ""}
+	clocks := []string{"", "T14:30", "t14:30", " 14:30", "T14:30:15", "T14:30:15.1", "T14:30:15.123456", "T14:30:15.", "T14:3", "T14:30:", "T1430", "X14:30"}
+	zones := []string{"", "Z", "z", "+07:00", "-0130", "+07:", "+7:00", "+07:0", "Zx", " "}
+	var candidates []string
+	for _, date := range dates {
+		for _, clock := range clocks {
+			for _, zone := range zones {
+				candidates = append(candidates, date+clock+zone)
+			}
+		}
+	}
+	return candidates
+}
+
+func referenceDate(text string) (dateParts, bool) {
+	match := referenceDatePattern.FindStringSubmatch(text)
+	if match == nil {
+		return dateParts{}, false
+	}
+	number := func(value string) int {
+		parsed, _ := strconv.Atoi(value)
+		return parsed
+	}
+	milliseconds := match[7]
+	for len(milliseconds) < 3 {
+		milliseconds += "0"
+	}
+	return dateParts{
+		year: number(match[1]), month: number(match[2]), day: number(match[3]),
+		hours: number(match[4]), minutes: number(match[5]), seconds: number(match[6]),
+		milliseconds: number(milliseconds),
+	}, true
+}
+
+func TestScanISODateMatchesTheReferencePattern(t *testing.T) {
+	for _, candidate := range dateCandidates() {
+		wantParts, wantValid := referenceDate(candidate)
+		gotParts, _, _, gotValid := scanISODate(candidate)
+		if gotValid != wantValid {
+			t.Errorf("%q: want valid %v, got %v", candidate, wantValid, gotValid)
+			continue
+		}
+		if wantValid && gotParts != wantParts {
+			t.Errorf("%q: want %+v, got %+v", candidate, wantParts, gotParts)
+		}
+	}
+}
+
+func TestScanISODateOffsets(t *testing.T) {
+	cases := map[string]int{"2026-12-05T10:00Z": 0, "2026-12-05T10:00+07:00": 25200, "2026-12-05T10:00-0130": -5400}
+	for text, want := range cases {
+		_, got, hasOffset, valid := scanISODate(text)
+		if !valid || !hasOffset || got != want {
+			t.Errorf("%q: want offset %d, got %d (offset %v, valid %v)", text, want, got, hasOffset, valid)
+		}
+	}
+}
+
+func TestIsPlainNumberMatchesTheReferencePattern(t *testing.T) {
+	candidates := []string{"0", "-0", "00", "01", "10", "-12", "1.5", "1.", ".5", "-", "", "0.0", "1e5", "+1", "12a", "1.2.3", "-0.25", "9876543210"}
+	for _, candidate := range candidates {
+		if got, want := isPlainNumber(candidate), referenceNumberPattern.MatchString(candidate); got != want {
+			t.Errorf("%q: want %v, got %v", candidate, want, got)
+		}
+	}
+}

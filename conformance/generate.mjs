@@ -1,0 +1,84 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { Writable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
+import { unzipSync } from 'fflate'
+import { convertToBuffer, createXlsxWriter } from '@faber-eng/xlsx-tools'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
+const cases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
+
+function toValue(value) {
+    if (value !== null && typeof value === 'object' && 'date' in value) return new Date(value.date)
+    return value
+}
+
+function toCell(cell) {
+    const value = 'repeat' in cell ? cell.repeat.repeat(cell.times) : toValue(cell.value)
+    return { value, type: cell.type, colspan: cell.colspan, rowspan: cell.rowspan, style: cell.style }
+}
+
+function toRows(rows) {
+    const result = []
+    for (const row of rows) {
+        const cells = []
+        for (const cell of row.cells) cells.push(toCell(cell))
+        result.push({ cells, header: row.header })
+    }
+    return result
+}
+
+function collector() {
+    const chunks = []
+    const stream = new Writable({
+        write(chunk, encoding, done) {
+            chunks.push(chunk)
+            done()
+        },
+    })
+    return { stream, bytes: () => Buffer.concat(chunks) }
+}
+
+async function runStep(writer, step) {
+    if (step.call === 'header') return writer.writeHeader(step.html ?? toRows(step.rows))
+    if (step.call === 'chunk') return writer.writeChunk(step.html)
+    if (step.call === 'rows') return writer.writeRows(toRows(step.rows))
+    if (step.call === 'addSheet') return writer.addSheet(step.name, { position: step.position, expectedRows: step.expectedRows })
+    throw new Error(`Unknown step: ${step.call}`)
+}
+
+async function runCase(testCase) {
+    const options = testCase.options ?? {}
+    const steps = testCase.steps
+    if (steps.length === 1 && steps[0].call === 'convert') {
+        return convertToBuffer(steps[0].html, options)
+    }
+    const output = collector()
+    const writer = createXlsxWriter(output.stream, options)
+    for (const step of steps) await runStep(writer, step)
+    await writer.end()
+    await new Promise(resolve => output.stream.end(resolve))
+    return output.bytes()
+}
+
+function writeParts(directory, bytes) {
+    const parts = unzipSync(new Uint8Array(bytes))
+    for (const [path, content] of Object.entries(parts)) {
+        const target = join(directory, path)
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, content)
+    }
+}
+
+for (const testCase of cases) {
+    const directory = join(root, testCase.name)
+    rmSync(directory, { recursive: true, force: true })
+    mkdirSync(directory, { recursive: true })
+    try {
+        writeParts(directory, await runCase(testCase))
+    } catch (error) {
+        const name = error?.cause?.name ?? error?.name
+        writeFileSync(join(directory, 'error.txt'), `${name}\n`)
+    }
+    console.log(testCase.name)
+}

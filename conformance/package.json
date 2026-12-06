@@ -1,0 +1,12 @@
+{
+  "name": "xlsx-tools-go-conformance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "dependencies": {
+    "@faber-eng/xlsx-tools": "0.8.0",
+    "fflate": "^0.8.2"
+  }
+}

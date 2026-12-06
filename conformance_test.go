@@ -1,0 +1,288 @@
+package xlsx
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+type conformanceCell struct {
+	Value   json.RawMessage `json:"value"`
+	Repeat  string          `json:"repeat"`
+	Times   int             `json:"times"`
+	Type    CellType        `json:"type"`
+	Colspan int             `json:"colspan"`
+	Rowspan int             `json:"rowspan"`
+	Style   Style           `json:"style"`
+}
+
+type conformanceRow struct {
+	Cells  []conformanceCell `json:"cells"`
+	Header bool              `json:"header"`
+}
+
+type conformanceStep struct {
+	Call     string           `json:"call"`
+	HTML     *string          `json:"html"`
+	Rows     []conformanceRow `json:"rows"`
+	Name     string           `json:"name"`
+	Position *int             `json:"position"`
+}
+
+type conformanceOptions struct {
+	SheetName       string `json:"sheetName"`
+	WidthSampleRows int    `json:"widthSampleRows"`
+	ExpectedRows    int    `json:"expectedRows"`
+	MaxRows         int    `json:"maxRows"`
+	DetectNumbers   bool   `json:"detectNumbers"`
+	DateTimeZone    string `json:"dateTimeZone"`
+}
+
+type conformanceCase struct {
+	Name    string             `json:"name"`
+	Options conformanceOptions `json:"options"`
+	Error   string             `json:"error"`
+	Steps   []conformanceStep  `json:"steps"`
+}
+
+func loadConformanceCases(t *testing.T) []conformanceCase {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join("testdata", "conformance", "cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []conformanceCase
+	if err := json.Unmarshal(content, &cases); err != nil {
+		t.Fatal(err)
+	}
+	return cases
+}
+
+func (o conformanceOptions) toOptions() Options {
+	options := Options{
+		SheetName:       o.SheetName,
+		WidthSampleRows: o.WidthSampleRows,
+		ExpectedRows:    o.ExpectedRows,
+		MaxRows:         o.MaxRows,
+		DetectNumbers:   o.DetectNumbers,
+	}
+	if o.DateTimeZone == "utc" {
+		options.Location = time.UTC
+	}
+	return options
+}
+
+func decodeConformanceValue(raw json.RawMessage) (Value, error) {
+	var decoded any
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			return Value{}, err
+		}
+	}
+	switch value := decoded.(type) {
+	case nil:
+		return Empty(), nil
+	case bool:
+		return Bool(value), nil
+	case float64:
+		return Number(value), nil
+	case string:
+		return Text(value), nil
+	case map[string]any:
+		return decodeConformanceDate(value)
+	}
+	return Value{}, fmt.Errorf("unsupported value %s", raw)
+}
+
+func decodeConformanceDate(value map[string]any) (Value, error) {
+	text, isText := value["date"].(string)
+	if !isText {
+		return Value{}, fmt.Errorf("unsupported object value %v", value)
+	}
+	moment, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return Value{}, err
+	}
+	return Date(moment), nil
+}
+
+func (c conformanceCell) toCell() (Cell, error) {
+	cell := Cell{Type: c.Type, Colspan: c.Colspan, Rowspan: c.Rowspan, Style: c.Style}
+	if c.Repeat != "" {
+		cell.Value = Text(strings.Repeat(c.Repeat, c.Times))
+		return cell, nil
+	}
+	value, err := decodeConformanceValue(c.Value)
+	cell.Value = value
+	return cell, err
+}
+
+func toConformanceRows(input []conformanceRow) ([]Row, error) {
+	rows := make([]Row, 0, len(input))
+	for _, inputRow := range input {
+		row := Row{Header: inputRow.Header}
+		for _, inputCell := range inputRow.Cells {
+			cell, err := inputCell.toCell()
+			if err != nil {
+				return nil, err
+			}
+			row.Cells = append(row.Cells, cell)
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+func runConformanceStep(writer *Writer, step conformanceStep) error {
+	rows, err := toConformanceRows(step.Rows)
+	if err != nil {
+		return err
+	}
+	switch step.Call {
+	case "header":
+		if step.HTML != nil {
+			return writer.WriteHeader(*step.HTML)
+		}
+		return writer.WriteHeaderRows(rows)
+	case "chunk":
+		return writer.WriteChunk(*step.HTML)
+	case "rows":
+		return writer.WriteRows(rows)
+	case "addSheet":
+		var options []SheetOption
+		if step.Position != nil {
+			options = append(options, AtPosition(*step.Position))
+		}
+		return writer.AddSheet(step.Name, options...)
+	}
+	return fmt.Errorf("unknown step %q", step.Call)
+}
+
+func runConformanceCase(testCase conformanceCase) ([]byte, error) {
+	var output bytes.Buffer
+	options := testCase.Options.toOptions()
+	if len(testCase.Steps) == 1 && testCase.Steps[0].Call == "convert" {
+		err := Convert(&output, *testCase.Steps[0].HTML, options)
+		return output.Bytes(), err
+	}
+	writer, err := NewWriter(&output, options)
+	if err != nil {
+		return nil, err
+	}
+	for _, step := range testCase.Steps {
+		if err := runConformanceStep(writer, step); err != nil {
+			return nil, err
+		}
+	}
+	_, err = writer.Close()
+	return output.Bytes(), err
+}
+
+func unzipParts(t *testing.T, content []byte) map[string][]byte {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := make(map[string][]byte)
+	for _, file := range archive.File {
+		reader, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts[file.Name], err = io.ReadAll(reader)
+		reader.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return parts
+}
+
+func readExpectedParts(t *testing.T, directory string) map[string][]byte {
+	t.Helper()
+	parts := make(map[string][]byte)
+	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		relative, err := filepath.Rel(directory, path)
+		if err != nil {
+			return err
+		}
+		parts[filepath.ToSlash(relative)], err = os.ReadFile(path)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parts
+}
+
+func sortedKeys(parts map[string][]byte) []string {
+	keys := make([]string, 0, len(parts))
+	for key := range parts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func firstDifference(want, got []byte) int {
+	for index := range min(len(want), len(got)) {
+		if want[index] != got[index] {
+			return index
+		}
+	}
+	return min(len(want), len(got))
+}
+
+func excerpt(content []byte, at int) string {
+	start := max(0, at-80)
+	end := min(len(content), at+80)
+	return string(content[start:end])
+}
+
+func comparePart(t *testing.T, name string, want, got []byte) {
+	t.Helper()
+	if bytes.Equal(want, got) {
+		return
+	}
+	at := firstDifference(want, got)
+	t.Errorf("%s differs at byte %d\nwant: %s\ngot:  %s", name, at, excerpt(want, at), excerpt(got, at))
+}
+
+func TestConformance(t *testing.T) {
+	for _, testCase := range loadConformanceCases(t) {
+		t.Run(testCase.Name, func(t *testing.T) {
+			content, err := runConformanceCase(testCase)
+			if testCase.Error != "" {
+				if !errors.Is(err, ErrSheetRowLimit) {
+					t.Fatalf("want %s, got %v", testCase.Error, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := readExpectedParts(t, filepath.Join("testdata", "conformance", testCase.Name))
+			got := unzipParts(t, content)
+			if wantNames, gotNames := sortedKeys(want), sortedKeys(got); strings.Join(wantNames, ",") != strings.Join(gotNames, ",") {
+				t.Fatalf("parts differ\nwant: %v\ngot:  %v", wantNames, gotNames)
+			}
+			for _, name := range sortedKeys(want) {
+				comparePart(t, name, want[name], got[name])
+			}
+		})
+	}
+}

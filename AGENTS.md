@@ -1,0 +1,45 @@
+# Instructions for AI agents
+
+This file tells AI coding agents how to work in this repository. The README documents the public API.
+
+## Commands
+
+```sh
+go test -race ./...
+go vet ./...
+gofmt -l .
+go mod tidy
+go test -run '^$' -bench Export -benchmem
+```
+
+Run the first four commands before each commit. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+
+## Structure
+
+| File | Function |
+|---|---|
+| `writer.go` | The public writer: `NewWriter`, `CreateFile`, `Options`, `AddSheet`, `Close`, `Abort`, `Escape`. |
+| `convert.go` | `Convert`: all tables in one HTML string to one sheet. |
+| `workbook.go` | Writes the sheet XML row by row into a zip. Column widths, row heights, merges, the row limit. |
+| `asyncwriter.go` | Compresses the sheet in a second goroutine. |
+| `styles.go` | Stores each different style one time and writes `styles.xml`. |
+| `layout.go` | Puts cells into columns. Keeps open rowspans between chunks. |
+| `htmlrows.go` | Reads `<tr>`, `<td>` and `<th>` with the `golang.org/x/net/html` tokenizer. It does not make a DOM. |
+| `css.go` | Reads the `style` and `class` attributes. |
+| `cells.go`, `isodate.go`, `value.go` | Cell types, numbers, dates and true/false values. |
+| `xml.go`, `jsparse.go` | XML escape, cell references, and number and text rules that copy JavaScript. |
+
+## Rules
+
+1. **No comments in Go code.** Also no doc comments. Write the reason in `memory/` and add a line to `MEMORY.md`.
+2. **Keep the output the same as the npm package.** `TestConformance` must pass. Do not edit `testdata/conformance/<case>/` by hand. See `memory/2026-12-06-byte-exact-with-npm.md`.
+3. **Memory must stay flat.** Do not keep rows after the writer writes them. Do not keep a `Row` from the HTML parser after the call.
+4. **Use plain `for` loops** in code that runs for each row or each cell. Do not make a new map or slice for each cell.
+5. **Return each error.** Wrap it with `%w` when the context helps. Do not panic. Do not ignore an error.
+6. **No package-level variables that change.** You can use read-only tables and compiled regular expressions.
+7. **Write documents in ASD-STE100 Simplified Technical English.** Short sentences. Active voice. Run the STE linter on each changed Markdown file.
+8. **Runtime dependency:** only `golang.org/x/net`.
+
+## Releases
+
+A release is a git tag `vX.Y.Z`. Do not move or delete a tag after you push it: the Go module proxy keeps each version permanently. Write the changes in `CHANGELOG.md` before you make the tag.

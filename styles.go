@@ -1,0 +1,255 @@
+package xlsx
+
+import (
+	"strconv"
+	"strings"
+)
+
+type Style struct {
+	BackgroundColor string
+	TextAlign       string
+	FontSize        float64
+	FontWeight      string
+	Color           string
+	BorderColor     string
+	BorderStyle     string
+	NumberFormat    string
+}
+
+const (
+	defaultFontSize              = 11
+	defaultFontName              = "Calibri"
+	defaultFillColor             = "FFFFFF"
+	emptyBorderXML               = "<border><left/><right/><top/><bottom/><diagonal/></border>"
+	firstCustomNumberFormatID    = 164
+	defaultTextAlign             = "center"
+	defaultBorderStyle           = "thin"
+	invalidColorARGB             = "FF000000"
+	argbOpaquePrefix             = "FF"
+	generalNumberFormatLowerCase = "general"
+)
+
+func isHexDigits(text string) bool {
+	for index := 0; index < len(text); index++ {
+		character := text[index]
+		isDigit := character >= '0' && character <= '9'
+		isLetter := (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F')
+		if !isDigit && !isLetter {
+			return false
+		}
+	}
+	return true
+}
+
+func toARGB(color string) string {
+	if color == "" {
+		return ""
+	}
+	hex := strings.TrimPrefix(jsTrim(color), "#")
+	if !isHexDigits(hex) {
+		return invalidColorARGB
+	}
+	switch len(hex) {
+	case 3:
+		expanded := []byte{hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]}
+		return argbOpaquePrefix + strings.ToUpper(string(expanded))
+	case 6:
+		return argbOpaquePrefix + strings.ToUpper(hex)
+	case 8:
+		return strings.ToUpper(hex)
+	}
+	return invalidColorARGB
+}
+
+type internedList struct {
+	items       []string
+	indexByItem map[string]int
+}
+
+func newInternedList(initialItems ...string) *internedList {
+	list := &internedList{indexByItem: make(map[string]int)}
+	for _, item := range initialItems {
+		list.indexOf(item)
+	}
+	return list
+}
+
+func (l *internedList) indexOf(item string) int {
+	if index, found := l.indexByItem[item]; found {
+		return index
+	}
+	l.items = append(l.items, item)
+	l.indexByItem[item] = len(l.items) - 1
+	return len(l.items) - 1
+}
+
+func (l *internedList) size() int {
+	return len(l.items)
+}
+
+func (l *internedList) appendTo(dst []byte) []byte {
+	for _, item := range l.items {
+		dst = append(dst, item...)
+	}
+	return dst
+}
+
+func fontSizeOf(style Style) float64 {
+	if style.FontSize == 0 {
+		return defaultFontSize
+	}
+	return style.FontSize
+}
+
+func fontXML(style Style) string {
+	var builder strings.Builder
+	builder.WriteString("<font>")
+	if style.FontWeight == "bold" {
+		builder.WriteString("<b/>")
+	}
+	builder.WriteString(`<sz val="`)
+	builder.WriteString(jsNumberText(fontSizeOf(style)))
+	builder.WriteString(`"/>`)
+	if color := toARGB(style.Color); color != "" {
+		builder.WriteString(`<color rgb="` + color + `"/>`)
+	}
+	builder.WriteString(`<name val="` + defaultFontName + `"/></font>`)
+	return builder.String()
+}
+
+func fillXML(style Style) string {
+	background := style.BackgroundColor
+	if background == "" {
+		background = defaultFillColor
+	}
+	return `<fill><patternFill patternType="solid"><fgColor rgb="` + toARGB(background) + `"/></patternFill></fill>`
+}
+
+func borderXML(style Style) string {
+	if style.BorderStyle == "none" {
+		return emptyBorderXML
+	}
+	lineStyle := style.BorderStyle
+	if lineStyle == "" {
+		lineStyle = defaultBorderStyle
+	}
+	colorXML := ""
+	if color := toARGB(style.BorderColor); color != "" {
+		colorXML = `<color rgb="` + color + `"/>`
+	}
+	var builder strings.Builder
+	builder.WriteString("<border>")
+	for _, side := range [...]string{"left", "right", "top", "bottom"} {
+		builder.WriteString("<" + side + ` style="` + lineStyle + `">` + colorXML + "</" + side + ">")
+	}
+	builder.WriteString("<diagonal/></border>")
+	return builder.String()
+}
+
+type styleRegistry struct {
+	fonts           *internedList
+	fills           *internedList
+	borders         *internedList
+	cellFormats     *internedList
+	indexByStyle    map[Style]int
+	numberFormatIDs map[string]int
+	numberFormats   []string
+}
+
+func newStyleRegistry() *styleRegistry {
+	return &styleRegistry{
+		fonts: newInternedList(`<font><sz val="11"/><name val="` + defaultFontName + `"/></font>`),
+		fills: newInternedList(
+			`<fill><patternFill patternType="none"/></fill>`,
+			`<fill><patternFill patternType="gray125"/></fill>`,
+		),
+		borders:         newInternedList(emptyBorderXML),
+		cellFormats:     newInternedList(`<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`),
+		indexByStyle:    make(map[Style]int),
+		numberFormatIDs: make(map[string]int),
+	}
+}
+
+func (r *styleRegistry) size() int {
+	return r.cellFormats.size()
+}
+
+func (r *styleRegistry) indexOf(style Style) int {
+	if index, found := r.indexByStyle[style]; found {
+		return index
+	}
+	index := r.cellFormats.indexOf(r.cellFormatXML(style))
+	r.indexByStyle[style] = index
+	return index
+}
+
+func (r *styleRegistry) cellFormatXML(style Style) string {
+	fontID := r.fonts.indexOf(fontXML(style))
+	fillID := r.fills.indexOf(fillXML(style))
+	borderID := r.borders.indexOf(borderXML(style))
+	horizontal := style.TextAlign
+	if horizontal == "" {
+		horizontal = defaultTextAlign
+	}
+	numberFormatID := r.numberFormatID(style.NumberFormat)
+	applyNumberFormat := ""
+	if numberFormatID != 0 {
+		applyNumberFormat = ` applyNumberFormat="1"`
+	}
+	return `<xf numFmtId="` + strconv.Itoa(numberFormatID) +
+		`" fontId="` + strconv.Itoa(fontID) +
+		`" fillId="` + strconv.Itoa(fillID) +
+		`" borderId="` + strconv.Itoa(borderID) +
+		`" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"` + applyNumberFormat + `>` +
+		`<alignment horizontal="` + escapeXML(horizontal) + `" vertical="center" wrapText="1"/></xf>`
+}
+
+func (r *styleRegistry) numberFormatID(numberFormat string) int {
+	if numberFormat == "" || strings.ToLower(numberFormat) == generalNumberFormatLowerCase {
+		return 0
+	}
+	if id, found := r.numberFormatIDs[numberFormat]; found {
+		return id
+	}
+	id := firstCustomNumberFormatID + len(r.numberFormats)
+	r.numberFormatIDs[numberFormat] = id
+	r.numberFormats = append(r.numberFormats, numberFormat)
+	return id
+}
+
+func (r *styleRegistry) appendNumberFormats(dst []byte) []byte {
+	if len(r.numberFormats) == 0 {
+		return dst
+	}
+	dst = append(dst, `<numFmts count="`...)
+	dst = strconv.AppendInt(dst, int64(len(r.numberFormats)), 10)
+	dst = append(dst, `">`...)
+	for index, formatCode := range r.numberFormats {
+		dst = append(dst, `<numFmt numFmtId="`...)
+		dst = strconv.AppendInt(dst, int64(firstCustomNumberFormatID+index), 10)
+		dst = append(dst, `" formatCode="`...)
+		dst = appendEscapedXML(dst, formatCode)
+		dst = append(dst, `"/>`...)
+	}
+	return append(dst, "</numFmts>"...)
+}
+
+func appendCountedList(dst []byte, element string, list *internedList) []byte {
+	dst = append(dst, "<"+element+` count="`...)
+	dst = strconv.AppendInt(dst, int64(list.size()), 10)
+	dst = append(dst, `">`...)
+	dst = list.appendTo(dst)
+	return append(dst, "</"+element+">"...)
+}
+
+func (r *styleRegistry) xml() []byte {
+	dst := []byte(xmlDeclaration + `<styleSheet xmlns="` + spreadsheetNamespace + `">`)
+	dst = r.appendNumberFormats(dst)
+	dst = appendCountedList(dst, "fonts", r.fonts)
+	dst = appendCountedList(dst, "fills", r.fills)
+	dst = appendCountedList(dst, "borders", r.borders)
+	dst = append(dst, `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`...)
+	dst = appendCountedList(dst, "cellXfs", r.cellFormats)
+	dst = append(dst, `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`...)
+	return dst
+}

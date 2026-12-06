@@ -1,0 +1,52 @@
+package xlsx
+
+import (
+	"errors"
+	"io"
+)
+
+var ErrNoTable = errors.New("xlsx: no table found in HTML")
+
+type measuringTarget struct{}
+
+func (measuringTarget) writeRow([]gridCell) error { return nil }
+
+func (measuringTarget) addMerge(int, int, int, int) {}
+
+func tableWidth(rows []Row) (int, error) {
+	layout := newTableLayout(measuringTarget{}, typingOptions{}, 0)
+	for _, row := range rows {
+		if err := layout.addRow(row); err != nil {
+			return 0, err
+		}
+	}
+	return layout.columnCount(), nil
+}
+
+func Convert(output io.Writer, html string, options Options) error {
+	settings, err := resolveOptions(options)
+	if err != nil {
+		return err
+	}
+	rows, tableCount, err := collectHTMLRows(html, newCSSCache())
+	if err != nil {
+		return err
+	}
+	if tableCount == 0 {
+		return ErrNoTable
+	}
+	width, err := tableWidth(rows)
+	if err != nil {
+		return err
+	}
+	book := newWorkbook(output, settings)
+	layout := newTableLayout(book, typingFrom(options), width)
+	for _, row := range rows {
+		if err := layout.addRow(row); err != nil {
+			return errors.Join(err, book.abort())
+		}
+	}
+	layout.finish()
+	_, err = book.finish()
+	return err
+}

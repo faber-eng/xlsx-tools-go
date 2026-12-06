@@ -1,0 +1,322 @@
+[
+  {
+    "id": 1,
+    "booked_at": "2026-11-02",
+    "description": "Taxi",
+    "amount": 715358.99,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 2,
+    "booked_at": "2026-11-03",
+    "description": "Taxi",
+    "amount": 3740128.78,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 3,
+    "booked_at": "2026-11-04",
+    "description": "Customer payment",
+    "amount": 1822742.29,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 4,
+    "booked_at": "2026-11-05",
+    "description": "Server hosting",
+    "amount": 472728.87,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 5,
+    "booked_at": "2026-11-06",
+    "description": "Client lunch",
+    "amount": 781149.77,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 6,
+    "booked_at": "2026-11-07",
+    "description": "Customer payment",
+    "amount": 2990116.97,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 7,
+    "booked_at": "2026-11-08",
+    "description": "Customer payment",
+    "amount": 2987524.37,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 8,
+    "booked_at": "2026-11-09",
+    "description": "Taxi",
+    "amount": 4855970.32,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 9,
+    "booked_at": "2026-11-10",
+    "description": "Client lunch",
+    "amount": 3414917.64,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 10,
+    "booked_at": "2026-11-11",
+    "description": "Taxi",
+    "amount": 3847621.69,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 11,
+    "booked_at": "2026-11-12",
+    "description": "Client lunch",
+    "amount": 1481630.64,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 12,
+    "booked_at": "2026-11-13",
+    "description": "Server hosting",
+    "amount": 36161.67,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 13,
+    "booked_at": "2026-11-14",
+    "description": "Refund: damaged item",
+    "amount": -36391.19,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 14,
+    "booked_at": "2026-11-15",
+    "description": "Software licence",
+    "amount": 781139.56,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 15,
+    "booked_at": "2026-11-16",
+    "description": "Office supplies",
+    "amount": 3002744.03,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 16,
+    "booked_at": "2026-11-17",
+    "description": "Office supplies",
+    "amount": 577101.27,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 17,
+    "booked_at": "2026-11-18",
+    "description": "Taxi",
+    "amount": 1212472.51,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 18,
+    "booked_at": "2026-11-19",
+    "description": "Client lunch",
+    "amount": 446554.19,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 19,
+    "booked_at": "2026-11-20",
+    "description": "Client lunch",
+    "amount": 4890362.78,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 20,
+    "booked_at": "2026-11-21",
+    "description": "Refund: damaged item",
+    "amount": -145208.3,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 21,
+    "booked_at": "2026-11-22",
+    "description": "Refund: damaged item",
+    "amount": -262367.75,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 22,
+    "booked_at": "2026-11-23",
+    "description": "Software licence",
+    "amount": 4645989.2,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 23,
+    "booked_at": "2026-11-24",
+    "description": "Taxi",
+    "amount": 2006981.65,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 24,
+    "booked_at": "2026-11-25",
+    "description": "Server hosting",
+    "amount": 4500078.14,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 25,
+    "booked_at": "2026-11-26",
+    "description": "Client lunch",
+    "amount": 1254569.96,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 26,
+    "booked_at": "2026-11-27",
+    "description": "Bank fee",
+    "amount": -168406.85,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 27,
+    "booked_at": "2026-11-28",
+    "description": "Software licence",
+    "amount": 55810.38,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 28,
+    "booked_at": "2026-11-01",
+    "description": "Software licence",
+    "amount": 355653.63,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 29,
+    "booked_at": "2026-11-02",
+    "description": "Bank fee",
+    "amount": -75211.37,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 30,
+    "booked_at": "2026-11-03",
+    "description": "Software licence",
+    "amount": 2705384.98,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 31,
+    "booked_at": "2026-11-04",
+    "description": "Server hosting",
+    "amount": 1230126.27,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 32,
+    "booked_at": "2026-11-05",
+    "description": "Customer payment",
+    "amount": 968241.37,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 33,
+    "booked_at": "2026-11-06",
+    "description": "Customer payment",
+    "amount": 1784401.88,
+    "currency": "IDR",
+    "status": "pending"
+  },
+  {
+    "id": 34,
+    "booked_at": "2026-11-07",
+    "description": "Server hosting",
+    "amount": 4321907.01,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 35,
+    "booked_at": "2026-11-08",
+    "description": "Client lunch",
+    "amount": 321851.12,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 36,
+    "booked_at": "2026-11-09",
+    "description": "Client lunch",
+    "amount": 1258308.54,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 37,
+    "booked_at": "2026-11-10",
+    "description": "Server hosting",
+    "amount": 718107.84,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 38,
+    "booked_at": "2026-11-11",
+    "description": "Taxi",
+    "amount": 2323887.78,
+    "currency": "IDR",
+    "status": "posted"
+  },
+  {
+    "id": 39,
+    "booked_at": "2026-11-12",
+    "description": "Server hosting",
+    "amount": 4043950.78,
+    "currency": "IDR",
+    "status": "failed"
+  },
+  {
+    "id": 40,
+    "booked_at": "2026-11-13",
+    "description": "Client lunch",
+    "amount": 271929.88,
+    "currency": "IDR",
+    "status": "failed"
+  }
+]

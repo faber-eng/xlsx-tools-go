@@ -1,0 +1,150 @@
+[
+  {
+    "name": "convert-flat",
+    "steps": [{ "call": "convert", "html": "<table><thead><tr><th>ID</th><th>Name</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Alpha</td><td>10.50</td></tr><tr><td>2</td><td>Bravo</td><td>20.00</td></tr><tr><td>3</td><td>Charlie &amp; Co &lt;ltd&gt;</td><td>30.25</td></tr></tbody></table>" }]
+  },
+  {
+    "name": "convert-multi-level-header",
+    "steps": [{ "call": "convert", "html": "<table><thead><tr><th colspan=\"4\" style=\"background-color: #007bff; color: white; font-weight: bold; font-size: 16px;\">Sales Report</th></tr><tr><th rowspan=\"2\" style=\"background-color: #007bff; color: white; font-weight: bold;\">Region</th><th colspan=\"3\" style=\"background-color: #007bff; color: white; font-weight: bold;\">Quarter</th></tr><tr><th style=\"background-color: #007bff; color: white; font-weight: bold;\">Q1</th><th style=\"background-color: #007bff; color: white; font-weight: bold;\">Q2</th><th style=\"background-color: #007bff; color: white; font-weight: bold;\">Q3</th></tr></thead><tbody><tr><td>North</td><td>100</td><td>110</td><td>120</td></tr><tr><td>South</td><td>200</td><td>210</td><td>220</td></tr></tbody></table>" }]
+  },
+  {
+    "name": "convert-body-colspan",
+    "steps": [{ "call": "convert", "html": "<table><thead><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody><tr><td>1</td><td colspan=\"2\" style=\"background-color: #FF9E54;\">wide</td><td style=\"color: red;\">after</td></tr><tr><td style=\"text-align: right;\">2</td><td>b</td><td>c</td><td class=\"text-left font-bold\">d</td></tr><tr><td colspan=\"4\" style=\"text-align: right; font-weight: bold;\">Total: 3</td></tr></tbody></table>" }]
+  },
+  {
+    "name": "convert-grouped-rowspan",
+    "steps": [{ "call": "convert", "html": "<table><thead><tr><th>Order</th><th>Item</th><th>Qty</th></tr></thead><tbody><tr><td rowspan=\"3\" style=\"background-color: #e8f0fe;\">ORD-1</td><td>Pen</td><td>2</td></tr><tr><td>Paper</td><td>5</td></tr><tr><td>Ink</td><td>1</td></tr><tr><td rowspan=\"2\" style=\"background-color: #e8f0fe;\">ORD-2</td><td>Stapler</td><td>1</td></tr><tr><td>Clips</td><td>100</td></tr></tbody></table>" }]
+  },
+  {
+    "name": "convert-styles",
+    "steps": [{ "call": "convert", "html": "<table><thead><tr><th style=\"border: 2px solid #333333;\">Medium border</th><th style=\"border: none;\">No border</th><th class=\"border-none text-right\">Class no border</th></tr></thead><tbody><tr><td style=\"font-size: 14px; color: #1a7f37;\">Green 14</td><td style=\"border-style: thick; border-color: #ff0000;\">Thick red</td><td style=\"background-color: yellow; font-weight: 700;\">Yellow bold</td></tr><tr><td>A long text value that is longer than thirty characters for wrap height</td><td style=\"color: rgb(10, 20, 30);\">rgb color</td><td class=\"text-center font-normal\">center</td></tr></tbody></table>" }]
+  },
+  {
+    "name": "convert-two-tables",
+    "steps": [{ "call": "convert", "html": "<p>Intro</p><table><tr><th data-type=\"number\" data-format=\"0.00\">A</th></tr><tr><td>5</td></tr></table><!-- <table><tr><td>hidden</td></tr></table> --><table><tr><th>B</th><th>C</th></tr><tr><td>7</td><td>8</td></tr></table>" }]
+  },
+  {
+    "name": "css-colors-and-borders",
+    "steps": [
+      { "call": "header", "html": "<tr style=\"background:#eee\"><th>a</th><th style=\"background-color: rgba(0,0,0,0)\">b</th><th style=\"color: rgb(100%, 50%, 0%)\">c</th><th style=\"color:#abc !important\">d</th><th style=\"border: 4px dashed rgb(1 2 3)\">e</th><th style=\"border: 1px hidden red\">f</th><th style=\"border-style: solid; border-color: Purple\">g</th><th style=\"font-weight: 400; font-size: 500px\">h</th><th style=\"font-weight: bolder; text-align: justify\">i</th><th class=\"bold TEXT-RIGHT\" style=\"color: notacolor\">j</th></tr>" },
+      { "call": "chunk", "html": "<tr style=\"color: blue; font-weight: bold\"><td>row style</td><td style=\"color: green\">cell wins</td><td class=\"font-normal\">normal</td><td style=\"background: url(x.png) #123456 no-repeat\">bg</td><td style=\"border: 0 solid\">zero</td><td style=\"border: 3px\">three</td><td style=\";;color:;font-size:abc;\">junk</td><td style=\"BORDER-COLOR: GREY\">upper</td><td style=\"color: rgb(300, -5, 12.5)\">clamp</td><td style=\"color: rgb(1, 2)\">short</td></tr>" }
+    ]
+  },
+  {
+    "name": "fragment-implied-closes",
+    "steps": [
+      { "call": "header", "html": "<tr><th>One<th>Two<th>Three</tr>" },
+      { "call": "chunk", "html": "<tr><td>a<td>b<td>c<tr><td>d</td><td><b>bold</b> and <i>italic</i></td><td>e<br>f</td></tr><tr><td/>x<td>y</td></tr><tr><td><table><tr><td>nested</td></tr></table>outer</td><td>2</td><td>3</td></tr>" },
+      { "call": "chunk", "html": "<tbody><tr><td>&nbsp;spaced&nbsp;</td><td>&amp;&lt;&gt;&quot;&#x1F600;&#39;</td><td data-value=\"raw &amp; value\">shown</td></tr></tbody>" },
+      { "call": "chunk", "html": "<!-- <tr><td>comment</td></tr> --><tr><td colspan=\"0\">zero span</td><td rowspan=\"-1\">neg</td><td colspan=\"2abc\">parse int</td></tr>" },
+      { "call": "chunk", "html": "<tr></tr><tr><td></td><td> </td><td>last</td></tr>" }
+    ]
+  },
+  {
+    "name": "rowspans-across-chunks",
+    "options": { "widthSampleRows": 2 },
+    "steps": [
+      { "call": "header", "html": "<tr><th>G</th><th>X</th><th>Y</th></tr>" },
+      { "call": "chunk", "html": "<tr><td rowspan=\"4\" style=\"background-color:#e8f0fe\">group</td><td colspan=\"2\" rowspan=\"2\">block</td></tr><tr></tr>" },
+      { "call": "chunk", "html": "<tr><td>x3</td><td>y3</td></tr>" },
+      { "call": "chunk", "html": "<tr><td>x4</td><td>y4</td><td>extra</td><td>wider</td></tr><tr><td rowspan=\"9\">runs past end</td></tr>" }
+    ]
+  },
+  {
+    "name": "escaping-and-long-text",
+    "steps": [
+      { "call": "rows", "rows": [
+        { "cells": [{ "value": "tab\there\nline\r\u0001\u0008ctl\u000b\u000c\u001f end" }, { "value": "emoji 😀 and 中文" }, { "value": "quote \" amp & lt < gt >" }] },
+        { "cells": [{ "repeat": "a😀", "times": 16400 }, { "repeat": "x", "times": 40000 }, { "value": "" }] }
+      ] }
+    ]
+  },
+  {
+    "name": "numbers-js-format",
+    "steps": [
+      { "call": "rows", "rows": [
+        { "cells": [{ "value": 0 }, { "value": -0.0 }, { "value": 1e21 }, { "value": 1.5e-7 }, { "value": 123456789012345680000 }, { "value": 0.1 }, { "value": 0.30000000000000004 }, { "value": -1234.5678 }, { "value": 1e-6 }, { "value": 999999999999999900000 }] },
+        { "cells": [{ "value": true }, { "value": false }, { "value": null }, { "value": 42, "type": "text" }, { "value": true, "type": "text" }, { "value": 7, "style": { "numberFormat": "#,##0.00" } }, { "value": 8, "style": { "numberFormat": "General" } }, { "value": 9, "style": { "fontSize": 20, "textAlign": "right", "color": "#f00", "backgroundColor": "00ff00", "borderColor": "zzzz", "borderStyle": "medium", "fontWeight": "bold" } }] }
+      ] }
+    ]
+  },
+  {
+    "name": "typed-columns",
+    "options": { "dateTimeZone": "utc" },
+    "steps": [
+      { "call": "header", "html": "<tr><th>Item</th><th data-type=\"number\" data-format=\"&quot;Rp&quot; #,##0.00\">Amount</th><th data-type=\"date\" data-format=\"dd mmm yyyy\">Date</th><th data-type=\"datetime\">At</th><th data-type=\"boolean\">Paid</th><th data-type=\"text\">Code</th><th colspan=\"2\" data-type=\"number\">Pair</th></tr>" },
+      { "call": "chunk", "html": "<tr><td>Laptop</td><td>1,299.50</td><td>2026-12-05</td><td>2026-12-05T14:30:00Z</td><td>yes</td><td>007</td><td>1</td><td>2</td></tr><tr><td>Bad</td><td>n/a</td><td>2026-02-30</td><td>2026-01-01T10:99:00</td><td>maybe</td><td>12</td><td>1.234,5</td><td>-0</td></tr><tr><td>Old</td><td>$5</td><td>1899-12-31</td><td>2026-12-05 08:15</td><td>FALSE</td><td>x</td><td data-type=\"text\">3</td><td data-value=\"1299.5\">$1,299.50</td></tr><tr><td>Offset</td><td> 12 </td><td>2026-12-05T23:30:00+07:00</td><td>2026-12-05T23:30:00.123456-0130</td><td>0</td><td></td><td data-type=\"date\">2026-03-01</td><td data-format=\"0%\">0.25</td></tr>" },
+      { "call": "chunk", "html": "<tr><th data-type=\"number\">Second header</th><th>resets</th></tr><tr><td>5</td><td>6</td><td>7</td></tr>" }
+    ]
+  },
+  {
+    "name": "detect-numbers",
+    "options": { "detectNumbers": true, "dateTimeZone": "utc" },
+    "steps": [
+      { "call": "chunk", "html": "<tr><td>1234.5</td><td>-3</td><td>007</td><td>12 kg</td><td>628123456789</td><td>12345678901</td><td>1,234</td><td>.5</td><td>+5</td><td>-0</td><td>1e5</td></tr>" }
+    ]
+  },
+  {
+    "name": "rows-dates-and-types",
+    "options": { "dateTimeZone": "utc" },
+    "steps": [
+      { "call": "header", "rows": [{ "cells": [{ "value": "When", "type": "date", "style": { "numberFormat": "yyyy" } }, { "value": 5 }, { "value": "n", "type": "number" }] }] },
+      { "call": "rows", "rows": [
+        { "cells": [{ "value": { "date": "2026-12-05T00:00:00Z" } }, { "value": { "date": "2026-12-05T13:45:30.250Z" } }, { "value": "12" }] },
+        { "cells": [{ "value": { "date": "1899-01-01T00:00:00Z" } }, { "value": { "date": "2026-12-05T13:45:30Z" }, "type": "date" }, { "value": { "date": "2026-12-05T00:00:00Z" }, "type": "datetime" }] },
+        { "cells": [{ "value": "2026-12-05", "type": "date" }, { "value": "true", "type": "boolean", "colspan": 2, "style": { "numberFormat": "0" } }] }
+      ] }
+    ]
+  },
+  {
+    "name": "multiple-sheets",
+    "options": { "sheetName": "Data & <More>" },
+    "steps": [
+      { "call": "header", "html": "<tr><th>ID</th></tr>" },
+      { "call": "chunk", "html": "<tr><td colspan=\"2\">wide</td></tr><tr><td rowspan=\"3\">open</td></tr>" },
+      { "call": "addSheet", "name": "Summary", "position": 0 },
+      { "call": "header", "html": "<tr><th>Total</th></tr>" },
+      { "call": "chunk", "html": "<tr><td>3</td></tr>" },
+      { "call": "addSheet", "name": "Empty", "position": 99 },
+      { "call": "addSheet", "name": "Middle", "position": 1 },
+      { "call": "rows", "rows": [{ "cells": [{ "value": "m" }] }] }
+    ]
+  },
+  {
+    "name": "add-sheet-names-first",
+    "steps": [
+      { "call": "addSheet", "name": "First" },
+      { "call": "chunk", "html": "<tr><td>1</td></tr>" },
+      { "call": "addSheet", "name": "Second" }
+    ]
+  },
+  {
+    "name": "empty-workbook",
+    "steps": []
+  },
+  {
+    "name": "row-limit",
+    "options": { "maxRows": 3 },
+    "error": "SheetRowLimitError",
+    "steps": [
+      { "call": "header", "html": "<tr><th>H</th></tr>" },
+      { "call": "chunk", "html": "<tr><td>1</td></tr><tr><td>2</td></tr><tr><td>3</td></tr>" }
+    ]
+  },
+  {
+    "name": "expected-rows-limit",
+    "options": { "maxRows": 10, "expectedRows": 9 },
+    "error": "SheetRowLimitError",
+    "steps": [
+      { "call": "header", "html": "<tr><th>H</th></tr><tr><th>H2</th></tr>" }
+    ]
+  },
+  {
+    "name": "sample-boundary",
+    "options": { "widthSampleRows": 1, "maxRows": 5 },
+    "steps": [
+      { "call": "header", "html": "<tr><th>short</th></tr>" },
+      { "call": "chunk", "html": "<tr><td>a value that is much longer than the header text</td><td>new column</td></tr><tr><td>x</td></tr><tr><td>y</td></tr><tr><td>z</td></tr>" }
+    ]
+  }
+]

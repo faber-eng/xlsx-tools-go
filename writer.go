@@ -1,0 +1,344 @@
+package xlsx
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"iter"
+	"os"
+	"strings"
+	"time"
+)
+
+const progressRowInterval = 100000
+
+var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#39;")
+
+type Options struct {
+	SheetName       string
+	WidthSampleRows int
+	ExpectedRows    int
+	MaxRows         int
+	DetectNumbers   bool
+	Location        *time.Location
+	Logger          func(message string)
+}
+
+type sheetSettings struct {
+	position     int
+	hasPosition  bool
+	expectedRows int
+}
+
+type SheetOption func(*sheetSettings)
+
+func AtPosition(position int) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.position = position
+		settings.hasPosition = true
+	}
+}
+
+func WithExpectedRows(rows int) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.expectedRows = rows
+	}
+}
+
+type Writer struct {
+	workbook        *workbook
+	layout          *tableLayout
+	typing          typingOptions
+	styles          *cssCache
+	log             func(message string)
+	file            *os.File
+	maxRows         int
+	expectedRows    int
+	headerWritten   bool
+	dataWritten     bool
+	closed          bool
+	nextProgressRow int
+}
+
+func Escape(text string) string {
+	return htmlEscaper.Replace(text)
+}
+
+func NewWriter(output io.Writer, options Options) (*Writer, error) {
+	settings, err := resolveOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	return newWriter(output, options, settings), nil
+}
+
+func CreateFile(path string, options Options) (*Writer, error) {
+	settings, err := resolveOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.Create(path)
+	if err != nil {
+		return nil, fmt.Errorf("xlsx: create file: %w", err)
+	}
+	writer := newWriter(file, options, settings)
+	writer.file = file
+	return writer, nil
+}
+
+func resolveOptions(options Options) (workbookOptions, error) {
+	settings := workbookOptions{
+		sheetName:       options.SheetName,
+		widthSampleRows: options.WidthSampleRows,
+		maxRows:         options.MaxRows,
+	}
+	if settings.sheetName == "" {
+		settings.sheetName = "Sheet1"
+	}
+	if settings.widthSampleRows < 1 {
+		settings.widthSampleRows = defaultWidthSampleRows
+	}
+	if settings.maxRows < 1 || settings.maxRows > MaxRows {
+		settings.maxRows = MaxRows
+	}
+	if err := checkExpectedRows(options.ExpectedRows, settings.maxRows); err != nil {
+		return settings, err
+	}
+	if err := validateSheetName(settings.sheetName); err != nil {
+		return settings, err
+	}
+	return settings, nil
+}
+
+func checkExpectedRows(expectedRows, maxRows int) error {
+	if expectedRows > maxRows {
+		return &SheetRowLimitError{Limit: maxRows, Rows: expectedRows}
+	}
+	return nil
+}
+
+func typingFrom(options Options) typingOptions {
+	location := options.Location
+	if location == nil {
+		location = time.Local
+	}
+	return typingOptions{detectNumbers: options.DetectNumbers, location: location}
+}
+
+func newWriter(output io.Writer, options Options, settings workbookOptions) *Writer {
+	log := options.Logger
+	if log == nil {
+		log = func(string) {}
+	}
+	book := newWorkbook(output, settings)
+	typing := typingFrom(options)
+	return &Writer{
+		workbook:        book,
+		layout:          newTableLayout(book, typing, 0),
+		typing:          typing,
+		styles:          newCSSCache(),
+		log:             log,
+		maxRows:         settings.maxRows,
+		expectedRows:    options.ExpectedRows,
+		nextProgressRow: progressRowInterval,
+	}
+}
+
+func (w *Writer) RowCount() int {
+	return w.workbook.rowCount()
+}
+
+func (w *Writer) RemainingRows() int {
+	return w.workbook.remainingRows()
+}
+
+func (w *Writer) WriteHeader(htmlRows string) error {
+	if err := w.startHeader(); err != nil {
+		return err
+	}
+	rows, _, err := collectHTMLRows(htmlRows, w.styles)
+	if err != nil {
+		return w.fail(err)
+	}
+	return w.writeHeaderRows(rows)
+}
+
+func (w *Writer) WriteHeaderRows(rows []Row) error {
+	if err := w.startHeader(); err != nil {
+		return err
+	}
+	return w.writeHeaderRows(rows)
+}
+
+func (w *Writer) startHeader() error {
+	if w.headerWritten {
+		return errors.New("xlsx: the header is already written")
+	}
+	if w.dataWritten {
+		return errors.New("xlsx: write the header before the data rows")
+	}
+	w.headerWritten = true
+	return nil
+}
+
+func (w *Writer) writeHeaderRows(rows []Row) error {
+	if w.expectedRows > 0 {
+		if err := checkExpectedRows(w.expectedRows+len(rows), w.maxRows); err != nil {
+			return w.fail(err)
+		}
+	}
+	for _, row := range rows {
+		row.Header = true
+		if err := w.addRow(row); err != nil {
+			return w.fail(err)
+		}
+	}
+	return w.afterRows()
+}
+
+func (w *Writer) WriteChunk(htmlRows string) error {
+	return w.WriteHTML(strings.NewReader(htmlRows))
+}
+
+func (w *Writer) WriteHTML(input io.Reader) error {
+	w.dataWritten = true
+	if _, err := parseHTMLRows(input, w.styles, w.addRow); err != nil {
+		return w.fail(err)
+	}
+	return w.afterRows()
+}
+
+func (w *Writer) WriteRows(rows []Row) error {
+	w.dataWritten = true
+	for _, row := range rows {
+		if err := w.addRow(row); err != nil {
+			return w.fail(err)
+		}
+	}
+	return w.afterRows()
+}
+
+func (w *Writer) WriteSeq(rows iter.Seq[Row]) error {
+	w.dataWritten = true
+	for row := range rows {
+		if err := w.addRow(row); err != nil {
+			return w.fail(err)
+		}
+	}
+	return w.afterRows()
+}
+
+func (w *Writer) AddSheet(name string, options ...SheetOption) error {
+	if w.closed {
+		return errors.New("xlsx: the writer is closed")
+	}
+	var settings sheetSettings
+	for _, apply := range options {
+		apply(&settings)
+	}
+	if err := checkExpectedRows(settings.expectedRows, w.maxRows); err != nil {
+		return w.fail(err)
+	}
+	namesFirstSheet := w.workbook.totalRows == 0 && len(w.workbook.tabs) == 0
+	w.layout.finish()
+	position := len(w.workbook.tabs)
+	if settings.hasPosition {
+		position = settings.position
+	}
+	if err := w.workbook.startSheet(name, position); err != nil {
+		return w.fail(err)
+	}
+	w.layout = newTableLayout(w.workbook, w.typing, 0)
+	w.headerWritten = false
+	w.dataWritten = false
+	w.expectedRows = nextExpectedRows(namesFirstSheet, settings.expectedRows, w.expectedRows)
+	w.log("Sheet started: " + name)
+	return nil
+}
+
+func nextExpectedRows(namesFirstSheet bool, requested, current int) int {
+	if namesFirstSheet && requested == 0 {
+		return current
+	}
+	return requested
+}
+
+func (w *Writer) Close() (Result, error) {
+	if w.closed {
+		return Result{}, errors.New("xlsx: the writer is closed")
+	}
+	w.layout.finish()
+	w.closed = true
+	result, err := w.workbook.finish()
+	if err != nil {
+		return Result{}, w.fail(err)
+	}
+	if err := w.closeFile(); err != nil {
+		return Result{}, w.fail(err)
+	}
+	w.log(fmt.Sprintf("Export complete: %d rows in %d %s", result.Rows, len(result.Sheets), sheetWord(len(result.Sheets))))
+	return result, nil
+}
+
+func sheetWord(count int) string {
+	if count == 1 {
+		return "sheet"
+	}
+	return "sheets"
+}
+
+func (w *Writer) Abort(cause error) error {
+	w.closed = true
+	if cause != nil {
+		w.log("Export stopped: " + cause.Error())
+	}
+	return errors.Join(w.workbook.abort(), w.removeFile())
+}
+
+func (w *Writer) addRow(row Row) error {
+	if w.closed {
+		return errors.New("xlsx: the writer is closed")
+	}
+	return w.layout.addRow(row)
+}
+
+func (w *Writer) afterRows() error {
+	if w.workbook.totalRows >= w.nextProgressRow {
+		w.log(fmt.Sprintf("Rows written: %d", w.workbook.totalRows))
+		w.nextProgressRow += progressRowInterval
+	}
+	return nil
+}
+
+func (w *Writer) fail(err error) error {
+	if abortErr := w.Abort(err); abortErr != nil {
+		return errors.Join(err, abortErr)
+	}
+	return err
+}
+
+func (w *Writer) closeFile() error {
+	if w.file == nil {
+		return nil
+	}
+	file := w.file
+	w.file = nil
+	if err := file.Close(); err != nil {
+		return errors.Join(err, os.Remove(file.Name()))
+	}
+	return nil
+}
+
+func (w *Writer) removeFile() error {
+	if w.file == nil {
+		return nil
+	}
+	file := w.file
+	w.file = nil
+	closeErr := file.Close()
+	removeErr := os.Remove(file.Name())
+	if errors.Is(removeErr, os.ErrNotExist) {
+		removeErr = nil
+	}
+	return errors.Join(closeErr, removeErr)
+}
