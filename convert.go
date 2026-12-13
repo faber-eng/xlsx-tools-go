@@ -11,7 +11,7 @@ type measuringTarget struct{}
 
 func (measuringTarget) writeRow([]gridCell) error { return nil }
 
-func (measuringTarget) addMerge(int, int, int, int) {}
+func (measuringTarget) addMerge(int, int, int, int) error { return nil }
 
 func tableWidth(rows []Row) (int, error) {
 	layout := newTableLayout(measuringTarget{}, typingOptions{}, 0)
@@ -46,7 +46,9 @@ func Convert(output io.Writer, html string, options Options) error {
 			return errors.Join(err, book.abort(err))
 		}
 	}
-	layout.finish()
+	if err := layout.finish(); err != nil {
+		return errors.Join(err, book.abort(err))
+	}
 	_, err = book.finish()
 	return err
 }

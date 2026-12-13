@@ -104,6 +104,7 @@ type Writer struct {
 	dataWritten     bool
 	closed          bool
 	nextProgressRow int
+	objectColumns   []ObjectColumn
 }
 
 func Escape(text string) string {
@@ -303,7 +304,9 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 		return w.fail(err)
 	}
 	namesFirstSheet := w.workbook.totalRows == 0 && len(w.workbook.tabs) == 0
-	w.layout.finish()
+	if err := w.layout.finish(); err != nil {
+		return w.fail(err)
+	}
 	position := len(w.workbook.tabs)
 	if settings.hasPosition {
 		position = settings.position
@@ -314,6 +317,7 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 	w.layout = newTableLayout(w.workbook, w.typing, 0)
 	w.headerWritten = false
 	w.dataWritten = false
+	w.objectColumns = nil
 	w.expectedRows = nextExpectedRows(namesFirstSheet, settings.expectedRows, w.expectedRows)
 	w.log("Sheet started: " + name)
 	return nil
@@ -359,7 +363,9 @@ func (w *Writer) Close() (Result, error) {
 	if w.closed {
 		return Result{}, errors.New("xlsx: the writer is closed")
 	}
-	w.layout.finish()
+	if err := w.layout.finish(); err != nil {
+		return Result{}, w.fail(err)
+	}
 	w.closed = true
 	result, err := w.workbook.finish()
 	if err != nil {

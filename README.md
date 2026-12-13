@@ -2,7 +2,7 @@
 
 Make Excel (`.xlsx`) files from HTML tables in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.11.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.14.2.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -119,6 +119,63 @@ if err := writer.WriteRows(rows); err != nil {
 ```
 
 `WriteSeq` takes an `iter.Seq[xlsx.Row]`. Use it to send rows from a database cursor without a slice.
+
+### Formulas, links and dropdown lists
+
+A formula is a text, with or without the first `=`. The cell value is the saved result. The workbook asks Excel to calculate all formulas when it opens. A formula has 8,192 characters at most.
+
+```go
+{Value: xlsx.Number(3), Formula: "B2*C2"}
+```
+
+In HTML, use `data-formula` on a cell: `<td data-formula="B2*C2">3</td>`.
+
+A link makes a `HYPERLINK` formula in the cell. The cell is blue and underlined, unless the style sets a color or an underline. The cell value is the shown text. Without a value, the shown text is the link. In HTML, the `href` of the first `<a>` in a cell is the link.
+
+```go
+{Value: xlsx.Text("Docs"), Link: "https://example.com/docs"}
+{Value: xlsx.Text("Jump"), Link: "#Sheet2!A1"}
+```
+
+- The schemes `http`, `https`, `mailto`, `ftp` and `file` make a link. A link that starts with `#` goes to a cell. A link without a scheme, for example `page.html`, also makes a link. Other schemes, for example `javascript:`, make no link.
+- A link has 255 characters at most. This is the Excel limit of `HYPERLINK`.
+- A cell cannot have a formula and a link. This causes an error.
+
+A dropdown list is in the header cell. It applies to the data rows of the column. Items cannot contain a comma. The items have 255 characters at most.
+
+```go
+{Value: xlsx.Text("Status"), List: []string{"Open", "Closed"}}
+```
+
+In HTML, use `data-list="Open, Closed"` on a `<th>`.
+
+`Style.Underline` is `UnderlineOn` or `UnderlineOff`. In CSS, `text-decoration: underline` and `text-decoration: none` set it.
+
+### Objects
+
+`WriteObjects` and `WriteObjectSeq` write one `map[string]any` for each row. Before the first row of a sheet, they also write the header row.
+
+```go
+columns := []xlsx.ObjectColumn{
+	{Key: "name", Header: "Name"},
+	{Key: "qty", Header: "Quantity", Type: xlsx.TypeNumber, Format: "#,##0"},
+	{Key: "status", Header: "Status", List: []string{"new", "done"}},
+	{Key: "total", Header: "Total"},
+	{Key: "site", Header: "Site"},
+}
+objects := []map[string]any{{
+	"name": "Pen", "qty": 1200, "status": "new",
+	"total": xlsx.Formula("B2*2").WithResult(xlsx.Number(2400)),
+	"site":  xlsx.Link("https://example.com").WithText(xlsx.Text("Example")),
+}}
+if err := writer.WriteObjects(objects, columns...); err != nil {
+	return err
+}
+```
+
+- Without columns, the columns are the keys of the first object, in alphabetical order.
+- Use `xlsx.Formula` and `xlsx.Link` to make formula cells and link cells. No other value makes a formula or a link. A text such as `=1+1`, and a map with the key `formula`, stay data. A map or a slice becomes JSON text. This stops formula injection from data of users.
+- A `nil` value gives an empty cell. A `time.Time` gives a date. An integer past 2^53 becomes text, so that it keeps all digits. The writer uses a `xlsx.Value` as it is.
 
 ## Examples
 
@@ -325,8 +382,9 @@ Row height:
 - **16,384 columns in each sheet.** A `colspan` that goes past the last column stops at column XFD. A cell that starts after column XFD causes an error.
 - **65,490 different cell styles.** More styles cause an error, because Excel cannot open the file. Use fewer different colors, fonts, borders, alignments or number formats.
 - **255 characters in a number format.** A longer format causes an error.
-- **Merged cells use memory** until the sheet is complete.
-- **No images, charts or formulas.** The library writes files. It does not read them.
+- **1,048,576 merged cells in each sheet.** Merged cells use 12 bytes each, until the sheet is complete. More merged cells cause an error. Use fewer `colspan` and `rowspan` cells, or start a new sheet with `AddSheet`.
+- **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error.
+- **No images or charts.** The library writes files. It does not read them.
 
 ## Memory
 
@@ -338,7 +396,7 @@ Memory stays flat for any number of rows when you obey these rules:
 4. Call `Abort` when something fails. It removes the partial file. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
 5. Use one writer from one goroutine. The writer does not have a lock.
 
-Merged cells and different styles are the parts of memory that grow. `Convert` keeps all rows of the HTML in memory.
+Merged cells and different styles are the parts of memory that grow. A merged cell uses 12 bytes, and a sheet has 1,048,576 at most, so merged cells use 12.6 MB at most. A dropdown list stays in memory until the end of the sheet: one entry for each column, 255 characters at most. A formula or a link stays in memory only while the writer writes its row. A link does not use a `<hyperlinks>` element, because this element would keep all links until the end of the sheet. `Convert` keeps all rows of the HTML in memory.
 
 ## Work on this repository
 
@@ -348,7 +406,7 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.11.0 made these files. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.14.2 made these files. To make them again after you change `cases.json`:
 
 ```sh
 cd conformance

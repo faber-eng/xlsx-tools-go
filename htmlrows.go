@@ -63,31 +63,37 @@ func internedTagNames() map[string]string {
 }
 
 const (
-	attributeStyle uint8 = 1 << iota
+	attributeStyle uint16 = 1 << iota
 	attributeClass
 	attributeColspan
 	attributeRowspan
 	attributeDataFormat
 	attributeDataType
 	attributeDataValue
+	attributeDataFormula
+	attributeDataList
+	attributeHref
 )
 
 type tagAttributes struct {
-	seen       uint8
-	style      string
-	class      string
-	colspan    string
-	rowspan    string
-	dataFormat string
-	dataType   string
-	dataValue  string
+	seen        uint16
+	style       string
+	class       string
+	colspan     string
+	rowspan     string
+	dataFormat  string
+	dataType    string
+	dataValue   string
+	dataFormula string
+	dataList    string
+	href        string
 }
 
-func (a *tagAttributes) has(attribute uint8) bool {
+func (a *tagAttributes) has(attribute uint16) bool {
 	return a.seen&attribute != 0
 }
 
-func (a *tagAttributes) set(attribute uint8, field *string, value []byte) {
+func (a *tagAttributes) set(attribute uint16, field *string, value []byte) {
 	if a.has(attribute) {
 		return
 	}
@@ -111,10 +117,16 @@ func (a *tagAttributes) read(key, value []byte) {
 		a.set(attributeDataType, &a.dataType, value)
 	case "data-value":
 		a.set(attributeDataValue, &a.dataValue, value)
+	case "data-formula":
+		a.set(attributeDataFormula, &a.dataFormula, value)
+	case "data-list":
+		a.set(attributeDataList, &a.dataList, value)
+	case "href":
+		a.set(attributeHref, &a.href, value)
 	}
 }
 
-func (a *tagAttributes) spanOrOne(attribute uint8, value string) int {
+func (a *tagAttributes) spanOrOne(attribute uint16, value string) int {
 	if !a.has(attribute) {
 		return 1
 	}
@@ -139,6 +151,8 @@ type htmlRowParser struct {
 	cellText        []byte
 	cellTextUnits   int
 	cellTableDepth  int
+	cellLink        string
+	cellHasLink     bool
 	err             error
 }
 
@@ -256,6 +270,13 @@ func (p *htmlRowParser) handleOpen(name string) {
 		}
 		return
 	}
+	if name == "a" && p.cellOpen && p.tableDepth == p.cellTableDepth {
+		if !p.cellHasLink && p.tag.has(attributeHref) {
+			p.cellLink = p.tag.href
+			p.cellHasLink = true
+		}
+		return
+	}
 	if p.tableDepth != 1 || p.cellOpen {
 		return
 	}
@@ -270,7 +291,8 @@ func (p *htmlRowParser) handleOpen(name string) {
 		p.cellAttributes = p.tag
 		p.cellText = p.cellText[:0]
 		p.cellTextUnits = 0
-		p.cellTextUnits = 0
+		p.cellLink = ""
+		p.cellHasLink = false
 		if name == "td" {
 			p.onlyHeaderCells = false
 		}
@@ -335,5 +357,20 @@ func (p *htmlRowParser) toCell() Cell {
 	if cellType, valid := parseCellType(attributes.dataType); valid {
 		cell.Type = cellType
 	}
+	if attributes.has(attributeDataFormula) {
+		cell.Formula = attributes.dataFormula
+	}
+	cell.Link = p.cellLink
+	if attributes.has(attributeDataList) {
+		cell.List = splitList(attributes.dataList)
+	}
 	return cell
+}
+
+func splitList(text string) []string {
+	items := strings.Split(text, ",")
+	for index := range items {
+		items[index] = jsTrim(items[index])
+	}
+	return items
 }

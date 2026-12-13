@@ -15,11 +15,14 @@ type Cell struct {
 	Colspan int
 	Rowspan int
 	Style   Style
+	Formula string
+	Link    string
+	List    []string
 }
 
 type layoutTarget interface {
 	writeRow(cells []gridCell) error
-	addMerge(firstRow, firstColumn, lastRow, lastColumn int)
+	addMerge(firstRow, firstColumn, lastRow, lastColumn int) error
 }
 
 type openRowspan struct {
@@ -124,12 +127,13 @@ func (l *tableLayout) addRow(row Row) error {
 		return err
 	}
 	for _, merge := range l.rowMerges {
-		l.target.addMerge(merge.firstRow, merge.firstColumn, merge.lastRow, merge.lastColumn)
+		if err := l.target.addMerge(merge.firstRow, merge.firstColumn, merge.lastRow, merge.lastColumn); err != nil {
+			return err
+		}
 	}
 	l.rowMerges = l.rowMerges[:0]
 	l.nextRow++
-	l.closeFinishedRowspans()
-	return nil
+	return l.closeFinishedRowspans()
 }
 
 func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (int, error) {
@@ -146,14 +150,20 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 	}
 
 	var cell gridCell
+	var err error
 	if header {
-		cell = l.headerCell(input, column, columnSpan)
+		cell, err = l.headerCell(input, rowIndex, column, columnSpan)
 	} else {
-		cell = l.bodyCell(input, column)
+		cell, err = l.bodyCell(input, rowIndex, column)
+	}
+	if err != nil {
+		return 0, err
 	}
 	l.fill(column, cell)
 	for offset := 1; offset < columnSpan; offset++ {
-		l.fill(column+offset, emptyCell(cell.style))
+		filler := emptyCell(cell.style)
+		filler.listFormula = cell.listFormula
+		l.fill(column+offset, filler)
 	}
 
 	rowSpan := spanSize(input.Rowspan)
@@ -168,12 +178,16 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 	return column + columnSpan, nil
 }
 
-func (l *tableLayout) finish() {
+func (l *tableLayout) finish() error {
 	lastRow := l.nextRow - 1
-	for _, span := range l.openRowspans {
-		l.mergeRowspan(span, lastRow)
-	}
+	spans := l.openRowspans
 	l.openRowspans = l.openRowspans[:0]
+	for _, span := range spans {
+		if err := l.mergeRowspan(span, lastRow); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (l *tableLayout) setColumnFormat(column int, format columnFormat) {
@@ -190,7 +204,7 @@ func (l *tableLayout) columnFormatAt(column int) columnFormat {
 	return columnFormat{}
 }
 
-func (l *tableLayout) headerCell(input Cell, column, columnSpan int) gridCell {
+func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (gridCell, error) {
 	numberFormat := input.Style.NumberFormat
 	if input.Type != "" || numberFormat != "" {
 		for offset := 0; offset < columnSpan; offset++ {
@@ -203,14 +217,62 @@ func (l *tableLayout) headerCell(input Cell, column, columnSpan int) gridCell {
 	if input.Value.kind == valueText {
 		cellType = TypeText
 	}
-	return toGridCell(input.Value, style, cellType, columnFormat{}, l.options)
+	cell, err := l.withFeatures(toGridCell(input.Value, style, cellType, columnFormat{}, l.options), input, rowIndex)
+	if err != nil {
+		return cell, err
+	}
+	if input.List != nil {
+		cell.listFormula, err = listFormula(input.List, rowIndex+1, column+1)
+	}
+	return cell, err
 }
 
-func (l *tableLayout) bodyCell(input Cell, column int) gridCell {
-	return toGridCell(input.Value, input.Style, input.Type, l.columnFormatAt(column), l.options)
+func (l *tableLayout) bodyCell(input Cell, rowIndex, column int) (gridCell, error) {
+	cell := toGridCell(input.Value, input.Style, input.Type, l.columnFormatAt(column), l.options)
+	return l.withFeatures(cell, input, rowIndex)
 }
 
-func (l *tableLayout) closeFinishedRowspans() {
+func (l *tableLayout) withFeatures(cell gridCell, input Cell, rowIndex int) (gridCell, error) {
+	if input.Formula == "" && input.Link == "" {
+		return cell, nil
+	}
+	rowNumber := rowIndex + 1
+	formula := formulaText(input.Formula)
+	target, hasTarget := safeLink(input.Link)
+	switch {
+	case formula != "" && hasTarget:
+		return cell, fmt.Errorf("xlsx: the cell in row %d has a formula and a link. Use one of them", rowNumber)
+	case formula != "":
+		if err := checkFormulaLength(formula, rowNumber); err != nil {
+			return cell, err
+		}
+		cell.formula = formula
+	case hasTarget:
+		return linkCell(cell, input, target, rowNumber)
+	}
+	return cell, nil
+}
+
+func linkCell(cell gridCell, input Cell, target string, rowNumber int) (gridCell, error) {
+	shown := ""
+	if input.Value.kind == valueText {
+		shown = input.Value.text
+	} else if cell.kind != kindEmpty {
+		shown = cellDisplayText(&cell)
+	}
+	if shown == "" {
+		shown = target
+	}
+	formula, err := linkFormula(target, shown, rowNumber)
+	if err != nil {
+		return cell, err
+	}
+	linked := textCell(shown, linkStyle(cell.style))
+	linked.formula = formula
+	return linked, nil
+}
+
+func (l *tableLayout) closeFinishedRowspans() error {
 	kept := l.openRowspans[:0]
 	var finished []openRowspan
 	for _, span := range l.openRowspans {
@@ -223,13 +285,17 @@ func (l *tableLayout) closeFinishedRowspans() {
 	}
 	l.openRowspans = kept
 	for index := len(finished) - 1; index >= 0; index-- {
-		l.mergeRowspan(finished[index], l.nextRow-1)
+		if err := l.mergeRowspan(finished[index], l.nextRow-1); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
-func (l *tableLayout) mergeRowspan(span openRowspan, lastRow int) {
+func (l *tableLayout) mergeRowspan(span openRowspan, lastRow int) error {
 	lastColumn := span.firstColumn + span.columnCount - 1
 	if lastRow > span.firstRow || lastColumn > span.firstColumn {
-		l.target.addMerge(span.firstRow, span.firstColumn, lastRow, lastColumn)
+		return l.target.addMerge(span.firstRow, span.firstColumn, lastRow, lastColumn)
 	}
+	return nil
 }

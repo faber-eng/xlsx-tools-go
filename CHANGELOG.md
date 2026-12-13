@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0 (2026-12-14)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.14.2. The output of files without the new functions is the same as before.
+
+### Added
+
+- Formulas. Use `Cell.Formula` or `data-formula` in HTML. The cell value is the saved result. The workbook asks Excel to calculate on load, only when a formula or a link exists.
+- Links. Use `Cell.Link`, or the `href` of the first `<a>` in an HTML cell. The writer makes a `HYPERLINK` formula, so it keeps no link in memory. The cell is blue and underlined.
+- Dropdown lists. Use `Cell.List` or `data-list` on a header cell.
+- `WriteObjects`, `WriteObjectSeq` and `ObjectColumn`.
+- `Formula(text)` with `WithResult`, and `Link(url)` with `WithText`. Only these make formula cells and link cells in `WriteObjects`. A plain map with the key `formula` becomes JSON text.
+- `Style.Underline` with `UnderlineOn` and `UnderlineOff`, and `text-decoration` in CSS.
+- Limits with errors: a formula has 8,192 characters at most, a link 255 and a dropdown list 255. A dropdown list item cannot contain a comma. A cell cannot have a formula and a link.
+- Merged cells use 12 bytes each, and a sheet has at most 1,048,576. More merged cells cause an error.
+- Nine conformance cases for these functions.
+
+### Changed
+
+- `WriteObjects` without columns uses the keys of the first object in alphabetical order, because a Go map has no order.
+- An empty first call of `WriteObjects` without columns does not fix the columns. The next call with objects sets the columns, as in npm 0.14.2.
+
 ## 0.4.0 (2026-12-13)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.11.0. It makes the memory use safe for bad input.
