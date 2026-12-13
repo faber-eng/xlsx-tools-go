@@ -300,7 +300,7 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.8.0 made these files. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.9.0 made these files. To make them again after you change `cases.json`:
 
 ```sh
 cd conformance
