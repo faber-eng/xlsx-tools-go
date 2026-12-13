@@ -1,0 +1,12 @@
+[
+["Name","Note","Amount","Flag","When"],
+["plain","a,b",1.5,true,"2024-01-31"],
+["has \"quote\"","line1\nline2",-0.1,false,"2024-01-31 13:45:10"],
+[" leading","trailing ",1e+21,true,"2024-02-29 23:59:59.123"],
+["=SUM(A1)","+1",0.30000000000000004,false,"1999-12-31"],
+["-x","@user",1e-7,true],
+["\tTab","\rCR",123456789012,false,"2024-01-31 00:00:00.001"],
+[],
+["semi;colon","pipe|bar",100,true,"2000-01-01 12:00:00"],
+["unicode é ü 漢字 😀","tab\there",0,false]
+]

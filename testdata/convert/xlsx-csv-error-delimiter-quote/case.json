@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "delimiter": "\""
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_OPTION"
+  }
+}

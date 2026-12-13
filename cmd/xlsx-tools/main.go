@@ -1,0 +1,635 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	xlsx "github.com/faber-eng/xlsx-tools-go"
+)
+
+const (
+	exitOK              = 0
+	exitConversionError = 1
+	exitUsageError      = 2
+	fallbackVersion     = "0.7.0"
+)
+
+const help = `xlsx-tools: convert .xlsx files to and from CSV and JSON. Memory use stays flat.
+
+Usage:
+  xlsx-tools convert <input> <output> [options]
+  xlsx-tools sheets <input>
+  xlsx-tools --help
+  xlsx-tools --version
+
+Commands:
+  convert   Convert a file. The formats come from the file extensions:
+            .xlsx, .csv, .tsv, .json, .ndjson and .jsonl.
+            You can convert .xlsx to CSV or JSON, and CSV or JSON to .xlsx.
+            A conversion from CSV to JSON is not supported. Convert to .xlsx first.
+            Use - for standard input or standard output. Then --from or --to is required.
+  sheets    Print one line for each sheet: index, name and state, separated by tabs.
+
+Options for all conversions:
+  --from <format>            xlsx, csv, tsv, json or ndjson. Overrides the extension of the input.
+  --to <format>              The same list. Overrides the extension of the output.
+  --sheet <name|index>       The sheet to read from an .xlsx file. The default is the first sheet.
+                             For an .xlsx output, this is the name of the sheet.
+  --delimiter <character>    The CSV delimiter. Also: tab, comma, semicolon, pipe.
+                             For CSV input the default is auto, for CSV output a comma.
+  --sheet-overflow <mode>    error (default) or new-sheet. For .xlsx output: what to do when a sheet is full.
+  --extra-keys <mode>        error (default) or ignore. For JSON input: what to do with a key that the first object does not have.
+
+From .xlsx:
+  --bom                      Write the UTF-8 byte order mark to CSV output, so that Excel opens it as UTF-8.
+  --eol <lf|crlf>            The line end of CSV output. The default is crlf.
+  --escape-formulas          Put a ' before CSV text that starts with =, +, -, @, tab or CR.
+  --format <json|ndjson>     JSON output as one array (json, default) or one object on each line.
+  --arrays                   JSON output: an array of values for each row, with no header keys.
+  --header-row <number>      JSON output: the row number of the header row.
+  --utc                      Write and read dates in UTC. The default is the local time zone.
+  --serial-dates             Write the serial number of a date cell, not a date text.
+  --max-uncompressed-bytes <number>
+                             The most bytes that the reader inflates from the .xlsx file. Stops a zip bomb.
+
+To .xlsx:
+  --encoding <name>          utf8 (default), latin1 or utf16le. The input encoding of CSV.
+  --no-header                The first CSV record is data, not a header.
+  --no-types                 Write all CSV cells as text. Without it, numbers, dates and TRUE or FALSE get types.
+  --types                    JSON input: also write numbers and dates in strings as typed cells.
+
+Exit codes: 0 done, 1 conversion error, 2 usage error.
+`
+
+type optionSpec struct {
+	takesValue bool
+	short      string
+}
+
+var optionSpecs = map[string]optionSpec{
+	"from":                   {takesValue: true},
+	"to":                     {takesValue: true},
+	"sheet":                  {takesValue: true},
+	"delimiter":              {takesValue: true},
+	"bom":                    {},
+	"eol":                    {takesValue: true},
+	"escape-formulas":        {},
+	"no-types":               {},
+	"types":                  {},
+	"no-header":              {},
+	"header-row":             {takesValue: true},
+	"format":                 {takesValue: true},
+	"arrays":                 {},
+	"utc":                    {},
+	"serial-dates":           {},
+	"max-uncompressed-bytes": {takesValue: true},
+	"sheet-overflow":         {takesValue: true},
+	"extra-keys":             {takesValue: true},
+	"encoding":               {takesValue: true},
+	"help":                   {short: "h"},
+	"version":                {short: "v"},
+}
+
+var formats = []string{"xlsx", "csv", "tsv", "json", "ndjson"}
+
+var extensionFormats = map[string]string{
+	".xlsx": "xlsx", ".csv": "csv", ".tsv": "tsv", ".json": "json", ".ndjson": "ndjson", ".jsonl": "ndjson",
+}
+
+var delimiterNames = map[string]string{"tab": "\t", `\t`: "\t", "comma": ",", "semicolon": ";", "pipe": "|"}
+
+type usageError struct {
+	message string
+}
+
+func (e *usageError) Error() string {
+	return e.message
+}
+
+func usagef(format string, arguments ...any) error {
+	return &usageError{message: fmt.Sprintf(format, arguments...)}
+}
+
+type parsedArguments struct {
+	values      map[string]string
+	flags       map[string]bool
+	positionals []string
+}
+
+func (p parsedArguments) value(name string) (string, bool) {
+	value, found := p.values[name]
+	return value, found
+}
+
+func shortName(letter string) (string, bool) {
+	for name, spec := range optionSpecs {
+		if spec.short == letter {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func parseArguments(arguments []string) (parsedArguments, error) {
+	parsed := parsedArguments{values: map[string]string{}, flags: map[string]bool{}}
+	for index := 0; index < len(arguments); index++ {
+		argument := arguments[index]
+		switch {
+		case argument == "--":
+			parsed.positionals = append(parsed.positionals, arguments[index+1:]...)
+			return parsed, nil
+		case strings.HasPrefix(argument, "--"):
+			name, inline, hasInline := strings.Cut(argument[2:], "=")
+			spec, known := optionSpecs[name]
+			if !known {
+				return parsed, usagef("Unknown option '--%s'", name)
+			}
+			if !spec.takesValue {
+				if hasInline {
+					return parsed, usagef("Option '--%s' does not take an argument", name)
+				}
+				parsed.flags[name] = true
+				continue
+			}
+			if !hasInline {
+				if index+1 >= len(arguments) {
+					return parsed, usagef("Option '--%s <value>' argument missing", name)
+				}
+				inline = arguments[index+1]
+				if strings.HasPrefix(inline, "-") && inline != "-" {
+					return parsed, usagef("Option '--%s <value>' argument is ambiguous. To use a value that starts with a dash, write --%s=%s", name, name, inline)
+				}
+				index++
+			}
+			parsed.values[name] = inline
+		case len(argument) == 2 && argument[0] == '-' && argument != "--":
+			name, known := shortName(argument[1:])
+			if !known {
+				return parsed, usagef("Unknown option '%s'", argument)
+			}
+			parsed.flags[name] = true
+		case strings.HasPrefix(argument, "-") && argument != "-":
+			return parsed, usagef("Unknown option '%s'", argument)
+		default:
+			parsed.positionals = append(parsed.positionals, argument)
+		}
+	}
+	return parsed, nil
+}
+
+func packageVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version := strings.TrimPrefix(info.Main.Version, "v")
+		if version != "" && version != "(devel)" && !strings.Contains(version, "-0.") {
+			return version
+		}
+	}
+	return fallbackVersion
+}
+
+func containsFormat(value string) bool {
+	for _, candidate := range formats {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}
+
+func asFormat(value, option string) (string, error) {
+	if !containsFormat(value) {
+		return "", usagef("%s must be one of: %s", option, strings.Join(formats, ", "))
+	}
+	return value, nil
+}
+
+func resolveFormat(file string, explicit string, hasExplicit bool, option string) (string, error) {
+	if hasExplicit {
+		return asFormat(explicit, option)
+	}
+	if file == "-" {
+		return "", usagef("%s is required when the file is - (standard input or output)", option)
+	}
+	format, found := extensionFormats[strings.ToLower(filepath.Ext(file))]
+	if !found {
+		return "", usagef("Cannot find the format of %q from its extension. Use %s with one of: %s", file, option, strings.Join(formats, ", "))
+	}
+	return format, nil
+}
+
+func delimiterOf(arguments parsedArguments, format string) (string, bool, error) {
+	value, found := arguments.value("delimiter")
+	if !found {
+		if format == "tsv" {
+			return "\t", true, nil
+		}
+		return "", false, nil
+	}
+	if named, isNamed := delimiterNames[strings.ToLower(value)]; isNamed {
+		return named, true, nil
+	}
+	if value == "auto" {
+		return value, true, nil
+	}
+	if len([]rune(value)) != 1 || value == `"` || value == "\r" || value == "\n" {
+		return "", false, usagef("--delimiter must be one character that is not a quote, CR or LF. Names: tab, comma, semicolon, pipe, auto.")
+	}
+	return value, true, nil
+}
+
+func choice(arguments parsedArguments, option string, allowed ...string) (string, bool, error) {
+	value, found := arguments.value(option)
+	if !found {
+		return "", false, nil
+	}
+	for _, candidate := range allowed {
+		if candidate == value {
+			return value, true, nil
+		}
+	}
+	return "", false, usagef("--%s must be one of: %s", option, strings.Join(allowed, ", "))
+}
+
+func allDigits(text string) bool {
+	if text == "" {
+		return false
+	}
+	for index := 0; index < len(text); index++ {
+		if text[index] < '0' || text[index] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func headerRowOf(arguments parsedArguments) (int, error) {
+	value, found := arguments.value("header-row")
+	if !found {
+		return 0, nil
+	}
+	number, err := strconv.Atoi(value)
+	if !allDigits(value) || value[0] == '0' || err != nil {
+		return 0, usagef("--header-row must be a row number of 1 or more")
+	}
+	return number, nil
+}
+
+func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
+	value, found := arguments.value("max-uncompressed-bytes")
+	if !found {
+		return nil, nil
+	}
+	number, err := strconv.ParseInt(value, 10, 64)
+	if !allDigits(value) || err != nil {
+		return nil, usagef("--max-uncompressed-bytes must be a number of bytes, 0 or more")
+	}
+	return []xlsx.OpenOption{xlsx.WithMaxUncompressedBytes(number)}, nil
+}
+
+type environment struct {
+	stdin  io.Reader
+	stdout io.Writer
+	stderr io.Writer
+}
+
+func sheetOf(input string, sheet string, found bool) (xlsx.SheetRef, error) {
+	if !found {
+		return xlsx.SheetRef{}, nil
+	}
+	if !allDigits(sheet) {
+		return xlsx.SheetByName(sheet), nil
+	}
+	if input != "-" {
+		workbook, err := xlsx.OpenWorkbook(input)
+		if err != nil {
+			return xlsx.SheetRef{}, err
+		}
+		defer workbook.Close()
+		for _, info := range workbook.Sheets() {
+			if info.Name == sheet {
+				return xlsx.SheetByName(sheet), nil
+			}
+		}
+	}
+	index, err := strconv.Atoi(sheet)
+	if err != nil {
+		return xlsx.SheetByName(sheet), nil
+	}
+	return xlsx.SheetByIndex(index), nil
+}
+
+func sameFile(input, output string) bool {
+	if input == "-" || output == "-" {
+		return false
+	}
+	first, firstErr := filepath.Abs(input)
+	second, secondErr := filepath.Abs(output)
+	return firstErr == nil && secondErr == nil && first == second
+}
+
+type destination struct {
+	writer io.Writer
+	file   *xlsx.LazyFile
+}
+
+func openDestination(output string, env environment) destination {
+	if output == "-" {
+		return destination{writer: env.stdout}
+	}
+	file := xlsx.NewLazyFile(output)
+	return destination{writer: file, file: file}
+}
+
+func (d destination) finish(err error) error {
+	if d.file == nil {
+		return err
+	}
+	if err != nil {
+		if abortErr := d.file.CloseWithError(err); abortErr != nil {
+			return errors.Join(err, abortErr)
+		}
+		return err
+	}
+	return d.file.Close()
+}
+
+func openSource(input string, env environment) (io.Reader, func() error, error) {
+	if input == "-" {
+		return env.stdin, func() error { return nil }, nil
+	}
+	file, err := os.Open(input)
+	if err != nil {
+		return nil, nil, err
+	}
+	return file, file.Close, nil
+}
+
+func openWorkbook(input string, env environment, open []xlsx.OpenOption) (*xlsx.Workbook, error) {
+	if input == "-" {
+		return xlsx.OpenWorkbookStream(env.stdin, open...)
+	}
+	return xlsx.OpenWorkbook(input, open...)
+}
+
+type conversion struct {
+	input, output string
+	from, to      string
+	arguments     parsedArguments
+	env           environment
+}
+
+func (c conversion) location() *time.Location {
+	if c.arguments.flags["utc"] {
+		return time.UTC
+	}
+	return nil
+}
+
+func (c conversion) overflow() (xlsx.SheetOverflow, error) {
+	mode, found, err := choice(c.arguments, "sheet-overflow", "error", "new-sheet")
+	if err != nil {
+		return "", err
+	}
+	if found && mode == "new-sheet" {
+		return xlsx.OverflowNewSheet, nil
+	}
+	return xlsx.OverflowError, nil
+}
+
+func (c conversion) fromXlsx() error {
+	open, err := budgetOf(c.arguments)
+	if err != nil {
+		return err
+	}
+	sheetValue, hasSheet := c.arguments.value("sheet")
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	if err != nil {
+		return err
+	}
+	read := xlsx.ReadOptions{Sheet: sheet, SerialDates: c.arguments.flags["serial-dates"], Location: c.location()}
+	delimiter, hasDelimiter, err := delimiterOf(c.arguments, c.to)
+	if err != nil {
+		return err
+	}
+	if c.to == "csv" || c.to == "tsv" {
+		if !hasDelimiter {
+			delimiter = ","
+			if c.to == "tsv" {
+				delimiter = "\t"
+			}
+		}
+		options := xlsx.XlsxToCSVOptions{ReadOptions: read, Delimiter: delimiter, BOM: c.arguments.flags["bom"], EscapeFormulas: c.arguments.flags["escape-formulas"]}
+		eol, hasEOL, err := choice(c.arguments, "eol", "lf", "crlf")
+		if err != nil {
+			return err
+		}
+		if hasEOL && eol == "lf" {
+			options.EOL = "\n"
+		}
+		return c.convertText(open, func(workbook *xlsx.Workbook, dst io.Writer) error {
+			_, err := workbook.ToCSV(dst, options)
+			return err
+		})
+	}
+	format, _, err := choice(c.arguments, "format", "json", "ndjson")
+	if err != nil {
+		return err
+	}
+	if format == "" && c.to == "ndjson" {
+		format = "ndjson"
+	}
+	headerRow, err := headerRowOf(c.arguments)
+	if err != nil {
+		return err
+	}
+	read.HeaderRow = headerRow
+	options := xlsx.XlsxToJSONOptions{ReadOptions: read, Format: xlsx.JSONFormat(format), Rows: xlsx.RowsAsObjects}
+	if c.arguments.flags["arrays"] {
+		options.Rows = xlsx.RowsAsArrays
+	}
+	return c.convertText(open, func(workbook *xlsx.Workbook, dst io.Writer) error {
+		_, err := workbook.ToJSON(dst, options)
+		return err
+	})
+}
+
+func (c conversion) convertText(open []xlsx.OpenOption, run func(*xlsx.Workbook, io.Writer) error) error {
+	workbook, err := openWorkbook(c.input, c.env, open)
+	if err != nil {
+		return err
+	}
+	target := openDestination(c.output, c.env)
+	err = run(workbook, target.writer)
+	if closeErr := workbook.Close(); err == nil && closeErr != nil {
+		err = closeErr
+	}
+	return target.finish(err)
+}
+
+func (c conversion) toXlsx() error {
+	overflow, err := c.overflow()
+	if err != nil {
+		return err
+	}
+	sheetName, _ := c.arguments.value("sheet")
+	writer := xlsx.Options{SheetName: sheetName, Location: c.location()}
+	source, closeSource, err := openSource(c.input, c.env)
+	if err != nil {
+		return err
+	}
+	defer closeSource()
+	target := openDestination(c.output, c.env)
+	if c.from == "csv" || c.from == "tsv" {
+		delimiter, hasDelimiter, err := delimiterOf(c.arguments, c.from)
+		if err != nil {
+			return err
+		}
+		if !hasDelimiter {
+			delimiter = "auto"
+		}
+		encoding, _, err := choice(c.arguments, "encoding", "utf8", "latin1", "utf16le")
+		if err != nil {
+			return err
+		}
+		_, err = xlsx.CSVToXlsx(source, target.writer, xlsx.CSVToXlsxOptions{
+			Writer:        writer,
+			Delimiter:     delimiter,
+			Encoding:      encoding,
+			NoHeader:      c.arguments.flags["no-header"],
+			NoTypes:       c.arguments.flags["no-types"],
+			SheetOverflow: overflow,
+		})
+		return target.finish(err)
+	}
+	extraKeys, _, err := choice(c.arguments, "extra-keys", "error", "ignore")
+	if err != nil {
+		return err
+	}
+	format := xlsx.FormatAuto
+	if c.from == "ndjson" {
+		format = xlsx.FormatNDJSON
+	}
+	_, err = xlsx.JSONToXlsx(source, target.writer, xlsx.JSONToXlsxOptions{
+		Writer:        writer,
+		Format:        format,
+		Types:         c.arguments.flags["types"],
+		ExtraKeys:     xlsx.ExtraKeys(extraKeys),
+		SheetOverflow: overflow,
+	})
+	return target.finish(err)
+}
+
+func runConvert(arguments parsedArguments, env environment) error {
+	if len(arguments.positionals) != 3 {
+		return usagef("The convert command needs an input and an output: xlsx-tools convert <input> <output>")
+	}
+	input, output := arguments.positionals[1], arguments.positionals[2]
+	fromValue, hasFrom := arguments.value("from")
+	toValue, hasTo := arguments.value("to")
+	from, err := resolveFormat(input, fromValue, hasFrom, "--from")
+	if err != nil {
+		return err
+	}
+	to, err := resolveFormat(output, toValue, hasTo, "--to")
+	if err != nil {
+		return err
+	}
+	if sameFile(input, output) {
+		return usagef("The input and the output are the same file. Use another output file.")
+	}
+	if from == "xlsx" && to == "xlsx" {
+		return usagef("The input and the output are both .xlsx. Convert to CSV or JSON, or from CSV or JSON.")
+	}
+	if from != "xlsx" && to != "xlsx" {
+		return usagef("Converting %s to %s is not supported. This tool converts to and from .xlsx. Convert to .xlsx first.", from, to)
+	}
+	job := conversion{input: input, output: output, from: from, to: to, arguments: arguments, env: env}
+	if from == "xlsx" {
+		return job.fromXlsx()
+	}
+	return job.toXlsx()
+}
+
+func runSheets(arguments parsedArguments, env environment) error {
+	if len(arguments.positionals) != 2 {
+		return usagef("The sheets command needs one input: xlsx-tools sheets <input>")
+	}
+	workbook, err := openWorkbook(arguments.positionals[1], env, nil)
+	if err != nil {
+		return err
+	}
+	var text strings.Builder
+	for _, sheet := range workbook.Sheets() {
+		fmt.Fprintf(&text, "%d\t%s\t%s\n", sheet.Index, sheet.Name, sheet.State)
+	}
+	closeErr := workbook.Close()
+	if _, err := io.WriteString(env.stdout, text.String()); err != nil {
+		return err
+	}
+	return closeErr
+}
+
+func describe(err error) string {
+	var converted *xlsx.ConvertError
+	var read *xlsx.ReadError
+	switch {
+	case errors.As(err, &converted):
+		return fmt.Sprintf("%s [%s]", converted.Message, converted.Code)
+	case errors.As(err, &read):
+		return fmt.Sprintf("%s [%s]", read.Message, read.Code)
+	}
+	return strings.TrimPrefix(err.Error(), "xlsx: ")
+}
+
+func run(arguments []string, env environment) int {
+	parsed, err := parseArguments(arguments)
+	if err == nil {
+		switch {
+		case parsed.flags["help"]:
+			if _, writeErr := io.WriteString(env.stdout, help); writeErr != nil && !isBrokenPipe(writeErr) {
+				return exitConversionError
+			}
+			return exitOK
+		case parsed.flags["version"]:
+			if _, writeErr := fmt.Fprintln(env.stdout, packageVersion()); writeErr != nil && !isBrokenPipe(writeErr) {
+				return exitConversionError
+			}
+			return exitOK
+		case len(parsed.positionals) == 0:
+			_, _ = io.WriteString(env.stderr, help)
+			return exitUsageError
+		}
+		switch parsed.positionals[0] {
+		case "convert":
+			err = runConvert(parsed, env)
+		case "sheets":
+			err = runSheets(parsed, env)
+		default:
+			err = usagef("Unknown command %q. Use convert or sheets.", parsed.positionals[0])
+		}
+	}
+	if err == nil || isBrokenPipe(err) {
+		return exitOK
+	}
+	var usage *usageError
+	if errors.As(err, &usage) {
+		fmt.Fprintf(env.stderr, "xlsx-tools: %s\nRun xlsx-tools --help for the usage.\n", usage.message)
+		return exitUsageError
+	}
+	fmt.Fprintf(env.stderr, "xlsx-tools: error: %s\n", describe(err))
+	return exitConversionError
+}
+
+func main() {
+	signal.Ignore(syscall.SIGPIPE)
+	os.Exit(run(os.Args[1:], environment{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr}))
+}

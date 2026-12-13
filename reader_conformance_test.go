@@ -81,8 +81,8 @@ func conformanceReadObjects(workbook *Workbook, sheet int, options ReadOptions) 
 	return map[string]any{"rows": rows}
 }
 
-func conformanceResult(path string, shared int64) map[string]any {
-	workbook, err := OpenWorkbook(path)
+func conformanceResult(path string, shared int64, open []OpenOption) map[string]any {
+	workbook, err := OpenWorkbook(path, open...)
 	if err != nil {
 		return map[string]any{"openError": errorCode(err)}
 	}
@@ -144,13 +144,17 @@ func TestReaderConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 			var shared int64
+			var open []OpenOption
 			if options, found := expected["options"].(map[string]any); found {
 				if limit, found := options["maxSharedStringBytes"].(float64); found {
 					shared = int64(limit)
 				}
+				if budget, found := options["maxUncompressedBytes"].(float64); found {
+					open = append(open, WithMaxUncompressedBytes(int64(budget)))
+				}
 				delete(expected, "options")
 			}
-			actual, _ := normalizeJSON(t, conformanceResult(file, shared)).(map[string]any)
+			actual, _ := normalizeJSON(t, conformanceResult(file, shared, open)).(map[string]any)
 			compareConformance(t, expected, actual)
 		})
 	}

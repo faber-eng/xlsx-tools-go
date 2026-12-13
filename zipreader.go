@@ -43,6 +43,7 @@ type zipArchive struct {
 	source  io.ReaderAt
 	size    int64
 	entries map[string]zipEntry
+	budget  *inflateBudget
 }
 
 func readAtFull(source io.ReaderAt, offset int64, buffer []byte) error {
@@ -278,6 +279,7 @@ type entryReader struct {
 	total    uint64
 	wantCRC  uint32
 	crc      uint32
+	budget   *inflateBudget
 	err      error
 }
 
@@ -288,10 +290,13 @@ func (a *zipArchive) open(entry zipEntry, closed *atomic.Bool) (*entryReader, er
 	if entry.method != 0 && entry.method != 8 {
 		return nil, readError(CodeUnsupported, fmt.Sprintf("The zip entry %s uses compression method %d. The reader supports only methods 0 and 8.", entry.name, entry.method))
 	}
-	reader := &entryReader{name: entry.name, closed: closed, expected: entry.size, wantCRC: entry.crc}
+	reader := &entryReader{name: entry.name, closed: closed, expected: entry.size, wantCRC: entry.crc, budget: a.budget}
 	if entry.compressedSize == 0 && entry.size == 0 {
 		reader.source = strings.NewReader("")
 		return reader, nil
+	}
+	if a.budget != nil && !a.budget.allows(entry.size) {
+		return nil, a.budget.exceeded()
 	}
 	headerOffset, err := checkedInt64(entry.headerOffset, "Zip64 offset")
 	if err != nil {
@@ -334,6 +339,10 @@ func (r *entryReader) Read(buffer []byte) (int, error) {
 	if count > 0 {
 		r.total += uint64(count)
 		r.crc = crc32.Update(r.crc, crc32.IEEETable, buffer[:count])
+		if r.budget != nil && !r.budget.spend(count) {
+			r.err = r.budget.exceeded()
+			return 0, r.err
+		}
 		if r.total > r.expected {
 			r.err = readError(CodeLimit, fmt.Sprintf("The zip entry %s is larger than its declared size of %d bytes", r.name, r.expected))
 			return 0, r.err

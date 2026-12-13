@@ -1,0 +1,10 @@
+[
+{"Name":"plain","Note":"a,b","Amount":1.5,"Flag":true,"When":45322},
+{"Name":"has \"quote\"","Note":"line1\nline2","Amount":-0.1,"Flag":false,"When":45322.57303240741},
+{"Name":" leading","Note":"trailing ","Amount":1e+21,"Flag":true,"When":45351.99998984954},
+{"Name":"=SUM(A1)","Note":"+1","Amount":0.30000000000000004,"Flag":false,"When":36525},
+{"Name":"-x","Note":"@user","Amount":1e-7,"Flag":true,"When":null},
+{"Name":"\tTab","Note":"\rCR","Amount":123456789012,"Flag":false,"When":45322.00000001157},
+{"Name":"semi;colon","Note":"pipe|bar","Amount":100,"Flag":true,"When":36526.5},
+{"Name":"unicode é ü 漢字 😀","Note":"tab\there","Amount":0,"Flag":false,"When":null}
+]

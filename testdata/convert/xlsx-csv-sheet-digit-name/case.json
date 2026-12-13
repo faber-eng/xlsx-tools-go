@@ -1,0 +1,9 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "sheet": "2024"
+  },
+  "output": "text"
+}

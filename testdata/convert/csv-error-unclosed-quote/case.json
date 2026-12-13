@@ -1,0 +1,11 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_CSV",
+    "record": 2
+  }
+}

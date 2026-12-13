@@ -66,6 +66,9 @@ damagedHeader.writeUInt32LE(0, damagedHeader.indexOf('xl/worksheets/sheet1.xml')
 const goodFile = buildXlsx(simpleSheet)
 const trailingSheet = '<?xml version="1.0"?><worksheet xmlns="' + MAIN + '"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>' + '<!-- ' + 'y'.repeat(200000) + ' --></worksheet>'
 
+const bigSheet = sheetXml(Array.from({ length: 300 }, (unused, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${index}</v></c></row>`).join(''))
+const budgetLimitHeader = patchCentralEntry(buildXlsx(simpleSheet), 'xl/worksheets/sheet1.xml', 24, 4, 50000000)
+
 const badFiles = {
     'bad-not-zip': { bytes: Buffer.from('this is plain text, not a zip file at all') },
     'bad-empty': { bytes: Buffer.alloc(0) },
@@ -92,6 +95,10 @@ const badFiles = {
     'bad-missing-sheet-part': { bytes: buildXlsx(simpleSheet, { sheetTarget: 'worksheets/missing.xml' }) },
     'bad-crc-sheet': { bytes: patchCentralEntry(goodFile, 'xl/worksheets/sheet1.xml', 16, 4, 0x12345678) },
     'bad-crc-workbook': { bytes: patchCentralEntry(goodFile, 'xl/workbook.xml', 16, 4, 0x12345678) },
+    'bad-budget-total-small': { bytes: goodFile, options: { maxUncompressedBytes: 200 } },
+    'bad-budget-zero': { bytes: goodFile, options: { maxUncompressedBytes: 0 } },
+    'bad-budget-sheet-above-rest': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 2000 } },
+    'bad-budget-declared-size': { bytes: budgetLimitHeader, options: { maxUncompressedBytes: 1000000 } },
     'bad-crc-after-sheet-data': { bytes: patchCentralEntry(buildXlsx(trailingSheet), 'xl/worksheets/sheet1.xml', 16, 4, 0x12345678) },
 }
 
@@ -112,7 +119,7 @@ function zipWriterCase(directory) {
 }
 
 for (const name of readdirSync(filesRoot)) {
-    if (name.startsWith('writer-') || name.startsWith('bad-')) rmSync(join(filesRoot, name))
+    if (name.startsWith('writer-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
 }
 rmSync(expectedRoot, { recursive: true, force: true })
 mkdirSync(expectedRoot, { recursive: true })
@@ -123,8 +130,12 @@ for (const name of readdirSync(writerRoot).sort()) {
     if (listFiles(directory).some(path => path.endsWith('error.txt'))) continue
     writeFileSync(join(filesRoot, `writer-${name}.xlsx`), zipWriterCase(directory))
 }
+const goodBudgets = {
+    'budget-ok-large': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 10000000 } },
+    'budget-ok-small-file': { bytes: goodFile, options: { maxUncompressedBytes: 100000 } },
+}
 const badOptions = {}
-for (const [name, entry] of Object.entries(badFiles)) {
+for (const [name, entry] of Object.entries({ ...badFiles, ...goodBudgets })) {
     writeFileSync(join(filesRoot, `${name}.xlsx`), entry.bytes)
     badOptions[`${name}.xlsx`] = entry.options ?? {}
 }
@@ -163,7 +174,7 @@ async function collectRows(workbook, sheet, options, shape) {
 async function expectedFor(file, options) {
     let workbook
     try {
-        workbook = await openWorkbook(file)
+        workbook = await openWorkbook(file, options.maxUncompressedBytes === undefined ? undefined : { maxUncompressedBytes: options.maxUncompressedBytes })
     } catch (error) {
         return { openError: error.code ?? error.name }
     }

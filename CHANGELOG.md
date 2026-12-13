@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.7.0 (2026-12-14)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.17.1. The output of files without the new functions is the same as before.
+
+### Added
+
+- Conversion between .xlsx and CSV or JSON with streams: `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx` and `JSONToXlsx`. Each has a path function (`XlsxFileToCSVFile` and so on). `Workbook.ToCSV` and `Workbook.ToJSON` convert an open workbook. Memory does not grow with the number of rows. Each input buffer has a hard limit. A slow destination slows the source. See [Convert files](README.md#convert-files).
+- `ConvertError` with a `Code` and a `Record`. The codes have the same text as the npm codes: `BAD_OPTION`, `BAD_CSV`, `BAD_JSON`, `BAD_VALUE`, `FIELD_TOO_LONG`, `TOO_MANY_FIELDS`, `RECORD_TOO_LARGE`, `TOO_DEEP` and `UNKNOWN_KEY`.
+- The option `SheetOverflow: OverflowNewSheet` for `CSVToXlsx` and `JSONToXlsx`. It continues on `Sheet1 (2)`, `Sheet1 (3)` and so on, and repeats the header row.
+- `JSONToXlsx` stops with `UNKNOWN_KEY` when a later object has a key that the first object does not have. Use `ObjectColumns` or `ExtraKeysIgnore` to accept it.
+- The command `xlsx-tools` (`convert` and `sheets`). Install it with `go install github.com/faber-eng/xlsx-tools-go/cmd/xlsx-tools@latest`. See [Command line](README.md#command-line).
+- The reader limit `WithMaxUncompressedBytes` for `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `ReadRows` and `ReadObjects`. It is one budget of real inflated bytes for all zip entries of one open workbook. A zip entry with a header size above the remaining budget fails at once. The error code is `CodeLimit`.
+- Dropdown lists from a formula: `Cell.ListFormula` and `ObjectColumn.ListFormula`. The formula has the limit of 8,192 characters, not 255.
+- `Cell.ListLastRow` and `ObjectColumn.ListLastRow` set the last row of the dropdown range, up to 1,048,576. A template with only a header row then gets its dropdown lists.
+- `LazyFile` and `NewLazyFile`: an output file that opens at the first byte and that `CloseWithError` removes.
+- `TestConvertConformance` compares 149 cases with the npm package 0.17.1. 97 cases convert CSV and JSON to .xlsx, and 38 of them end with an error. The test compares the .xlsx parts one by one. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. 52 cases convert .xlsx to CSV and JSON, and 13 of them end with an error. The test compares the text byte by byte. `TestConformance` has 6 new cases for `ListFormula` and `ListLastRow`. `TestReaderConformance` has 6 new cases for `WithMaxUncompressedBytes`.
+- Memory tests. They convert 200,000 rows in each of the 4 directions and check that the heap stays flat. Other tests check that a destination that accepts no data stops the source.
+- `bench/convert` measures the 4 conversions.
+
+### Changed
+
+- `Workbook.Objects` uses the same code for the header row as the JSON conversion. The result is the same.
+- A CSV field that contains the delimiter gets quotes also when it is a number, a date or a boolean. With the delimiter `.`, the cells 1.5, `a.b` and 2 give `"1.5"."a.b".2`. This port found that npm 0.17.0 wrote `1.5."a.b".2`. npm 0.17.1 has the fix.
+
 ## 0.6.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.15.1. The writer does not change.

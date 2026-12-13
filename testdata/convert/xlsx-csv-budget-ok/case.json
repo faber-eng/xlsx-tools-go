@@ -1,0 +1,9 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "maxUncompressedBytes": 1000000
+  },
+  "output": "text"
+}

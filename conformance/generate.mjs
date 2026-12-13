@@ -20,6 +20,8 @@ function toCell(cell) {
     if (cell.formula !== undefined) result.formula = cell.formula
     if (cell.link !== undefined) result.link = cell.link
     if (cell.list !== undefined) result.list = cell.list
+    if (cell.listFormula !== undefined) result.listFormula = cell.listFormula
+    if (cell.listLastRow !== undefined) result.listLastRow = cell.listLastRow
     return result
 }
 

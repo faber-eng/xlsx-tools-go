@@ -1,0 +1,12 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "format": "array"
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_JSON"
+  }
+}

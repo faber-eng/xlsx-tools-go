@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToJson",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "headerRow": 2
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "BAD_VALUE"
+  }
+}

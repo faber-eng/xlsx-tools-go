@@ -1,0 +1,9 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxRows": 4,
+    "sheetOverflow": "newSheet"
+  },
+  "output": "xlsx"
+}

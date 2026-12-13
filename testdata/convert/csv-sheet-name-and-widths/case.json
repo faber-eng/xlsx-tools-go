@@ -1,0 +1,12 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "sheetName": "Data",
+    "columnWidths": [
+      20,
+      10
+    ]
+  },
+  "output": "xlsx"
+}

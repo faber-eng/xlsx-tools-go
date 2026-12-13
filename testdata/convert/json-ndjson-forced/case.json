@@ -1,0 +1,8 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "format": "ndjson"
+  },
+  "output": "xlsx"
+}

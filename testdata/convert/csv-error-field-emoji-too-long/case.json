@@ -1,0 +1,11 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "FIELD_TOO_LONG",
+    "record": 2
+  }
+}

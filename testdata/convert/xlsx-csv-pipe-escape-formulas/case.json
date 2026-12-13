@@ -1,0 +1,10 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "delimiter": "|",
+    "escapeFormulas": true
+  },
+  "output": "text"
+}

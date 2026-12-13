@@ -50,6 +50,9 @@ type ObjectColumn struct {
 	Format string
 	Style  Style
 	List   []string
+
+	ListFormula string
+	ListLastRow int
 }
 
 func (w *Writer) WriteObjects(objects []map[string]any, columns ...ObjectColumn) error {
@@ -108,7 +111,7 @@ func (w *Writer) writeObjectHeader() error {
 		if header == "" {
 			header = column.Key
 		}
-		cells[index] = Cell{Value: Text(header), Type: column.Type, Style: Style{NumberFormat: column.Format}, List: column.List}
+		cells[index] = Cell{Value: Text(header), Type: column.Type, Style: Style{NumberFormat: column.Format}, List: column.List, ListFormula: column.ListFormula, ListLastRow: column.ListLastRow}
 	}
 	return w.writeHeaderRows([]Row{{Cells: cells}})
 }

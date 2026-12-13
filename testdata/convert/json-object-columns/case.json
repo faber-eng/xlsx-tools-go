@@ -1,0 +1,25 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "objectColumns": [
+      {
+        "key": "b",
+        "header": "Bee"
+      },
+      {
+        "key": "a",
+        "type": "number",
+        "format": "0.00"
+      },
+      {
+        "key": "c",
+        "type": "date"
+      },
+      {
+        "key": "missing"
+      }
+    ]
+  },
+  "output": "xlsx"
+}

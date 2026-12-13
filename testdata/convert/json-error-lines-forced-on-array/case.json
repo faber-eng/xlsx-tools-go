@@ -1,0 +1,13 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "format": "ndjson"
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_JSON",
+    "record": 1
+  }
+}

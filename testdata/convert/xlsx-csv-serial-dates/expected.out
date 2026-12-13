@@ -1,0 +1,11 @@
+Name,Note,Amount,Flag,When
+plain,"a,b",1.5,TRUE,45322
+"has ""quote""","line1
+line2",-0.1,FALSE,45322.57303240741
+" leading","trailing ",1e+21,TRUE,45351.99998984954
+=SUM(A1),+1,0.30000000000000004,FALSE,36525
+-x,@user,1e-7,TRUE
+	Tab,"CR",123456789012,FALSE,45322.00000001157
+
+semi;colon,pipe|bar,100,TRUE,36526.5
+unicode é ü 漢字 😀,tab	here,0,FALSE
