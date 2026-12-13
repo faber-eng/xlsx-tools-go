@@ -32,20 +32,22 @@ type conformanceRow struct {
 }
 
 type conformanceStep struct {
-	Call     string           `json:"call"`
-	HTML     *string          `json:"html"`
-	Rows     []conformanceRow `json:"rows"`
-	Name     string           `json:"name"`
-	Position *int             `json:"position"`
+	Call         string           `json:"call"`
+	HTML         *string          `json:"html"`
+	Rows         []conformanceRow `json:"rows"`
+	Name         string           `json:"name"`
+	Position     *int             `json:"position"`
+	ColumnWidths []float64        `json:"columnWidths"`
 }
 
 type conformanceOptions struct {
-	SheetName       string `json:"sheetName"`
-	WidthSampleRows int    `json:"widthSampleRows"`
-	ExpectedRows    int    `json:"expectedRows"`
-	MaxRows         int    `json:"maxRows"`
-	DetectNumbers   bool   `json:"detectNumbers"`
-	DateTimeZone    string `json:"dateTimeZone"`
+	SheetName       string    `json:"sheetName"`
+	ColumnWidths    []float64 `json:"columnWidths"`
+	WidthSampleRows int       `json:"widthSampleRows"`
+	ExpectedRows    int       `json:"expectedRows"`
+	MaxRows         int       `json:"maxRows"`
+	DetectNumbers   bool      `json:"detectNumbers"`
+	DateTimeZone    string    `json:"dateTimeZone"`
 }
 
 type conformanceCase struct {
@@ -71,6 +73,7 @@ func loadConformanceCases(t *testing.T) []conformanceCase {
 func (o conformanceOptions) toOptions() Options {
 	options := Options{
 		SheetName:       o.SheetName,
+		ColumnWidths:    o.ColumnWidths,
 		WidthSampleRows: o.WidthSampleRows,
 		ExpectedRows:    o.ExpectedRows,
 		MaxRows:         o.MaxRows,
@@ -162,6 +165,9 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 		var options []SheetOption
 		if step.Position != nil {
 			options = append(options, AtPosition(*step.Position))
+		}
+		if step.ColumnWidths != nil {
+			options = append(options, WithColumnWidths(step.ColumnWidths...))
 		}
 		return writer.AddSheet(step.Name, options...)
 	}

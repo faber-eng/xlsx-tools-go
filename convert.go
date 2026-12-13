@@ -43,7 +43,7 @@ func Convert(output io.Writer, html string, options Options) error {
 	layout := newTableLayout(book, typingFrom(options), width)
 	for _, row := range rows {
 		if err := layout.addRow(row); err != nil {
-			return errors.Join(err, book.abort())
+			return errors.Join(err, book.abort(err))
 		}
 	}
 	layout.finish()

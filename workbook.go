@@ -37,6 +37,23 @@ const (
 
 var ErrSheetRowLimit = errors.New("xlsx: sheet row limit")
 
+var ErrExportStopped = errors.New("xlsx: the export stopped before it was complete")
+
+const MaxColumnWidth = 255
+
+type errorCloser interface {
+	CloseWithError(err error) error
+}
+
+func validateColumnWidths(widths []float64) error {
+	for index, width := range widths {
+		if !(width > 0 && width <= MaxColumnWidth) {
+			return fmt.Errorf("xlsx: column width %d must be more than 0 and not more than %d", index+1, MaxColumnWidth)
+		}
+	}
+	return nil
+}
+
 type SheetRowLimitError struct {
 	Limit int
 	Rows  int
@@ -95,11 +112,13 @@ const (
 
 type workbookOptions struct {
 	sheetName       string
+	columnWidths    []float64
 	widthSampleRows int
 	maxRows         int
 }
 
 type workbook struct {
+	target        io.Writer
 	output        *bufio.Writer
 	archive       *zip.Writer
 	styles        *styleRegistry
@@ -116,6 +135,7 @@ type workbook struct {
 func newWorkbook(output io.Writer, options workbookOptions) *workbook {
 	buffered := bufio.NewWriterSize(output, outputBufferSize)
 	return &workbook{
+		target:  output,
 		output:  buffered,
 		archive: zip.NewWriter(buffered),
 		styles:  newStyleRegistry(),
@@ -158,7 +178,7 @@ func (w *workbook) assertOpen() error {
 	return nil
 }
 
-func (w *workbook) startSheet(name string, position int) error {
+func (w *workbook) startSheet(name string, position int, columnWidths []float64) error {
 	if err := w.assertOpen(); err != nil {
 		return err
 	}
@@ -174,13 +194,16 @@ func (w *workbook) startSheet(name string, position int) error {
 	if position < 0 {
 		return fmt.Errorf("xlsx: the sheet position must be 0 or more. The position is %d", position)
 	}
+	if err := validateColumnWidths(columnWidths); err != nil {
+		return err
+	}
 	if err := w.closeSheet(); err != nil {
 		return err
 	}
-	return w.openNewSheet(name, min(position, len(w.tabs)))
+	return w.openNewSheet(name, min(position, len(w.tabs)), columnWidths)
 }
 
-func (w *workbook) openNewSheet(name string, position int) error {
+func (w *workbook) openNewSheet(name string, position int, columnWidths []float64) error {
 	w.createdSheets++
 	record := &sheetRecord{name: name, sheetID: w.createdSheets}
 	w.tabs = append(w.tabs, nil)
@@ -192,8 +215,12 @@ func (w *workbook) openNewSheet(name string, position int) error {
 		return err
 	}
 	stream, pending := startAsyncWriter(entry, pendingFlushLength+outputBufferSize)
-	w.sheet = &openSheet{record: record, stream: stream, pending: pending, sampling: true}
+	sheet := &openSheet{record: record, stream: stream, pending: pending, sampling: true}
+	w.sheet = sheet
 	w.append(xmlDeclaration + `<worksheet xmlns="` + spreadsheetNamespace + `" xmlns:r="` + relationshipNamespace + `">`)
+	if columnWidths != nil {
+		return w.startSheetData(sheet, columnWidths)
+	}
 	return nil
 }
 
@@ -214,7 +241,7 @@ func (w *workbook) openSheetForWrite() (*openSheet, error) {
 		return nil, err
 	}
 	if w.sheet == nil {
-		if err := w.startSheet(w.options.sheetName, len(w.tabs)); err != nil {
+		if err := w.startSheet(w.options.sheetName, len(w.tabs), w.options.columnWidths); err != nil {
 			return nil, err
 		}
 	}
@@ -235,7 +262,7 @@ func (w *workbook) writeRow(cells []gridCell) error {
 	if sheet.sampling {
 		sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
 		if len(sheet.sampleRows) >= w.options.widthSampleRows {
-			return w.startSheetData(sheet)
+			return w.startSheetData(sheet, nil)
 		}
 		return nil
 	}
@@ -282,17 +309,25 @@ func (w *workbook) result() Result {
 	return Result{Rows: w.totalRows, Sheets: sheets}
 }
 
-func (w *workbook) abort() error {
+func (w *workbook) abort(cause error) error {
 	if w.state != stateOpen {
 		return nil
 	}
 	w.state = stateAborted
 	sheet := w.sheet
 	w.sheet = nil
-	if sheet == nil || sheet.stream == nil {
-		return nil
+	var streamErr error
+	if sheet != nil && sheet.stream != nil {
+		streamErr = sheet.stream.finish(nil)
 	}
-	return sheet.stream.finish(nil)
+	closer, ok := w.target.(errorCloser)
+	if !ok {
+		return streamErr
+	}
+	if cause == nil {
+		cause = ErrExportStopped
+	}
+	return errors.Join(streamErr, closer.CloseWithError(cause))
 }
 
 func (w *workbook) addPart(path string, content []byte) error {
@@ -310,7 +345,7 @@ func (w *workbook) closeSheet() error {
 		return nil
 	}
 	if sheet.sampling {
-		if err := w.startSheetData(sheet); err != nil {
+		if err := w.startSheetData(sheet, nil); err != nil {
 			return err
 		}
 	}
@@ -343,12 +378,15 @@ func (w *workbook) appendMerges(sheet *openSheet) {
 	sheet.pending = append(sheet.pending, "</mergeCells>"...)
 }
 
-func (w *workbook) startSheetData(sheet *openSheet) error {
+func (w *workbook) startSheetData(sheet *openSheet, fixedWidths []float64) error {
 	rows := sheet.sampleRows
 	sheet.sampleRows = nil
 	sheet.sampling = false
 
-	widths := columnWidths(rows)
+	widths := fixedWidths
+	if widths == nil {
+		widths = columnWidths(rows)
+	}
 	if len(widths) > 0 {
 		sheet.pending = append(sheet.pending, "<cols>"...)
 		for index, width := range widths {

@@ -2,7 +2,7 @@
 
 Make Excel (`.xlsx`) files from HTML tables in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.8.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.9.0.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -167,7 +167,7 @@ go test -run '^$' -bench Export -benchmem
 | `WriteSeq(rows iter.Seq[Row])` | Writes data rows from an iterator. |
 | `AddSheet(name string, options ...SheetOption)` | Completes the open sheet and starts a new sheet. Before the first row, it gives a name to the first sheet. |
 | `Close() (Result, error)` | Completes the file. Call it one time, after the last row. |
-| `Abort(cause error) error` | Stops the export. Removes the partial file of `CreateFile`. |
+| `Abort(cause error) error` | Stops the export. Removes the partial file of `CreateFile`. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. |
 | `RowCount() int` | The number of rows in the open sheet, with the header rows. |
 | `RemainingRows() int` | The number of rows that the open sheet can still hold. |
 
@@ -178,7 +178,8 @@ When a method returns an error, the writer stops the export. The next calls retu
 | Field | Default | What it does |
 |---|---|---|
 | `SheetName` | `"Sheet1"` | The name of the first sheet. |
-| `WidthSampleRows` | `1000` | The number of rows that the writer uses to calculate the column widths. |
+| `ColumnWidths` | none | The width of each column of the first sheet, in characters, from column A. For example `[]float64{8, 40}`. Each width is more than 0 and not more than 255. With this field, the writer does not calculate the widths and does not hold back rows. Columns after the last width get the Excel default width. |
+| `WidthSampleRows` | `1000` | The number of rows that the writer uses to calculate the column widths, when you do not set `ColumnWidths`. |
 | `ExpectedRows` | `0` | The number of data rows that you expect. If this number is more than the sheet limit, `NewWriter` fails before it writes data. |
 | `MaxRows` | `1048576` | The maximum number of rows in each sheet. Use a smaller value to test the limit. |
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
@@ -195,6 +196,7 @@ if err := writer.AddSheet("Summary", xlsx.AtPosition(0)); err != nil {
 
 - `AtPosition(n)` sets the tab position, from 0. The default is after the last tab.
 - `WithExpectedRows(n)` gives the number of data rows that you expect in this sheet.
+- `WithColumnWidths(8, 40)` sets the width of each column of this sheet, in characters, from column A.
 - Each sheet has its own header, column widths and row limit.
 - You cannot go back to a sheet after `AddSheet`.
 - `Close` returns each sheet in tab order, with its number of rows.
@@ -280,11 +282,12 @@ The default style is Calibri 11, centered text that goes on more than one line w
 - `colspan` and `rowspan` become merged cells in Excel.
 - A `rowspan` can continue from one `WriteChunk` call to the next. You can split the pages at any row.
 - A `rowspan` that goes past the last row stops at the last row.
+- A row with no cells is not written. For an empty row, write one empty cell: `xlsx.Row{Cells: []xlsx.Cell{{}}}`.
 
 ## Limits
 
 - **1,048,576 rows in each sheet**, with the header. More rows cause a `SheetRowLimitError`. Start a new sheet with `AddSheet` before the limit.
-- **Column widths** come from the first 1,000 rows. Change this number with `WidthSampleRows`.
+- **Column widths** come from the first 1,000 rows. Change this number with `WidthSampleRows`, or set each width with `ColumnWidths`.
 - **Cell text** stops at 32,767 characters. This is the Excel limit for one cell.
 - **Merged cells use memory** until the sheet is complete.
 - **No images, charts or formulas.** The library writes files. It does not read them.

@@ -16,6 +16,7 @@ var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"
 
 type Options struct {
 	SheetName       string
+	ColumnWidths    []float64
 	WidthSampleRows int
 	ExpectedRows    int
 	MaxRows         int
@@ -28,6 +29,7 @@ type sheetSettings struct {
 	position     int
 	hasPosition  bool
 	expectedRows int
+	columnWidths []float64
 }
 
 type SheetOption func(*sheetSettings)
@@ -36,6 +38,13 @@ func AtPosition(position int) SheetOption {
 	return func(settings *sheetSettings) {
 		settings.position = position
 		settings.hasPosition = true
+	}
+}
+
+func WithColumnWidths(widths ...float64) SheetOption {
+	owned := append([]float64{}, widths...)
+	return func(settings *sheetSettings) {
+		settings.columnWidths = owned
 	}
 }
 
@@ -89,6 +98,7 @@ func CreateFile(path string, options Options) (*Writer, error) {
 func resolveOptions(options Options) (workbookOptions, error) {
 	settings := workbookOptions{
 		sheetName:       options.SheetName,
+		columnWidths:    options.ColumnWidths,
 		widthSampleRows: options.WidthSampleRows,
 		maxRows:         options.MaxRows,
 	}
@@ -106,6 +116,12 @@ func resolveOptions(options Options) (workbookOptions, error) {
 	}
 	if err := validateSheetName(settings.sheetName); err != nil {
 		return settings, err
+	}
+	if err := validateColumnWidths(settings.columnWidths); err != nil {
+		return settings, err
+	}
+	if settings.columnWidths != nil {
+		settings.columnWidths = append([]float64{}, settings.columnWidths...)
 	}
 	return settings, nil
 }
@@ -245,7 +261,11 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 	if settings.hasPosition {
 		position = settings.position
 	}
-	if err := w.workbook.startSheet(name, position); err != nil {
+	columnWidths := settings.columnWidths
+	if namesFirstSheet && columnWidths == nil {
+		columnWidths = w.workbook.options.columnWidths
+	}
+	if err := w.workbook.startSheet(name, position, columnWidths); err != nil {
 		return w.fail(err)
 	}
 	w.layout = newTableLayout(w.workbook, w.typing, 0)
@@ -292,7 +312,7 @@ func (w *Writer) Abort(cause error) error {
 	if cause != nil {
 		w.log("Export stopped: " + cause.Error())
 	}
-	return errors.Join(w.workbook.abort(), w.removeFile())
+	return errors.Join(w.workbook.abort(cause), w.removeFile())
 }
 
 func (w *Writer) addRow(row Row) error {

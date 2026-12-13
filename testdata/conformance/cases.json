@@ -146,5 +146,7 @@
       { "call": "header", "html": "<tr><th>short</th></tr>" },
       { "call": "chunk", "html": "<tr><td>a value that is much longer than the header text</td><td>new column</td></tr><tr><td>x</td></tr><tr><td>y</td></tr><tr><td>z</td></tr>" }
     ]
-  }
+  },
+  {"name": "column-widths-fixed", "options": {"columnWidths": [8, 40.5, 0.1]}, "steps": [{"call": "header", "html": "<tr><th>No</th><th>Error</th><th>Extra</th><th>Last</th></tr>"}, {"call": "rows", "rows": [{"cells": [{"value": 1}, {"repeat": "x", "times": 200}, {"value": "y"}, {"value": "z"}]}]}, {"call": "addSheet", "name": "Errors", "columnWidths": [12, 60]}, {"call": "chunk", "html": "<tr><td>b</td><td>c</td></tr>"}, {"call": "addSheet", "name": "Auto"}, {"call": "chunk", "html": "<tr><td>auto width text here</td></tr>"}]},
+  {"name": "column-widths-first-sheet", "options": {"columnWidths": [25]}, "steps": [{"call": "addSheet", "name": "Data"}, {"call": "chunk", "html": "<tr><td colspan=\"2\">wide</td></tr><tr><td>a</td><td>b</td></tr>"}]}
 ]

@@ -2,7 +2,8 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
-- [Byte-exact output with the npm package](memory/2026-12-06-byte-exact-with-npm.md) — The Go library writes the same XML as the npm package 0.8.0. Some rules copy JavaScript on purpose.
+- [Abort closes the output with the cause](memory/2026-12-13-abort-closes-output-with-cause.md) — `Abort` calls `CloseWithError` on the output when it has this method.
+- [Byte-exact output with the npm package](memory/2026-12-06-byte-exact-with-npm.md) — The Go library writes the same XML as the npm package 0.9.0. Some rules copy JavaScript on purpose.
 - [Performance design](memory/2026-12-06-performance-design.md) — Reused buffers, a compression goroutine, hand-written scanners. A `Row` from the parser is valid only during the call.
 - [Typed cell values](memory/2026-12-06-typed-value.md) — `Cell.Value` is a `Value`, not `any`.
 - [No comments in the Go code](memory/2026-12-06-no-comments-in-go.md) — The README documents the API. Reasons go into this folder.
