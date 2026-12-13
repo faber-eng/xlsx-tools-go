@@ -2,18 +2,18 @@ package xlsx
 
 import "time"
 
-type valueKind uint8
+type ValueKind uint8
 
 const (
-	valueEmpty valueKind = iota
-	valueText
-	valueNumber
-	valueBoolean
-	valueDate
+	ValueEmpty ValueKind = iota
+	ValueText
+	ValueNumber
+	ValueBoolean
+	ValueDate
 )
 
 type Value struct {
-	kind   valueKind
+	kind   ValueKind
 	text   string
 	number float64
 	flag   bool
@@ -21,25 +21,49 @@ type Value struct {
 }
 
 func Empty() Value {
-	return Value{kind: valueEmpty}
+	return Value{kind: ValueEmpty}
 }
 
 func Text(text string) Value {
-	return Value{kind: valueText, text: text}
+	return Value{kind: ValueText, text: text}
 }
 
 func Number(number float64) Value {
-	return Value{kind: valueNumber, number: number}
+	return Value{kind: ValueNumber, number: number}
 }
 
 func Int(number int64) Value {
-	return Value{kind: valueNumber, number: float64(number)}
+	return Value{kind: ValueNumber, number: float64(number)}
 }
 
 func Bool(flag bool) Value {
-	return Value{kind: valueBoolean, flag: flag}
+	return Value{kind: ValueBoolean, flag: flag}
 }
 
 func Date(moment time.Time) Value {
-	return Value{kind: valueDate, moment: moment}
+	return Value{kind: ValueDate, moment: moment}
+}
+
+func (v Value) Kind() ValueKind {
+	return v.kind
+}
+
+func (v Value) IsEmpty() bool {
+	return v.kind == ValueEmpty
+}
+
+func (v Value) AsText() (string, bool) {
+	return v.text, v.kind == ValueText
+}
+
+func (v Value) AsNumber() (float64, bool) {
+	return v.number, v.kind == ValueNumber
+}
+
+func (v Value) AsBool() (bool, bool) {
+	return v.flag, v.kind == ValueBoolean
+}
+
+func (v Value) AsTime() (time.Time, bool) {
+	return v.moment, v.kind == ValueDate
 }

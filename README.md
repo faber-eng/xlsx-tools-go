@@ -1,11 +1,12 @@
 # xlsx-tools-go
 
-Make Excel (`.xlsx`) files from HTML tables in Go.
+Make and read Excel (`.xlsx`) files in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.14.2.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer with the npm package 0.14.2 and the reader with the npm package 0.15.0. Version 0.15.0 of npm changes no writer function.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
+- **Read large files.** `ReadRows` reads 1,000,000 rows in 2.7 seconds with 15 MB of memory. See [Read files](#read-files).
 - **Numbers and dates.** Declare the type in the header. Excel can then calculate with the values.
 - **More than one sheet.** Write each sheet in turn. Put the tabs in any order.
 - **Send the file anywhere.** Write to a file, to an HTTP response, or to any `io.Writer`.
@@ -285,6 +286,126 @@ Replaces `&`, `<`, `>`, `"` and `'` with HTML entities. Use it on each value tha
 | `ErrSheetRowLimit`, `*SheetRowLimitError` | A sheet gets more rows than `MaxRows`. Use `errors.Is` or `errors.As`. The error has the fields `Limit` and `Rows`. |
 | `ErrNoTable` | `Convert` gets HTML without a table. |
 
+## Read files
+
+The reader streams an `.xlsx` file. It gives one row at a time. Memory does not grow with the number of rows.
+
+```go
+for row, err := range xlsx.ReadRows("in.xlsx", xlsx.ReadOptions{Sheet: xlsx.SheetByName("Orders")}) {
+	if err != nil {
+		return err
+	}
+	fmt.Println(row.Number, len(row.Values))
+}
+
+for order, err := range xlsx.ReadObjects("in.xlsx", xlsx.ReadOptions{}) {
+	if err != nil {
+		return err
+	}
+	name, _ := order.Get("Name")
+}
+
+workbook, err := xlsx.OpenWorkbook("in.xlsx")
+if err != nil {
+	return err
+}
+defer workbook.Close()
+for _, sheet := range workbook.Sheets() {
+	for row, err := range workbook.Rows(xlsx.ReadOptions{Sheet: xlsx.SheetByIndex(sheet.Index)}) {
+		_, _ = row, err
+	}
+}
+```
+
+The signatures:
+
+```go
+func ReadRows(path string, options ReadOptions) iter.Seq2[ReadRow, error]
+func ReadObjects(path string, options ReadOptions) iter.Seq2[ReadObject, error]
+func OpenWorkbook(path string) (*Workbook, error)
+func OpenWorkbookReader(source io.ReaderAt, size int64) (*Workbook, error)
+func OpenWorkbookStream(source io.Reader) (*Workbook, error)
+func (w *Workbook) Sheets() []SheetInfo
+func (w *Workbook) Rows(options ReadOptions) iter.Seq2[ReadRow, error]
+func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error]
+func (w *Workbook) Close() error
+```
+
+`OpenWorkbookReader` reads from a file or from bytes in memory (`bytes.NewReader`). The caller owns the source. `OpenWorkbookStream` copies the stream to a temporary file and reads that file. `Close` removes the temporary file. The open call also removes the file when it fails. The temporary file uses disk, not memory.
+
+A `break` in the loop closes the zip entry. `ReadRows` and `ReadObjects` close the file when the loop ends, breaks or fails. A `Workbook` keeps its file until `Close`. The reader starts no goroutine. Do not put all rows into one slice, because then memory grows with the file. Several loops can read one `Workbook` at the same time.
+
+A `ReadRow` has `Number` (the Excel row number, from 1) and `Values`. Index 0 of `Values` is column A. Each row has a new `Values` slice, so you can keep it. A row has no empty cells at its end.
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `Sheet` | the first sheet | `SheetByName(name)` or `SheetByIndex(index)`. An unknown sheet causes an error that lists the names. |
+| `SerialDates` | `false` | With `true`, a number with a date format stays a number. |
+| `Location` | `time.Local` | The time zone of a date. The same meaning as `Options.Location` of the writer, so write and read give the same time. |
+| `BlankRows` | `false` | With `true`, rows that are not in the file come as rows without values, so `Number` has no gaps. |
+| `MaxSharedStringBytes` | 268,435,456 | The limit for the shared string table. See below. 0 gives the default. |
+| `HeaderRow` | the first row with a value | `Objects` and `ReadObjects` only. The row number of the header. |
+
+### Values
+
+The reader uses the `Value` type of the writer. Use `Kind()`, `AsText`, `AsNumber`, `AsBool` and `AsTime`.
+
+| In the file | You get |
+|---|---|
+| Text (shared, inline or formula text) | `ValueText` |
+| Number | `ValueNumber` |
+| Number with a date or time format | `ValueDate` (a `time.Time`), or `ValueNumber` with `SerialDates` |
+| `TRUE` or `FALSE` | `ValueBoolean` |
+| Error such as `#DIV/0!` | `ValueText` with the error text |
+| Formula | The result that the file saved. The reader gives no formula text. |
+| Empty cell | `ValueEmpty` |
+
+A time without a date gives a `time.Time` on 1899-12-30. The 1904 date system works. The reader decodes `_x000D_` escapes and the 5 XML names and numeric references. It does not accept a DTD or custom entities. A text that is not valid UTF-8 gets the character U+FFFD for each wrong byte.
+
+A `Text` value from a shared string points into the shared string table. If you keep it, you keep a chunk of approximately 64 KiB of the table. Copy the text with `strings.Clone` to avoid this.
+
+`ReadObject` has `Number`, `Keys`, `Values`, `Get(key)` and `Map()`. `Keys` and `Values` have the order of the header. All rows share the `Keys` slice. Do not change it. An empty header gives the column letter, for example `C`. A duplicate header gives `name_2`, `name_3`. Cells after the last header are not in the object. The reader skips rows before the header and rows with no value.
+
+### Read errors
+
+All read errors are `*ReadError`. Use `errors.As`. `Code` is one of `CodeNotZip`, `CodeBadZip`, `CodeEncrypted`, `CodeMissingPart`, `CodeBadXML`, `CodeBadValue`, `CodeLimit`, `CodeUnsupported`, `CodeUnknownSheet`, `CodeClosed` and `CodeIO`. The code texts are the same as in the npm package. An encrypted file or an old `.xls` file causes the message `The file is encrypted or is an .xls file`.
+
+The reader checks the CRC-32 of each zip entry that it reads to the end. This includes the rest of a sheet after `</sheetData>`. A damaged entry causes `CodeBadZip`. If your loop stops early, the reader does not check the rest of the entry. A wrong option value (a negative `MaxSharedStringBytes` or `HeaderRow`) causes a plain error.
+
+### Memory of the reader
+
+The reader holds one block of 64 KiB of the sheet and one row. It reads the next block when your loop asks for the next row. These parts stay in memory until the sheet or the file ends. Each has a size and a hard limit. Past a limit, the reader stops with a `*ReadError`.
+
+| What | Size | Limit |
+|---|---|---|
+| Shared strings, until `Close()` | The text bytes and 6 bytes for each string, counted. 73.9 bytes of heap for each string of 67 bytes, measured with 100,000 strings | `MaxSharedStringBytes`, 256 MiB |
+| Cell styles | 1 byte for each style | 1,000,000 styles, 65,536 number formats |
+| Zip directory | 163 bytes for each entry, measured (20,000 entries use 3.3 MB) | 20,000 entries, 1,024 bytes in a name |
+| Sheet list and relationships | small | 4,096 sheets, 8,192 relationships |
+| One XML token (text, attribute) | kept only when incomplete at the end of a block | 1,048,576 bytes |
+| One row | 64 bytes for each cell, and its text | 16,384 cells, 64 MiB of text |
+| One zip entry | 2 buffers of 32 KiB and the inflate state. Nothing grows | stops when it inflates past its declared size |
+
+A file with many different strings needs memory for them. Set `MaxSharedStringBytes` higher only when you have the memory. The test `TestReadingManyRowsKeepsTheHeapFlat` reads 200,000 rows and checks that the heap after a garbage collection does not change.
+
+### Speed
+
+`bench/read` reads a file and prints the time and the peak memory. These numbers come from the files that `bench/compare/read.js` of the npm package makes: 5 columns, 1,000,000 rows. The first file has no shared strings. The second file comes from `exceljs` and has approximately 2,000,000 different strings. Each number is the median of 3 runs on Windows 10 (AMD Ryzen 5 4600H) with Go 1.27. The peak memory is the peak working set of the process.
+
+| File | 100,000 rows | Peak memory | 1,000,000 rows | Peak memory |
+|---|---|---|---|---|
+| Plain (no shared strings) | 0.27 s | 12 MB | 2.7 s | 15 MB |
+| Shared strings | 0.24 s | 19 MB | 2.4 s | 115 MB |
+
+Run it:
+
+```sh
+go run ./bench/read file.xlsx
+go test -run '^$' -bench Read -benchmem
+```
+
 ## Numbers and dates
 
 By default, each value is text. To make numbers, dates and true/false values that Excel can calculate with, give the type in the header.
@@ -384,7 +505,7 @@ Row height:
 - **255 characters in a number format.** A longer format causes an error.
 - **1,048,576 merged cells in each sheet.** Merged cells use 12 bytes each, until the sheet is complete. More merged cells cause an error. Use fewer `colspan` and `rowspan` cells, or start a new sheet with `AddSheet`.
 - **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error.
-- **No images or charts.** The library writes files. It does not read them.
+- **The reader gives cell values only.** It gives no styles, formulas, images or charts. See [Read files](#read-files) for the reader limits.
 
 ## Memory
 
@@ -406,12 +527,13 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.14.2 made these files. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.14.2 made these files. The test `TestReaderConformance` compares the rows that the reader gives with the rows that the npm package 0.15.0 gives for each file in `testdata/read/files`. To make them again after you change `cases.json`:
 
 ```sh
 cd conformance
 npm install
 npm run generate
+npm run generate:read
 ```
 
 Read [`AGENTS.md`](AGENTS.md) and [`MEMORY.md`](MEMORY.md) before you change the code.

@@ -205,23 +205,23 @@ func toGridCell(value Value, style Style, cellType CellType, column columnFormat
 	}
 
 	switch value.kind {
-	case valueDate:
+	case ValueDate:
 		serial, valid := dateToSerial(value.moment, options.location)
 		if !valid {
 			return emptyCell(style)
 		}
 		return dateCell(serial, style, effectiveType, column.numberFormat)
-	case valueBoolean:
+	case ValueBoolean:
 		if effectiveType == TypeText {
 			return textCell(strconv.FormatBool(value.flag), style)
 		}
 		return booleanCell(value.flag, withNumberFormat(style, column.numberFormat))
-	case valueNumber:
+	case ValueNumber:
 		if effectiveType == TypeText {
 			return textCell(jsNumberText(value.number), style)
 		}
 		return numberCell(value.number, withNumberFormat(style, column.numberFormat))
-	case valueText:
+	case ValueText:
 		return textToGridCell(value.text, style, effectiveType, column, options)
 	}
 	return emptyCell(withNumberFormat(style, column.numberFormat))
