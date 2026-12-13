@@ -214,7 +214,7 @@ func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (
 	style := input.Style
 	style.NumberFormat = ""
 	var cellType CellType
-	if input.Value.kind == valueText {
+	if input.Value.kind == ValueText {
 		cellType = TypeText
 	}
 	cell, err := l.withFeatures(toGridCell(input.Value, style, cellType, columnFormat{}, l.options), input, rowIndex)
@@ -255,7 +255,7 @@ func (l *tableLayout) withFeatures(cell gridCell, input Cell, rowIndex int) (gri
 
 func linkCell(cell gridCell, input Cell, target string, rowNumber int) (gridCell, error) {
 	shown := ""
-	if input.Value.kind == valueText {
+	if input.Value.kind == ValueText {
 		shown = input.Value.text
 	} else if cell.kind != kindEmpty {
 		shown = cellDisplayText(&cell)

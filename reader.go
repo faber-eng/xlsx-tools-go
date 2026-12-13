@@ -1,0 +1,726 @@
+package xlsx
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"iter"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	maxSheets           = 4096
+	maxRelationships    = 8192
+	maxListedSheetNames = 50
+	temporaryPattern    = "xlsx-tools-read-*.xlsx"
+	drainBlockBytes     = 32768
+)
+
+type SheetState string
+
+const (
+	SheetVisible    SheetState = "visible"
+	SheetHidden     SheetState = "hidden"
+	SheetVeryHidden SheetState = "veryHidden"
+)
+
+type SheetInfo struct {
+	Name  string
+	Index int
+	State SheetState
+}
+
+type SheetRef struct {
+	name   string
+	index  int
+	byName bool
+}
+
+func SheetByName(name string) SheetRef {
+	return SheetRef{name: name, byName: true}
+}
+
+func SheetByIndex(index int) SheetRef {
+	return SheetRef{index: index}
+}
+
+type ReadOptions struct {
+	Sheet                SheetRef
+	SerialDates          bool
+	Location             *time.Location
+	BlankRows            bool
+	MaxSharedStringBytes int64
+	HeaderRow            int
+}
+
+type ReadRow struct {
+	Number int
+	Values []Value
+}
+
+type ReadObject struct {
+	Number int
+	Keys   []string
+	Values []Value
+}
+
+func (o ReadObject) Get(key string) (Value, bool) {
+	for index, candidate := range o.Keys {
+		if candidate == key {
+			return o.Values[index], true
+		}
+	}
+	return Value{}, false
+}
+
+func (o ReadObject) Map() map[string]Value {
+	result := make(map[string]Value, len(o.Keys))
+	for index, key := range o.Keys {
+		result[key] = o.Values[index]
+	}
+	return result
+}
+
+type relationship struct {
+	id       string
+	kind     string
+	target   string
+	external bool
+}
+
+type relationshipList struct {
+	items []relationship
+	index map[string]int
+}
+
+type relationshipsHandler struct {
+	list relationshipList
+}
+
+func (h *relationshipsHandler) wantsText() bool {
+	return false
+}
+
+func (h *relationshipsHandler) text(_ []byte) error {
+	return nil
+}
+
+func (h *relationshipsHandler) close(_ []byte) error {
+	return nil
+}
+
+func (h *relationshipsHandler) open(name []byte, attributes *xmlAttributes) error {
+	if string(name) != "Relationship" {
+		return nil
+	}
+	id, _ := attributes.get("Id")
+	kind, _ := attributes.get("Type")
+	target, _ := attributes.get("Target")
+	mode, _ := attributes.get("TargetMode")
+	item := relationship{id: string(id), kind: string(kind), target: string(target), external: string(mode) == "External"}
+	if position, exists := h.list.index[item.id]; exists {
+		h.list.items[position] = item
+		return nil
+	}
+	if len(h.list.items) >= maxRelationships {
+		return readError(CodeLimit, fmt.Sprintf("A relationships part has more than %d relationships", maxRelationships))
+	}
+	h.list.index[item.id] = len(h.list.items)
+	h.list.items = append(h.list.items, item)
+	return nil
+}
+
+type workbookSheet struct {
+	name           string
+	state          SheetState
+	relationshipID string
+}
+
+type workbookHandler struct {
+	date1904 bool
+	sheets   []workbookSheet
+}
+
+func (h *workbookHandler) wantsText() bool {
+	return false
+}
+
+func (h *workbookHandler) text(_ []byte) error {
+	return nil
+}
+
+func (h *workbookHandler) close(_ []byte) error {
+	return nil
+}
+
+func (h *workbookHandler) open(name []byte, attributes *xmlAttributes) error {
+	switch string(name) {
+	case "sheet":
+		if len(h.sheets) >= maxSheets {
+			return readError(CodeLimit, fmt.Sprintf("The workbook has more than %d sheets", maxSheets))
+		}
+		state := SheetVisible
+		if value, _ := attributes.get("state"); string(value) == "hidden" || string(value) == "veryHidden" {
+			state = SheetState(value)
+		}
+		sheetName, _ := attributes.get("name")
+		id, _ := attributes.get("id")
+		h.sheets = append(h.sheets, workbookSheet{name: string(sheetName), state: state, relationshipID: string(id)})
+	case "workbookPr":
+		value, _ := attributes.get("date1904")
+		h.date1904 = string(value) == "1" || string(value) == "true"
+	}
+	return nil
+}
+
+func resolveTarget(baseDirectory, target string) string {
+	var parts []string
+	if !strings.HasPrefix(target, "/") && baseDirectory != "" {
+		parts = strings.Split(baseDirectory, "/")
+	}
+	for _, segment := range strings.Split(target, "/") {
+		switch segment {
+		case "", ".":
+		case "..":
+			if len(parts) > 0 {
+				parts = parts[:len(parts)-1]
+			}
+		default:
+			parts = append(parts, segment)
+		}
+	}
+	return strings.Join(parts, "/")
+}
+
+func directoryOf(part string) string {
+	slash := strings.LastIndexByte(part, '/')
+	if slash < 0 {
+		return ""
+	}
+	return part[:slash]
+}
+
+func relationshipsPartOf(part string) string {
+	slash := strings.LastIndexByte(part, '/')
+	return part[:slash+1] + "_rels/" + part[slash+1:] + ".rels"
+}
+
+type Workbook struct {
+	archive           *zipArchive
+	file              *os.File
+	temporary         bool
+	sheets            []SheetInfo
+	sheetParts        []string
+	sharedStringsPart string
+	stylesPart        string
+	date1904          bool
+	closed            atomic.Bool
+	closeOnce         sync.Once
+	closeErr          error
+	mutex             sync.Mutex
+	strings           *sharedStringTable
+	styles            *dateStyleFlags
+}
+
+func OpenWorkbook(path string) (*Workbook, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, readErrorCause(CodeIO, fmt.Sprintf("Cannot read %s: %s", path, err), err)
+	}
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		file.Close()
+		if err != nil {
+			return nil, readErrorCause(CodeIO, fmt.Sprintf("Cannot read %s: %s", path, err), err)
+		}
+		return nil, readError(CodeIO, path+" is not a file")
+	}
+	workbook, err := openWorkbookFile(file, info.Size(), false)
+	if err != nil {
+		return nil, err
+	}
+	return workbook, nil
+}
+
+func OpenWorkbookReader(source io.ReaderAt, size int64) (*Workbook, error) {
+	archive, err := openZipArchive(source, size)
+	if err != nil {
+		return nil, err
+	}
+	workbook := &Workbook{archive: archive}
+	if err := workbook.load(); err != nil {
+		return nil, err
+	}
+	return workbook, nil
+}
+
+func OpenWorkbookStream(source io.Reader) (*Workbook, error) {
+	file, err := os.CreateTemp("", temporaryPattern)
+	if err != nil {
+		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
+	}
+	size, err := io.Copy(file, source)
+	if err != nil {
+		removeTemporary(file)
+		return nil, readErrorCause(CodeIO, "Cannot copy the input stream to a temporary file: "+err.Error(), err)
+	}
+	return openWorkbookFile(file, size, true)
+}
+
+func removeTemporary(file *os.File) {
+	file.Close()
+	os.Remove(file.Name())
+}
+
+func openWorkbookFile(file *os.File, size int64, temporary bool) (*Workbook, error) {
+	archive, err := openZipArchive(file, size)
+	if err == nil {
+		workbook := &Workbook{archive: archive, file: file, temporary: temporary}
+		if err = workbook.load(); err == nil {
+			return workbook, nil
+		}
+	}
+	if temporary {
+		removeTemporary(file)
+	} else {
+		file.Close()
+	}
+	return nil, err
+}
+
+func (w *Workbook) scanPart(entry zipEntry, handler xmlHandler) error {
+	reader, err := w.archive.open(entry, &w.closed)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	if err := newXMLScanner(handler, entry.name).scan(reader); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (w *Workbook) parseRelationships(part string, required bool) (relationshipList, error) {
+	entry, found := w.archive.find(part)
+	if !found {
+		if required {
+			return relationshipList{}, readError(CodeMissingPart, fmt.Sprintf("The part %s is not in the file", part))
+		}
+		return relationshipList{}, readError(CodeMissingPart, "The zip file is not an .xlsx file. It has no _rels/.rels part.")
+	}
+	handler := &relationshipsHandler{list: relationshipList{index: map[string]int{}}}
+	if err := w.scanPart(entry, handler); err != nil {
+		return relationshipList{}, err
+	}
+	return handler.list, nil
+}
+
+func (w *Workbook) load() error {
+	root, err := w.parseRelationships("_rels/.rels", false)
+	if err != nil {
+		return err
+	}
+	workbookPart := ""
+	for _, item := range root.items {
+		if strings.HasSuffix(item.kind, "/officeDocument") && !item.external {
+			workbookPart = resolveTarget("", item.target)
+			break
+		}
+	}
+	if workbookPart == "" {
+		return readError(CodeMissingPart, "The zip file is not an .xlsx file. It has no workbook relationship.")
+	}
+	entry, found := w.archive.find(workbookPart)
+	if !found {
+		return readError(CodeMissingPart, fmt.Sprintf("The workbook part %s is not in the file", workbookPart))
+	}
+	handler := &workbookHandler{}
+	if err := w.scanPart(entry, handler); err != nil {
+		return err
+	}
+	baseDirectory := directoryOf(workbookPart)
+	related, err := w.parseRelationships(relationshipsPartOf(workbookPart), true)
+	if err != nil {
+		return err
+	}
+	w.date1904 = handler.date1904
+	for index, sheet := range handler.sheets {
+		w.sheets = append(w.sheets, SheetInfo{Name: sheet.name, Index: index, State: sheet.state})
+		part := ""
+		if position, exists := related.index[sheet.relationshipID]; exists {
+			item := related.items[position]
+			if !item.external && strings.HasSuffix(item.kind, "/worksheet") {
+				part = resolveTarget(baseDirectory, item.target)
+			}
+		}
+		w.sheetParts = append(w.sheetParts, part)
+	}
+	for _, item := range related.items {
+		if item.external {
+			continue
+		}
+		if strings.HasSuffix(item.kind, "/sharedStrings") && w.sharedStringsPart == "" {
+			w.sharedStringsPart = resolveTarget(baseDirectory, item.target)
+		} else if strings.HasSuffix(item.kind, "/styles") && w.stylesPart == "" {
+			w.stylesPart = resolveTarget(baseDirectory, item.target)
+		}
+	}
+	return nil
+}
+
+func (w *Workbook) Sheets() []SheetInfo {
+	return append([]SheetInfo(nil), w.sheets...)
+}
+
+func (w *Workbook) Close() error {
+	w.closeOnce.Do(func() {
+		w.closed.Store(true)
+		w.mutex.Lock()
+		w.strings = nil
+		w.styles = nil
+		w.mutex.Unlock()
+		if w.file == nil {
+			return
+		}
+		w.closeErr = w.file.Close()
+		if w.temporary {
+			if err := os.Remove(w.file.Name()); err != nil && w.closeErr == nil && !errors.Is(err, os.ErrNotExist) {
+				w.closeErr = err
+			}
+		}
+	})
+	return w.closeErr
+}
+
+func (w *Workbook) resolveSheet(sheet SheetRef) (int, error) {
+	if len(w.sheets) == 0 {
+		return 0, readError(CodeUnknownSheet, "The workbook has no sheets")
+	}
+	if !sheet.byName {
+		if sheet.index >= 0 && sheet.index < len(w.sheets) {
+			return sheet.index, nil
+		}
+		return 0, readError(CodeUnknownSheet, fmt.Sprintf("The sheet index %d does not exist. The workbook has %d sheets, index 0 to %d.", sheet.index, len(w.sheets), len(w.sheets)-1))
+	}
+	for index := range w.sheets {
+		if w.sheets[index].Name == sheet.name {
+			return index, nil
+		}
+	}
+	var names strings.Builder
+	listed := min(len(w.sheets), maxListedSheetNames)
+	for index := 0; index < listed; index++ {
+		if index > 0 {
+			names.WriteString(", ")
+		}
+		fmt.Fprintf(&names, "%q", w.sheets[index].Name)
+	}
+	if len(w.sheets) > listed {
+		fmt.Fprintf(&names, ", and %d more", len(w.sheets)-listed)
+	}
+	return 0, readError(CodeUnknownSheet, fmt.Sprintf("The sheet %q does not exist. The sheets are: %s.", sheet.name, names.String()))
+}
+
+func (w *Workbook) loadSharedStrings(limit int64) (*sharedStringTable, error) {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+	if w.closed.Load() {
+		return nil, readError(CodeClosed, "The workbook is closed")
+	}
+	if w.strings != nil || w.sharedStringsPart == "" {
+		return w.strings, nil
+	}
+	entry, found := w.archive.find(w.sharedStringsPart)
+	if !found {
+		return nil, readError(CodeMissingPart, fmt.Sprintf("The shared strings part %s is not in the file", w.sharedStringsPart))
+	}
+	table := newSharedStringTable(limit)
+	if err := w.scanPart(entry, &sharedStringsHandler{table: table}); err != nil {
+		return nil, err
+	}
+	table.finish()
+	w.strings = table
+	return table, nil
+}
+
+func (w *Workbook) loadStyles() (*dateStyleFlags, error) {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+	if w.closed.Load() {
+		return nil, readError(CodeClosed, "The workbook is closed")
+	}
+	if w.styles != nil || w.stylesPart == "" {
+		return w.styles, nil
+	}
+	entry, found := w.archive.find(w.stylesPart)
+	if !found {
+		return nil, nil
+	}
+	handler := newStylesHandler()
+	if err := w.scanPart(entry, handler); err != nil {
+		return nil, err
+	}
+	w.styles = &handler.dateStyles
+	return w.styles, nil
+}
+
+func (o ReadOptions) sharedStringLimit() (int64, error) {
+	if o.MaxSharedStringBytes < 0 {
+		return 0, errors.New("xlsx: MaxSharedStringBytes must be 0 or more")
+	}
+	if o.MaxSharedStringBytes == 0 {
+		return defaultMaxSharedStringBytes, nil
+	}
+	return o.MaxSharedStringBytes, nil
+}
+
+func (w *Workbook) Rows(options ReadOptions) iter.Seq2[ReadRow, error] {
+	return func(yield func(ReadRow, error) bool) {
+		if err := w.readRows(options, yield); err != nil {
+			yield(ReadRow{}, err)
+		}
+	}
+}
+
+func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) bool) (*sheetRowsHandler, zipEntry, string, error) {
+	if w.closed.Load() {
+		return nil, zipEntry{}, "", readError(CodeClosed, "The workbook is closed")
+	}
+	limit, err := options.sharedStringLimit()
+	if err != nil {
+		return nil, zipEntry{}, "", err
+	}
+	index, err := w.resolveSheet(options.Sheet)
+	if err != nil {
+		return nil, zipEntry{}, "", err
+	}
+	part := w.sheetParts[index]
+	if part == "" {
+		return nil, zipEntry{}, "", readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet (it can be a chart sheet)", w.sheets[index].Name))
+	}
+	entry, found := w.archive.find(part)
+	if !found {
+		return nil, zipEntry{}, "", readError(CodeMissingPart, fmt.Sprintf("The sheet part %s is not in the file", part))
+	}
+	table, err := w.loadSharedStrings(limit)
+	if err != nil {
+		return nil, zipEntry{}, "", err
+	}
+	if table != nil && table.bytes() > limit {
+		return nil, zipEntry{}, "", readError(CodeLimit, fmt.Sprintf("The shared string table uses %d bytes, more than the limit of %d bytes. Set the MaxSharedStringBytes option to a higher value.", table.bytes(), limit))
+	}
+	var styles *dateStyleFlags
+	if !options.SerialDates {
+		if styles, err = w.loadStyles(); err != nil {
+			return nil, zipEntry{}, "", err
+		}
+	}
+	location := options.Location
+	if location == nil {
+		location = time.Local
+	}
+	handler := newSheetRowsHandler(rowConversion{
+		strings:    table,
+		dateStyles: styles,
+		date1904:   w.date1904,
+		location:   location,
+		blankRows:  options.BlankRows,
+		yield:      yield,
+	})
+	return handler, entry, part, nil
+}
+
+func (w *Workbook) readRows(options ReadOptions, yield func(ReadRow, error) bool) error {
+	handler, entry, part, err := w.prepareRows(options, yield)
+	if err != nil {
+		return err
+	}
+	reader, err := w.archive.open(entry, &w.closed)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	err = newXMLScanner(handler, part).scan(reader)
+	switch {
+	case errors.Is(err, errReadStopped):
+		return nil
+	case errors.Is(err, errSheetEnded):
+		return drain(reader)
+	case err != nil:
+		return err
+	case !handler.finished:
+		return readError(CodeBadXML, part+" ends before the end of the sheet data")
+	}
+	return nil
+}
+
+func drain(reader io.Reader) error {
+	block := make([]byte, drainBlockBytes)
+	for {
+		_, err := reader.Read(block)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error] {
+	return func(yield func(ReadObject, error) bool) {
+		if options.HeaderRow < 0 {
+			yield(ReadObject{}, errors.New("xlsx: HeaderRow must be a row number of 1 or more, or 0"))
+			return
+		}
+		var keys []string
+		for row, err := range w.Rows(options) {
+			if err != nil {
+				yield(ReadObject{}, err)
+				return
+			}
+			if keys == nil {
+				if options.HeaderRow == 0 && !rowHasValue(row.Values) || row.Number < options.HeaderRow {
+					continue
+				}
+				if options.HeaderRow != 0 && (row.Number > options.HeaderRow || !rowHasValue(row.Values)) {
+					yield(ReadObject{}, readError(CodeBadValue, fmt.Sprintf("The header row %d is empty", options.HeaderRow)))
+					return
+				}
+				keys = headerKeys(row.Values)
+				continue
+			}
+			if !rowHasValue(row.Values) {
+				continue
+			}
+			if !yield(objectOf(keys, row), nil) {
+				return
+			}
+		}
+	}
+}
+
+func rowHasValue(values []Value) bool {
+	for index := range values {
+		if values[index].kind != ValueEmpty {
+			return true
+		}
+	}
+	return false
+}
+
+func headerText(value Value) string {
+	switch value.kind {
+	case ValueText:
+		return value.text
+	case ValueNumber:
+		return jsNumberText(value.number)
+	case ValueBoolean:
+		if value.flag {
+			return "true"
+		}
+		return "false"
+	case ValueDate:
+		return value.moment.UTC().Format("2006-01-02T15:04:05.000Z")
+	}
+	return ""
+}
+
+func headerKeys(values []Value) []string {
+	keys := make([]string, 0, len(values))
+	used := make(map[string]struct{}, len(values))
+	for index := range values {
+		key := headerText(values[index])
+		if key == "" {
+			key = string(appendColumnName(nil, index))
+		}
+		if _, taken := used[key]; taken {
+			base := key
+			for suffix := 2; ; suffix++ {
+				key = fmt.Sprintf("%s_%d", base, suffix)
+				if _, taken := used[key]; !taken {
+					break
+				}
+			}
+		}
+		used[key] = struct{}{}
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func objectOf(keys []string, row ReadRow) ReadObject {
+	values := make([]Value, len(keys))
+	copy(values, row.Values)
+	return ReadObject{Number: row.Number, Keys: keys, Values: values}
+}
+
+func ReadRows(path string, options ReadOptions) iter.Seq2[ReadRow, error] {
+	return func(yield func(ReadRow, error) bool) {
+		workbook, err := OpenWorkbook(path)
+		if err != nil {
+			yield(ReadRow{}, err)
+			return
+		}
+		finished := false
+		defer func() {
+			if !finished {
+				workbook.Close()
+			}
+		}()
+		for row, err := range workbook.Rows(options) {
+			if err != nil {
+				finished = true
+				workbook.Close()
+				yield(ReadRow{}, err)
+				return
+			}
+			if !yield(row, nil) {
+				finished = true
+				workbook.Close()
+				return
+			}
+		}
+		finished = true
+		if err := workbook.Close(); err != nil {
+			yield(ReadRow{}, readErrorCause(CodeIO, "Cannot close the file: "+err.Error(), err))
+		}
+	}
+}
+
+func ReadObjects(path string, options ReadOptions) iter.Seq2[ReadObject, error] {
+	return func(yield func(ReadObject, error) bool) {
+		workbook, err := OpenWorkbook(path)
+		if err != nil {
+			yield(ReadObject{}, err)
+			return
+		}
+		finished := false
+		defer func() {
+			if !finished {
+				workbook.Close()
+			}
+		}()
+		for object, err := range workbook.Objects(options) {
+			if err != nil {
+				finished = true
+				workbook.Close()
+				yield(ReadObject{}, err)
+				return
+			}
+			if !yield(object, nil) {
+				finished = true
+				workbook.Close()
+				return
+			}
+		}
+		finished = true
+		if err := workbook.Close(); err != nil {
+			yield(ReadObject{}, readErrorCause(CodeIO, "Cannot close the file: "+err.Error(), err))
+		}
+	}
+}

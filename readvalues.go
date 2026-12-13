@@ -1,0 +1,318 @@
+package xlsx
+
+import (
+	"bytes"
+	"errors"
+	"math"
+	"strconv"
+	"time"
+	"unicode/utf16"
+	"unicode/utf8"
+)
+
+const (
+	serialOfEpoch1900 = 25569
+	serialOfEpoch1904 = 24107
+	maxSerial         = 2958465.9999999
+)
+
+func isBuiltinDateFormat(id int) bool {
+	return (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58)
+}
+
+func isElapsedTimeCode(code []byte) bool {
+	if len(code) == 0 {
+		return false
+	}
+	letter := code[0] | 32
+	if letter != 'h' && letter != 'm' && letter != 's' {
+		return false
+	}
+	for _, character := range code {
+		if character|32 != letter {
+			return false
+		}
+	}
+	return true
+}
+
+func isDateFormatCode(code []byte) bool {
+	length := len(code)
+	index := 0
+	for index < length {
+		character := code[index]
+		switch {
+		case character == '"':
+			end := bytes.IndexByte(code[index+1:], '"')
+			if end < 0 {
+				return false
+			}
+			index += end + 2
+		case character == '\\' || character == '_' || character == '*':
+			index += 2
+		case character == '[':
+			end := bytes.IndexByte(code[index+1:], ']')
+			if end < 0 {
+				return false
+			}
+			if isElapsedTimeCode(code[index+1 : index+1+end]) {
+				return true
+			}
+			index += end + 2
+		default:
+			switch character | 32 {
+			case 'd', 'm', 'y', 'h', 's':
+				return true
+			}
+			index++
+		}
+	}
+	return false
+}
+
+func isHexDigit(character byte) bool {
+	return (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F')
+}
+
+func hexValue(character byte) uint16 {
+	switch {
+	case character >= '0' && character <= '9':
+		return uint16(character - '0')
+	case character >= 'a' && character <= 'f':
+		return uint16(character-'a') + 10
+	}
+	return uint16(character-'A') + 10
+}
+
+func escapedUnit(text []byte, index int) (uint16, bool) {
+	if index+7 > len(text) || text[index] != '_' || text[index+1] != 'x' || text[index+6] != '_' {
+		return 0, false
+	}
+	var unit uint16
+	for offset := 2; offset < 6; offset++ {
+		if !isHexDigit(text[index+offset]) {
+			return 0, false
+		}
+		unit = unit<<4 | hexValue(text[index+offset])
+	}
+	return unit, true
+}
+
+func hasEscapes(text []byte) bool {
+	return bytes.Contains(text, []byte("_x"))
+}
+
+func appendDecodedEscapes(destination, text []byte) []byte {
+	index := 0
+	for index < len(text) {
+		unit, escaped := escapedUnit(text, index)
+		if !escaped {
+			destination = append(destination, text[index])
+			index++
+			continue
+		}
+		index += 7
+		if utf16.IsSurrogate(rune(unit)) {
+			if low, pair := escapedUnit(text, index); pair && unit < 0xdc00 && low >= 0xdc00 && low <= 0xdfff {
+				destination = utf8.AppendRune(destination, utf16.DecodeRune(rune(unit), rune(low)))
+				index += 7
+				continue
+			}
+			destination = utf8.AppendRune(destination, utf8.RuneError)
+			continue
+		}
+		destination = utf8.AppendRune(destination, rune(unit))
+	}
+	return destination
+}
+
+func validUTF8String(text []byte) string {
+	if utf8.Valid(text) {
+		return string(text)
+	}
+	return string([]rune(string(text)))
+}
+
+func isJSNumberSpace(character byte) bool {
+	return character == ' ' || character == '\t' || character == '\n' || character == '\r' || character == '\v' || character == '\f'
+}
+
+func trimNumberSpace(text []byte) []byte {
+	for len(text) > 0 && isJSNumberSpace(text[0]) {
+		text = text[1:]
+	}
+	for len(text) > 0 && isJSNumberSpace(text[len(text)-1]) {
+		text = text[:len(text)-1]
+	}
+	return text
+}
+
+func isDecimalLiteral(text []byte) bool {
+	index := 0
+	if index < len(text) && (text[index] == '+' || text[index] == '-') {
+		index++
+	}
+	integerDigits := 0
+	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+		index++
+		integerDigits++
+	}
+	fractionDigits := 0
+	if index < len(text) && text[index] == '.' {
+		index++
+		for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+			index++
+			fractionDigits++
+		}
+	}
+	if integerDigits == 0 && fractionDigits == 0 {
+		return false
+	}
+	if index < len(text) && (text[index] == 'e' || text[index] == 'E') {
+		index++
+		if index < len(text) && (text[index] == '+' || text[index] == '-') {
+			index++
+		}
+		exponentDigits := 0
+		for index < len(text) && text[index] >= '0' && text[index] <= '9' {
+			index++
+			exponentDigits++
+		}
+		if exponentDigits == 0 {
+			return false
+		}
+	}
+	return index == len(text)
+}
+
+func jsToNumber(text []byte) (float64, bool) {
+	text = trimNumberSpace(text)
+	if len(text) == 0 {
+		return 0, true
+	}
+	if len(text) <= 15 {
+		var value int64
+		simple := true
+		for _, character := range text {
+			if character < '0' || character > '9' {
+				simple = false
+				break
+			}
+			value = value*10 + int64(character-'0')
+		}
+		if simple {
+			return float64(value), true
+		}
+	}
+	if len(text) > 2 && text[0] == '0' {
+		base := 0
+		switch text[1] {
+		case 'x', 'X':
+			base = 16
+		case 'o', 'O':
+			base = 8
+		case 'b', 'B':
+			base = 2
+		}
+		if base != 0 {
+			value, err := strconv.ParseUint(string(text[2:]), base, 64)
+			if err != nil {
+				return radixOverflow(text[2:], base)
+			}
+			return float64(value), true
+		}
+	}
+	unsigned := text
+	negative := false
+	if unsigned[0] == '+' || unsigned[0] == '-' {
+		negative = unsigned[0] == '-'
+		unsigned = unsigned[1:]
+	}
+	if string(unsigned) == "Infinity" {
+		if negative {
+			return math.Inf(-1), true
+		}
+		return math.Inf(1), true
+	}
+	if !isDecimalLiteral(text) {
+		return 0, false
+	}
+	value, err := strconv.ParseFloat(string(text), 64)
+	if err != nil && !isRangeError(err) {
+		return 0, false
+	}
+	return value, true
+}
+
+func radixOverflow(digits []byte, base int) (float64, bool) {
+	var value float64
+	for _, digit := range digits {
+		var number int
+		switch {
+		case digit >= '0' && digit <= '9':
+			number = int(digit - '0')
+		case digit >= 'a' && digit <= 'f':
+			number = int(digit-'a') + 10
+		case digit >= 'A' && digit <= 'F':
+			number = int(digit-'A') + 10
+		default:
+			return 0, false
+		}
+		if number >= base {
+			return 0, false
+		}
+		value = value*float64(base) + float64(number)
+	}
+	return value, true
+}
+
+func isRangeError(err error) bool {
+	return errors.Is(err, strconv.ErrRange)
+}
+
+func fromUTCParts(utc time.Time, location *time.Location) time.Time {
+	return time.Date(utc.Year(), utc.Month(), utc.Day(), utc.Hour(), utc.Minute(), utc.Second(), utc.Nanosecond(), location)
+}
+
+func serialToDate(serial float64, date1904 bool, location *time.Location) (time.Time, bool) {
+	if !(serial >= 0 && serial <= maxSerial) {
+		return time.Time{}, false
+	}
+	epoch := float64(serialOfEpoch1900)
+	if date1904 {
+		epoch = serialOfEpoch1904
+	}
+	days := serial - epoch
+	if !date1904 && serial >= 1 && serial < 61 {
+		days++
+	}
+	milliseconds := math.Floor(days*millisecondsPerDay + 0.5)
+	return fromUTCParts(time.UnixMilli(int64(milliseconds)).UTC(), location), true
+}
+
+func daysInMonth(year, month int) int {
+	return time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day()
+}
+
+func parseISODate(text string, location *time.Location) (time.Time, bool) {
+	trimmed := jsTrim(text)
+	parts, offset, hasOffset, valid := scanISODate(trimmed)
+	if !valid {
+		return time.Time{}, false
+	}
+	if hasOffset {
+		if parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > daysInMonth(parts.year, parts.month) ||
+			parts.hours > 23 || parts.minutes > 59 || parts.seconds > 59 {
+			return time.Time{}, false
+		}
+		zone := time.FixedZone("", offset)
+		return time.Date(parts.year, time.Month(parts.month), parts.day, parts.hours, parts.minutes, parts.seconds,
+			parts.milliseconds*int(time.Millisecond), zone), true
+	}
+	utc := time.Date(parts.year, time.Month(parts.month), parts.day, parts.hours, parts.minutes, parts.seconds,
+		parts.milliseconds*int(time.Millisecond), time.UTC)
+	if int(utc.Month()) != parts.month {
+		return time.Time{}, false
+	}
+	return fromUTCParts(utc, location), true
+}

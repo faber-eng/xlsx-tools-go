@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0 (2026-12-14)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.15.1. The writer does not change.
+
+### Added
+
+- A streaming `.xlsx` reader. `ReadRows(path, options)` gives one row at a time. `ReadObjects(path, options)` uses a header row for the keys. `OpenWorkbook`, `OpenWorkbookReader` and `OpenWorkbookStream` give a `*Workbook` with `Sheets`, `Rows`, `Objects` and `Close`. The functions return `iter.Seq2`, so you use them with `for range`.
+- `OpenWorkbookStream` copies an `io.Reader` to a temporary file and removes the file on `Close`, and when the open fails.
+- Cell values with the existing `Value` type: text, number, true/false, error text and the saved result of a formula. A number with a date format becomes a `time.Time`. The 1900 and 1904 date systems work. `Value` has the new methods `Kind`, `IsEmpty`, `AsText`, `AsNumber`, `AsBool` and `AsTime`, and the exported kinds `ValueEmpty`, `ValueText`, `ValueNumber`, `ValueBoolean` and `ValueDate`.
+- `ReadError` with a `Code` that has the same text as the npm codes. Use `errors.As`.
+- Options `Sheet`, `SerialDates`, `Location`, `BlankRows`, `MaxSharedStringBytes` and `HeaderRow`.
+- Hard limits for everything that stays in memory. The limits are:
+  - Shared strings: 256 MiB (option).
+  - Cell styles: 1,000,000.
+  - Sheets: 4,096.
+  - Zip entries: 20,000.
+  - A row: 16,384 cells and 64 MiB of text.
+
+  A token has 1,048,576 bytes at most. See the README.
+- The reader checks the CRC-32 of each zip entry that it reads to the end, also the rest of a sheet after the sheet data.
+- `TestReaderConformance` reads 70 files with the npm package 0.15.1 and with this library. The files are 8 npm fixtures, 36 files of the writer cases and 26 bad files. The rows and the error codes must be the same.
+- Tests for each limit, a bad zip file, a wrong CRC-32, a DOCTYPE, a stream source and an early `break` without an open file. A memory test reads 200,000 rows and checks that the heap does not grow.
+- `bench/read` and `BenchmarkRead100k`.
+
+### Changed
+
+- The unexported value kinds are now exported: `ValueEmpty`, `ValueText`, `ValueNumber`, `ValueBoolean` and `ValueDate`. Code outside the package did not use the unexported names.
+- The limit `MaxSharedStringBytes` counts the UTF-8 bytes of the text and 6 bytes for each string. The npm package counts 2 bytes for each UTF-16 unit. The default is the same: 268,435,456.
+- A row holds 64 MiB of text at most. The npm package 0.15.1 has the same limit, but it counts 33,554,432 characters, not bytes.
 ## 0.5.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.14.2. The output of files without the new functions is the same as before.
