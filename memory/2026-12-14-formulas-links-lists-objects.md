@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-14 · **Version:** 0.5.0
 
-**Decision:** The Go library writes the same XML as the npm package 0.14.0 for formulas, links, dropdown lists and underline. A link is a `HYPERLINK` formula in its own cell. A dropdown list is a data validation, one for each column, at the end of the sheet. `fullCalcOnLoad` is in the workbook only when a cell has a formula. `Style.Underline` has three values, like `TextWrap`, because `text-decoration: none` on a link cell must keep the link without an underline.
+**Decision:** The Go library writes the same XML as the npm package 0.14.2 for formulas, links, dropdown lists and underline. A link is a `HYPERLINK` formula in its own cell. A dropdown list is a data validation, one for each column, at the end of the sheet. `fullCalcOnLoad` is in the workbook only when a cell has a formula. `Style.Underline` has three values, like `TextWrap`, because `text-decoration: none` on a link cell must keep the link without an underline.
 
 **Why:** A `<hyperlinks>` element must come after the rows. It would keep all links until the end of the sheet. A formula is part of its row, so memory stays flat. The cost is the 255-character limit of `HYPERLINK`.
 

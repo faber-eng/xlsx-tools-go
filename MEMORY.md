@@ -2,7 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
-- [Formulas, links, dropdown lists and objects](memory/2026-12-14-formulas-links-lists-objects.md) — Same XML as npm 0.14.0. A formula or a link in `WriteObjects` comes only from `Formula()` and `Link()`.
+- [Formulas, links, dropdown lists and objects](memory/2026-12-14-formulas-links-lists-objects.md) — Same XML as npm 0.14.2. A formula or a link in `WriteObjects` comes only from `Formula()` and `Link()`.
 - [Packed merged cells with a limit](memory/2026-12-14-packed-merges.md) — 12 bytes for each merge, 1,048,576 for each sheet, an error past the limit.
 - [Memory safety: fail at the Excel limits](memory/2026-12-13-memory-safety-limits.md) — Errors past column 16,384, 65,490 styles and 255-character number formats. `Abort` closes the output first.
 - [Sheet layout options](memory/2026-12-13-sheet-layout-options.md) — `TextWrap` is a type with three values. A column with settings registers the base style first, as npm does.

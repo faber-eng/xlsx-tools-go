@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.5.0 (not released)
+## 0.5.0 (2026-12-14)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.14.0. The output of files without the new functions is the same as before.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.14.2. The output of files without the new functions is the same as before.
 
 ### Added
 
@@ -19,7 +19,7 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.14.0. The outpu
 ### Changed
 
 - `WriteObjects` without columns uses the keys of the first object in alphabetical order, because a Go map has no order.
-- An empty first call of `WriteObjects` without columns does not fix the columns. The npm package 0.14.0 fixes empty columns for the rest of the sheet. This is a bug.
+- An empty first call of `WriteObjects` without columns does not fix the columns. The next call with objects sets the columns, as in npm 0.14.2.
 
 ## 0.4.0 (2026-12-13)
 
