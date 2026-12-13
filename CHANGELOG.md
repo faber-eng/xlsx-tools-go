@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 (2026-12-13)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.10.1. Without the new options, the output is the same as before.
+
+### Added
+
+- `Options.FreezeRows` and `WithFreezeRows` keep the top rows on the screen.
+- `Options.AutoFilter` and `WithAutoFilter` add filter buttons to the last header row, with the `_xlnm._FilterDatabase` name.
+- `Options.Columns`, `WithColumns` and the `Column` type set `Width`, `Wrap` and `VerticalAlign` for each column.
+- `Options.MaxRowHeight` and `WithMaxRowHeight` set the maximum row height.
+- `Style.Wrap`, `Style.VerticalAlign`, and the CSS properties `white-space` and `vertical-align`.
+
+### Changed
+
+- **With `ColumnWidths` or `Columns`, the row height comes from the width of each column.** Before, the writer counted 30 characters for each line in all columns.
+  What to do: nothing, unless you use `ColumnWidths` and want the old heights. Set `MaxRowHeight` to stop very high rows.
+
 ## 0.2.0 (2026-12-13)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.9.0. You do not have to change your code.

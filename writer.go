@@ -17,6 +17,10 @@ var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"
 type Options struct {
 	SheetName       string
 	ColumnWidths    []float64
+	Columns         []Column
+	FreezeRows      int
+	AutoFilter      bool
+	MaxRowHeight    float64
 	WidthSampleRows int
 	ExpectedRows    int
 	MaxRows         int
@@ -26,10 +30,16 @@ type Options struct {
 }
 
 type sheetSettings struct {
-	position     int
-	hasPosition  bool
-	expectedRows int
-	columnWidths []float64
+	position      int
+	hasPosition   bool
+	expectedRows  int
+	columnWidths  []float64
+	columns       []Column
+	freezeRows    int
+	hasFreezeRows bool
+	autoFilter    bool
+	hasAutoFilter bool
+	maxRowHeight  float64
 }
 
 type SheetOption func(*sheetSettings)
@@ -45,6 +55,33 @@ func WithColumnWidths(widths ...float64) SheetOption {
 	owned := append([]float64{}, widths...)
 	return func(settings *sheetSettings) {
 		settings.columnWidths = owned
+	}
+}
+
+func WithColumns(columns ...Column) SheetOption {
+	owned := append([]Column{}, columns...)
+	return func(settings *sheetSettings) {
+		settings.columns = owned
+	}
+}
+
+func WithFreezeRows(rows int) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.freezeRows = rows
+		settings.hasFreezeRows = true
+	}
+}
+
+func WithAutoFilter(enabled bool) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.autoFilter = enabled
+		settings.hasAutoFilter = true
+	}
+}
+
+func WithMaxRowHeight(points float64) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.maxRowHeight = points
 	}
 }
 
@@ -97,8 +134,14 @@ func CreateFile(path string, options Options) (*Writer, error) {
 
 func resolveOptions(options Options) (workbookOptions, error) {
 	settings := workbookOptions{
-		sheetName:       options.SheetName,
-		columnWidths:    options.ColumnWidths,
+		sheetName: options.SheetName,
+		layout: sheetLayout{
+			columnWidths: options.ColumnWidths,
+			columns:      options.Columns,
+			freezeRows:   options.FreezeRows,
+			autoFilter:   options.AutoFilter,
+			maxRowHeight: options.MaxRowHeight,
+		},
 		widthSampleRows: options.WidthSampleRows,
 		maxRows:         options.MaxRows,
 	}
@@ -117,11 +160,14 @@ func resolveOptions(options Options) (workbookOptions, error) {
 	if err := validateSheetName(settings.sheetName); err != nil {
 		return settings, err
 	}
-	if err := validateColumnWidths(settings.columnWidths); err != nil {
+	if err := validateSheetLayout(settings.layout); err != nil {
 		return settings, err
 	}
-	if settings.columnWidths != nil {
-		settings.columnWidths = append([]float64{}, settings.columnWidths...)
+	if settings.layout.columnWidths != nil {
+		settings.layout.columnWidths = append([]float64{}, settings.layout.columnWidths...)
+	}
+	if settings.layout.columns != nil {
+		settings.layout.columns = append([]Column{}, settings.layout.columns...)
 	}
 	return settings, nil
 }
@@ -209,6 +255,7 @@ func (w *Writer) writeHeaderRows(rows []Row) error {
 			return w.fail(err)
 		}
 	}
+	w.workbook.markHeaderRows()
 	return w.afterRows()
 }
 
@@ -261,11 +308,7 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 	if settings.hasPosition {
 		position = settings.position
 	}
-	columnWidths := settings.columnWidths
-	if namesFirstSheet && columnWidths == nil {
-		columnWidths = w.workbook.options.columnWidths
-	}
-	if err := w.workbook.startSheet(name, position, columnWidths); err != nil {
+	if err := w.workbook.startSheet(name, position, settings.layout(namesFirstSheet, w.workbook.options.layout)); err != nil {
 		return w.fail(err)
 	}
 	w.layout = newTableLayout(w.workbook, w.typing, 0)
@@ -274,6 +317,35 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 	w.expectedRows = nextExpectedRows(namesFirstSheet, settings.expectedRows, w.expectedRows)
 	w.log("Sheet started: " + name)
 	return nil
+}
+
+func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayout {
+	layout := sheetLayout{
+		columnWidths: s.columnWidths,
+		columns:      s.columns,
+		freezeRows:   s.freezeRows,
+		autoFilter:   s.autoFilter,
+		maxRowHeight: s.maxRowHeight,
+	}
+	if !useFallback {
+		return layout
+	}
+	if layout.columnWidths == nil {
+		layout.columnWidths = fallback.columnWidths
+	}
+	if layout.columns == nil {
+		layout.columns = fallback.columns
+	}
+	if !s.hasFreezeRows {
+		layout.freezeRows = fallback.freezeRows
+	}
+	if !s.hasAutoFilter {
+		layout.autoFilter = fallback.autoFilter
+	}
+	if layout.maxRowHeight == 0 {
+		layout.maxRowHeight = fallback.maxRowHeight
+	}
+	return layout
 }
 
 func nextExpectedRows(namesFirstSheet bool, requested, current int) int {

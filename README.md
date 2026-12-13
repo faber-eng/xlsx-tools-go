@@ -2,7 +2,7 @@
 
 Make Excel (`.xlsx`) files from HTML tables in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.9.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.10.1.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -179,6 +179,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 |---|---|---|
 | `SheetName` | `"Sheet1"` | The name of the first sheet. |
 | `ColumnWidths` | none | The width of each column of the first sheet, in characters, from column A. For example `[]float64{8, 40}`. Each width is more than 0 and not more than 255. With this field, the writer does not calculate the widths and does not hold back rows. Columns after the last width get the Excel default width. |
+| `Columns`, `FreezeRows`, `AutoFilter`, `MaxRowHeight` | none | See [Sheet layout](#sheet-layout). |
 | `WidthSampleRows` | `1000` | The number of rows that the writer uses to calculate the column widths, when you do not set `ColumnWidths`. |
 | `ExpectedRows` | `0` | The number of data rows that you expect. If this number is more than the sheet limit, `NewWriter` fails before it writes data. |
 | `MaxRows` | `1048576` | The maximum number of rows in each sheet. Use a smaller value to test the limit. |
@@ -197,6 +198,7 @@ if err := writer.AddSheet("Summary", xlsx.AtPosition(0)); err != nil {
 - `AtPosition(n)` sets the tab position, from 0. The default is after the last tab.
 - `WithExpectedRows(n)` gives the number of data rows that you expect in this sheet.
 - `WithColumnWidths(8, 40)` sets the width of each column of this sheet, in characters, from column A.
+- `WithColumns`, `WithFreezeRows`, `WithAutoFilter` and `WithMaxRowHeight` set the layout of this sheet. See [Sheet layout](#sheet-layout).
 - Each sheet has its own header, column widths and row limit.
 - You cannot go back to a sheet after `AddSheet`.
 - `Close` returns each sheet in tab order, with its number of rows.
@@ -284,6 +286,37 @@ The default style is Calibri 11, centered text that goes on more than one line w
 - A `rowspan` that goes past the last row stops at the last row.
 - A row with no cells is not written. For an empty row, write one empty cell: `xlsx.Row{Cells: []xlsx.Cell{{}}}`.
 
+## Sheet layout
+
+```go
+writer, err := xlsx.NewWriter(output, xlsx.Options{
+	FreezeRows:   1,
+	AutoFilter:   true,
+	MaxRowHeight: 120,
+	Columns: []xlsx.Column{
+		{Width: 30, VerticalAlign: "top"},
+		{Width: 40, Wrap: xlsx.WrapOff},
+	},
+})
+```
+
+| Field | Default | What it does |
+|---|---|---|
+| `Columns` | none | Settings for each column, from column A. `Width` is the width in characters, from more than 0 to 255. `0` gives no width. `Wrap: xlsx.WrapOff` keeps the text on one line, and the text does not make the row higher. `VerticalAlign` is `"top"`, `"center"` or `"bottom"`. |
+| `ColumnWidths` | none | The width of each column, from column A. A `Width` in `Columns` replaces the same entry. |
+| `FreezeRows` | `0` | The number of top rows that stay on the screen when you scroll. Use the number of header rows. |
+| `AutoFilter` | `false` | Adds filter buttons to the last header row. The filter covers all columns and all rows of the sheet. |
+| `MaxRowHeight` | `409.5` | The maximum row height in points, from 15 to 409.5. `0` gives the default. |
+
+For a new sheet, use `WithColumns`, `WithColumnWidths`, `WithFreezeRows`, `WithAutoFilter` and `WithMaxRowHeight` in `AddSheet`. If you call `AddSheet` before the first row, the first sheet keeps the fields of `Options` that `AddSheet` does not set. `WithAutoFilter(false)` and `WithFreezeRows(0)` turn off the fields of `Options`.
+
+Row height:
+
+- Without `Columns` and `ColumnWidths`, the writer counts 30 characters for each line.
+- With `Columns` or `ColumnWidths`, the writer uses the width of each column. A text of 100 characters in a column with a width of 20 gets 5 lines. Each line break in the text starts a new line. A column without a width uses the Excel default width of 8.43.
+- A cell with `WrapOff`, or with the CSS `white-space: nowrap`, has one line.
+- The style of a cell has priority over the settings of its column. `Style.Wrap` and `Style.VerticalAlign` set the same values for one cell. The CSS properties `white-space` and `vertical-align` set them in HTML.
+
 ## Limits
 
 - **1,048,576 rows in each sheet**, with the header. More rows cause a `SheetRowLimitError`. Start a new sheet with `AddSheet` before the limit.
@@ -300,7 +333,7 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.9.0 made these files. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.10.1 made these files. To make them again after you change `cases.json`:
 
 ```sh
 cd conformance

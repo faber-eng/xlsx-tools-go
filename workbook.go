@@ -19,6 +19,7 @@ const (
 	outputBufferSize       = 64 * 1024
 	minRowHeight           = 15
 	maxRowHeight           = 409.5
+	defaultColumnWidth     = 8.43
 	maxCellTextLength      = 32767
 	charactersPerLine      = 30
 	lineHeightFactor       = 1.2
@@ -45,13 +46,125 @@ type errorCloser interface {
 	CloseWithError(err error) error
 }
 
+type Column struct {
+	Width         float64
+	Wrap          TextWrap
+	VerticalAlign string
+}
+
+type sheetLayout struct {
+	columnWidths []float64
+	columns      []Column
+	freezeRows   int
+	autoFilter   bool
+	maxRowHeight float64
+}
+
+func validateColumnWidth(width float64, columnNumber int) error {
+	if !(width > 0 && width <= MaxColumnWidth) {
+		return fmt.Errorf("xlsx: column width %d must be more than 0 and not more than %d", columnNumber, MaxColumnWidth)
+	}
+	return nil
+}
+
 func validateColumnWidths(widths []float64) error {
 	for index, width := range widths {
-		if !(width > 0 && width <= MaxColumnWidth) {
-			return fmt.Errorf("xlsx: column width %d must be more than 0 and not more than %d", index+1, MaxColumnWidth)
+		if err := validateColumnWidth(width, index+1); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func validateColumns(columns []Column) error {
+	for index, column := range columns {
+		if column.Width != 0 {
+			if err := validateColumnWidth(column.Width, index+1); err != nil {
+				return err
+			}
+		}
+		if column.Wrap > WrapOff {
+			return fmt.Errorf("xlsx: column %d: wrap must be WrapDefault, WrapOn or WrapOff", index+1)
+		}
+		switch column.VerticalAlign {
+		case "", "top", "center", "bottom":
+		default:
+			return fmt.Errorf("xlsx: column %d: vertical alignment must be \"top\", \"center\" or \"bottom\"", index+1)
+		}
+	}
+	return nil
+}
+
+func validateSheetLayout(layout sheetLayout) error {
+	if err := validateColumnWidths(layout.columnWidths); err != nil {
+		return err
+	}
+	if err := validateColumns(layout.columns); err != nil {
+		return err
+	}
+	if layout.freezeRows < 0 || layout.freezeRows >= MaxRows {
+		return fmt.Errorf("xlsx: freeze rows must be a whole number from 0 to %d", MaxRows-1)
+	}
+	if layout.maxRowHeight != 0 && !(layout.maxRowHeight >= minRowHeight && layout.maxRowHeight <= maxRowHeight) {
+		return fmt.Errorf("xlsx: the maximum row height must be a number from %d to %v", minRowHeight, maxRowHeight)
+	}
+	return nil
+}
+
+func fixedColumnWidths(layout sheetLayout) []float64 {
+	hasColumnWidth := false
+	for _, column := range layout.columns {
+		if column.Width != 0 {
+			hasColumnWidth = true
+		}
+	}
+	if layout.columnWidths == nil && !hasColumnWidth {
+		return nil
+	}
+	widths := append([]float64{}, layout.columnWidths...)
+	for index, column := range layout.columns {
+		if column.Width == 0 {
+			continue
+		}
+		for len(widths) <= index {
+			widths = append(widths, 0)
+		}
+		widths[index] = column.Width
+	}
+	return widths
+}
+
+func columnStyleOverrides(columns []Column) []Column {
+	var overrides []Column
+	for index, column := range columns {
+		if column.Wrap == WrapDefault && column.VerticalAlign == "" {
+			continue
+		}
+		for len(overrides) <= index {
+			overrides = append(overrides, Column{})
+		}
+		overrides[index] = column
+	}
+	return overrides
+}
+
+func applyColumnStyle(style Style, columns []Column, columnIndex int) Style {
+	column := columns[columnIndex]
+	if style.Wrap == WrapDefault {
+		style.Wrap = column.Wrap
+	}
+	if style.VerticalAlign == "" {
+		style.VerticalAlign = column.VerticalAlign
+	}
+	return style
+}
+
+func frozenPaneXML(rows int) string {
+	topLeftCell := "A" + strconv.Itoa(rows+1)
+	return `<sheetViews><sheetView workbookViewId="0">` +
+		`<pane ySplit="` + strconv.Itoa(rows) + `" topLeftCell="` + topLeftCell + `" activePane="bottomLeft" state="frozen"/>` +
+		`<selection pane="bottomLeft" activeCell="` + topLeftCell + `" sqref="` + topLeftCell + `"/>` +
+		`</sheetView></sheetViews>`
 }
 
 type SheetRowLimitError struct {
@@ -78,9 +191,10 @@ type Result struct {
 }
 
 type sheetRecord struct {
-	name    string
-	sheetID int
-	rows    int
+	name        string
+	sheetID     int
+	rows        int
+	filterRange string
 }
 
 type mergeRange struct {
@@ -88,12 +202,20 @@ type mergeRange struct {
 }
 
 type openSheet struct {
-	record     *sheetRecord
-	stream     *asyncWriter
-	merges     []mergeRange
-	sampleRows [][]gridCell
-	sampling   bool
-	pending    []byte
+	record          *sheetRecord
+	stream          *asyncWriter
+	merges          []mergeRange
+	sampleRows      [][]gridCell
+	sampling        bool
+	pending         []byte
+	fixedWidths     []float64
+	rowWidths       []float64
+	widthAware      bool
+	columnOverrides []Column
+	maxRowHeight    float64
+	autoFilter      bool
+	headerRows      int
+	columnCount     int
 }
 
 type columnStyle struct {
@@ -112,7 +234,7 @@ const (
 
 type workbookOptions struct {
 	sheetName       string
-	columnWidths    []float64
+	layout          sheetLayout
 	widthSampleRows int
 	maxRows         int
 }
@@ -178,7 +300,7 @@ func (w *workbook) assertOpen() error {
 	return nil
 }
 
-func (w *workbook) startSheet(name string, position int, columnWidths []float64) error {
+func (w *workbook) startSheet(name string, position int, layout sheetLayout) error {
 	if err := w.assertOpen(); err != nil {
 		return err
 	}
@@ -194,16 +316,16 @@ func (w *workbook) startSheet(name string, position int, columnWidths []float64)
 	if position < 0 {
 		return fmt.Errorf("xlsx: the sheet position must be 0 or more. The position is %d", position)
 	}
-	if err := validateColumnWidths(columnWidths); err != nil {
+	if err := validateSheetLayout(layout); err != nil {
 		return err
 	}
 	if err := w.closeSheet(); err != nil {
 		return err
 	}
-	return w.openNewSheet(name, min(position, len(w.tabs)), columnWidths)
+	return w.openNewSheet(name, min(position, len(w.tabs)), layout)
 }
 
-func (w *workbook) openNewSheet(name string, position int, columnWidths []float64) error {
+func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) error {
 	w.createdSheets++
 	record := &sheetRecord{name: name, sheetID: w.createdSheets}
 	w.tabs = append(w.tabs, nil)
@@ -215,13 +337,36 @@ func (w *workbook) openNewSheet(name string, position int, columnWidths []float6
 		return err
 	}
 	stream, pending := startAsyncWriter(entry, pendingFlushLength+outputBufferSize)
-	sheet := &openSheet{record: record, stream: stream, pending: pending, sampling: true}
+	fixedWidths := fixedColumnWidths(layout)
+	sheet := &openSheet{
+		record:          record,
+		stream:          stream,
+		pending:         pending,
+		sampling:        true,
+		fixedWidths:     fixedWidths,
+		widthAware:      fixedWidths != nil || layout.columns != nil,
+		columnOverrides: columnStyleOverrides(layout.columns),
+		maxRowHeight:    layout.maxRowHeight,
+		autoFilter:      layout.autoFilter,
+	}
+	if sheet.maxRowHeight == 0 {
+		sheet.maxRowHeight = maxRowHeight
+	}
 	w.sheet = sheet
 	w.append(xmlDeclaration + `<worksheet xmlns="` + spreadsheetNamespace + `" xmlns:r="` + relationshipNamespace + `">`)
-	if columnWidths != nil {
-		return w.startSheetData(sheet, columnWidths)
+	if layout.freezeRows > 0 {
+		w.append(frozenPaneXML(layout.freezeRows))
+	}
+	if fixedWidths != nil {
+		return w.startSheetData(sheet)
 	}
 	return nil
+}
+
+func (w *workbook) markHeaderRows() {
+	if w.sheet != nil {
+		w.sheet.headerRows = w.sheet.record.rows
+	}
 }
 
 func sheetTarget(sheetID int) string {
@@ -241,7 +386,7 @@ func (w *workbook) openSheetForWrite() (*openSheet, error) {
 		return nil, err
 	}
 	if w.sheet == nil {
-		if err := w.startSheet(w.options.sheetName, len(w.tabs), w.options.columnWidths); err != nil {
+		if err := w.startSheet(w.options.sheetName, len(w.tabs), w.options.layout); err != nil {
 			return nil, err
 		}
 	}
@@ -262,7 +407,7 @@ func (w *workbook) writeRow(cells []gridCell) error {
 	if sheet.sampling {
 		sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
 		if len(sheet.sampleRows) >= w.options.widthSampleRows {
-			return w.startSheetData(sheet, nil)
+			return w.startSheetData(sheet)
 		}
 		return nil
 	}
@@ -345,11 +490,12 @@ func (w *workbook) closeSheet() error {
 		return nil
 	}
 	if sheet.sampling {
-		if err := w.startSheetData(sheet, nil); err != nil {
+		if err := w.startSheetData(sheet); err != nil {
 			return err
 		}
 	}
 	w.append("</sheetData>")
+	w.appendAutoFilter(sheet)
 	w.appendMerges(sheet)
 	w.append(pageMarginsAndSheetEnd)
 	if sheet.stream != nil {
@@ -358,6 +504,18 @@ func (w *workbook) closeSheet() error {
 	}
 	w.sheet = nil
 	return w.failure
+}
+
+func (w *workbook) appendAutoFilter(sheet *openSheet) {
+	rows := sheet.record.rows
+	if !sheet.autoFilter || rows == 0 || sheet.columnCount == 0 {
+		return
+	}
+	firstRow := strconv.Itoa(min(max(sheet.headerRows, 1), rows))
+	lastRow := strconv.Itoa(rows)
+	lastColumn := string(appendColumnName(nil, sheet.columnCount-1))
+	w.append(`<autoFilter ref="A` + firstRow + `:` + lastColumn + lastRow + `"/>`)
+	sheet.record.filterRange = "$A$" + firstRow + ":$" + lastColumn + "$" + lastRow
 }
 
 func (w *workbook) appendMerges(sheet *openSheet) {
@@ -378,18 +536,30 @@ func (w *workbook) appendMerges(sheet *openSheet) {
 	sheet.pending = append(sheet.pending, "</mergeCells>"...)
 }
 
-func (w *workbook) startSheetData(sheet *openSheet, fixedWidths []float64) error {
+func (w *workbook) startSheetData(sheet *openSheet) error {
 	rows := sheet.sampleRows
 	sheet.sampleRows = nil
 	sheet.sampling = false
 
-	widths := fixedWidths
+	widths := sheet.fixedWidths
 	if widths == nil {
 		widths = columnWidths(rows)
 	}
-	if len(widths) > 0 {
+	if sheet.widthAware {
+		sheet.rowWidths = widths
+	}
+	hasWidth := false
+	for _, width := range widths {
+		if width != 0 {
+			hasWidth = true
+		}
+	}
+	if hasWidth {
 		sheet.pending = append(sheet.pending, "<cols>"...)
 		for index, width := range widths {
+			if width == 0 {
+				continue
+			}
 			sheet.pending = append(sheet.pending, `<col min="`...)
 			sheet.pending = strconv.AppendInt(sheet.pending, int64(index+1), 10)
 			sheet.pending = append(sheet.pending, `" max="`...)
@@ -411,11 +581,16 @@ func (w *workbook) startSheetData(sheet *openSheet, fixedWidths []float64) error
 
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	sheet := w.sheet
+	sheet.columnCount = max(sheet.columnCount, len(cells))
+	height := rowHeight(cells, sheet.maxRowHeight)
+	if sheet.widthAware {
+		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight)
+	}
 	xml := sheet.pending
 	xml = append(xml, `<row r="`...)
 	xml = strconv.AppendInt(xml, int64(rowIndex+1), 10)
 	xml = append(xml, `" ht="`...)
-	xml = appendJSNumber(xml, rowHeight(cells))
+	xml = appendJSNumber(xml, height)
 	xml = append(xml, `" customHeight="1">`...)
 	for columnIndex := range cells {
 		xml = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
@@ -429,7 +604,12 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	xml = append(xml, `<c r="`...)
 	xml = appendCellReference(xml, rowIndex, columnIndex)
 	xml = append(xml, `" s="`...)
-	xml = strconv.AppendInt(xml, int64(w.styleIndex(cell.style, columnIndex)), 10)
+	style := cell.style
+	if columnIndex < len(w.sheet.columnOverrides) {
+		w.styles.indexOf(style)
+		style = applyColumnStyle(style, w.sheet.columnOverrides, columnIndex)
+	}
+	xml = strconv.AppendInt(xml, int64(w.styleIndex(style, columnIndex)), 10)
 	switch {
 	case cell.kind == kindEmpty:
 		return append(xml, `"/>`...)
@@ -515,7 +695,7 @@ func displayLength(cell *gridCell) int {
 	return length
 }
 
-func rowHeight(cells []gridCell) float64 {
+func rowHeight(cells []gridCell, limit float64) float64 {
 	height := float64(minRowHeight)
 	for index := range cells {
 		length := displayLength(&cells[index])
@@ -524,9 +704,58 @@ func rowHeight(cells []gridCell) float64 {
 		}
 		lineHeight := fontSizeOf(cells[index].style) * lineHeightFactor
 		lines := math.Ceil(float64(length) / charactersPerLine)
+		if cells[index].style.Wrap == WrapOff {
+			lines = 1
+		}
 		height = math.Max(height, math.Max(lineHeight, lines*lineHeight))
 	}
-	return math.Min(height, maxRowHeight)
+	return math.Min(height, limit)
+}
+
+func wrappedLineCount(text string, charactersPerLine float64) float64 {
+	lines := 0.0
+	for {
+		line, rest, found := strings.Cut(text, "\n")
+		lines += math.Max(1, math.Ceil(float64(utf16Length(line))/charactersPerLine))
+		if !found {
+			return lines
+		}
+		text = rest
+	}
+}
+
+func cellWraps(cell *gridCell, columns []Column, columnIndex int) bool {
+	if cell.style.Wrap != WrapDefault {
+		return cell.style.Wrap == WrapOn
+	}
+	if columnIndex < len(columns) && columns[columnIndex].Wrap != WrapDefault {
+		return columns[columnIndex].Wrap == WrapOn
+	}
+	return true
+}
+
+func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, limit float64) float64 {
+	height := float64(minRowHeight)
+	for columnIndex := range cells {
+		cell := &cells[columnIndex]
+		if displayLength(cell) == 0 {
+			continue
+		}
+		lineHeight := fontSizeOf(cell.style) * lineHeightFactor
+		lines := 1.0
+		if cell.kind == kindText && cellWraps(cell, columns, columnIndex) {
+			width := defaultColumnWidth
+			if columnIndex < len(widths) && widths[columnIndex] != 0 {
+				width = widths[columnIndex]
+			}
+			lines = wrappedLineCount(cell.text, math.Max(1, math.Floor(width)))
+		}
+		height = math.Max(height, lines*lineHeight)
+		if height >= limit {
+			return limit
+		}
+	}
+	return math.Min(height, limit)
 }
 
 func columnWidths(rows [][]gridCell) []float64 {
@@ -552,6 +781,22 @@ type workbookPart struct {
 	content string
 }
 
+func filterDefinedNames(tabs []*sheetRecord) string {
+	var names strings.Builder
+	for index, tab := range tabs {
+		if tab.filterRange == "" {
+			continue
+		}
+		sheetName := "'" + strings.ReplaceAll(tab.name, "'", "''") + "'"
+		names.WriteString(`<definedName name="_xlnm._FilterDatabase" localSheetId="` + strconv.Itoa(index) + `" hidden="1">` +
+			escapeXML(sheetName) + "!" + tab.filterRange + "</definedName>")
+	}
+	if names.Len() == 0 {
+		return ""
+	}
+	return "<definedNames>" + names.String() + "</definedNames>"
+}
+
 func workbookParts(tabs []*sheetRecord) []workbookPart {
 	var overrides, sheetElements, relationships strings.Builder
 	for _, tab := range tabs {
@@ -564,7 +809,7 @@ func workbookParts(tabs []*sheetRecord) []workbookPart {
 	return []workbookPart{
 		{"xl/workbook.xml", xmlDeclaration +
 			`<workbook xmlns="` + spreadsheetNamespace + `" xmlns:r="` + relationshipNamespace + `">` +
-			"<sheets>" + sheetElements.String() + "</sheets></workbook>"},
+			"<sheets>" + sheetElements.String() + "</sheets>" + filterDefinedNames(tabs) + "</workbook>"},
 		{"xl/_rels/workbook.xml.rels", xmlDeclaration +
 			`<Relationships xmlns="` + packageRelationshipNS + `">` + relationships.String() +
 			`<Relationship Id="rIdStyles" Type="` + relationshipNamespace + `/styles" Target="styles.xml"/></Relationships>`},

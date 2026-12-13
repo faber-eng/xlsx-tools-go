@@ -43,7 +43,15 @@ async function runStep(writer, step) {
     if (step.call === 'header') return writer.writeHeader(step.html ?? toRows(step.rows))
     if (step.call === 'chunk') return writer.writeChunk(step.html)
     if (step.call === 'rows') return writer.writeRows(toRows(step.rows))
-    if (step.call === 'addSheet') return writer.addSheet(step.name, { position: step.position, expectedRows: step.expectedRows, columnWidths: step.columnWidths })
+    if (step.call === 'addSheet') return writer.addSheet(step.name, {
+        position: step.position,
+        expectedRows: step.expectedRows,
+        columnWidths: step.columnWidths,
+        columns: step.columns,
+        freezeRows: step.freezeRows,
+        autoFilter: step.autoFilter,
+        maxRowHeight: step.maxRowHeight,
+    })
     throw new Error(`Unknown step: ${step.call}`)
 }
 

@@ -80,6 +80,12 @@ func inheritStyle(rowStyle, cellStyle Style) Style {
 	if cellStyle.NumberFormat != "" {
 		merged.NumberFormat = cellStyle.NumberFormat
 	}
+	if cellStyle.Wrap != WrapDefault {
+		merged.Wrap = cellStyle.Wrap
+	}
+	if cellStyle.VerticalAlign != "" {
+		merged.VerticalAlign = cellStyle.VerticalAlign
+	}
 	return merged
 }
 
@@ -293,6 +299,20 @@ func applyDeclaration(style *Style, property, value string) {
 	case "border-style":
 		if borderStyle, valid := parseBorderStyleKeyword(value); valid {
 			style.BorderStyle = borderStyle
+		}
+	case "white-space":
+		switch strings.ToLower(value) {
+		case "nowrap", "pre":
+			style.Wrap = WrapOff
+		case "normal", "pre-wrap", "pre-line", "break-spaces":
+			style.Wrap = WrapOn
+		}
+	case "vertical-align":
+		switch keyword := strings.ToLower(value); keyword {
+		case "top", "bottom":
+			style.VerticalAlign = keyword
+		case "middle":
+			style.VerticalAlign = "center"
 		}
 	}
 }

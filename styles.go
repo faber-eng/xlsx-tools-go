@@ -5,6 +5,14 @@ import (
 	"strings"
 )
 
+type TextWrap uint8
+
+const (
+	WrapDefault TextWrap = iota
+	WrapOn
+	WrapOff
+)
+
 type Style struct {
 	BackgroundColor string
 	TextAlign       string
@@ -14,6 +22,8 @@ type Style struct {
 	BorderColor     string
 	BorderStyle     string
 	NumberFormat    string
+	Wrap            TextWrap
+	VerticalAlign   string
 }
 
 const (
@@ -191,6 +201,14 @@ func (r *styleRegistry) cellFormatXML(style Style) string {
 	if horizontal == "" {
 		horizontal = defaultTextAlign
 	}
+	vertical := style.VerticalAlign
+	if vertical == "" {
+		vertical = "center"
+	}
+	wrapText := "1"
+	if style.Wrap == WrapOff {
+		wrapText = "0"
+	}
 	numberFormatID := r.numberFormatID(style.NumberFormat)
 	applyNumberFormat := ""
 	if numberFormatID != 0 {
@@ -201,7 +219,7 @@ func (r *styleRegistry) cellFormatXML(style Style) string {
 		`" fillId="` + strconv.Itoa(fillID) +
 		`" borderId="` + strconv.Itoa(borderID) +
 		`" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"` + applyNumberFormat + `>` +
-		`<alignment horizontal="` + escapeXML(horizontal) + `" vertical="center" wrapText="1"/></xf>`
+		`<alignment horizontal="` + escapeXML(horizontal) + `" vertical="` + escapeXML(vertical) + `" wrapText="` + wrapText + `"/></xf>`
 }
 
 func (r *styleRegistry) numberFormatID(numberFormat string) int {

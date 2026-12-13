@@ -31,23 +31,77 @@ type conformanceRow struct {
 	Header bool              `json:"header"`
 }
 
+type conformanceColumn struct {
+	Width         float64 `json:"width"`
+	Wrap          *bool   `json:"wrap"`
+	VerticalAlign string  `json:"verticalAlign"`
+}
+
+type conformanceLayout struct {
+	ColumnWidths []float64            `json:"columnWidths"`
+	Columns      []*conformanceColumn `json:"columns"`
+	FreezeRows   *int                 `json:"freezeRows"`
+	AutoFilter   *bool                `json:"autoFilter"`
+	MaxRowHeight float64              `json:"maxRowHeight"`
+}
+
+func (l conformanceLayout) goColumns() []Column {
+	if l.Columns == nil {
+		return nil
+	}
+	columns := make([]Column, len(l.Columns))
+	for index, column := range l.Columns {
+		if column == nil {
+			continue
+		}
+		columns[index] = Column{Width: column.Width, VerticalAlign: column.VerticalAlign}
+		if column.Wrap != nil && *column.Wrap {
+			columns[index].Wrap = WrapOn
+		}
+		if column.Wrap != nil && !*column.Wrap {
+			columns[index].Wrap = WrapOff
+		}
+	}
+	return columns
+}
+
+func (l conformanceLayout) sheetOptions() []SheetOption {
+	var options []SheetOption
+	if l.ColumnWidths != nil {
+		options = append(options, WithColumnWidths(l.ColumnWidths...))
+	}
+	if l.Columns != nil {
+		options = append(options, WithColumns(l.goColumns()...))
+	}
+	if l.FreezeRows != nil {
+		options = append(options, WithFreezeRows(*l.FreezeRows))
+	}
+	if l.AutoFilter != nil {
+		options = append(options, WithAutoFilter(*l.AutoFilter))
+	}
+	if l.MaxRowHeight != 0 {
+		options = append(options, WithMaxRowHeight(l.MaxRowHeight))
+	}
+	return options
+}
+
 type conformanceStep struct {
-	Call         string           `json:"call"`
-	HTML         *string          `json:"html"`
-	Rows         []conformanceRow `json:"rows"`
-	Name         string           `json:"name"`
-	Position     *int             `json:"position"`
-	ColumnWidths []float64        `json:"columnWidths"`
+	conformanceLayout
+	Call     string           `json:"call"`
+	HTML     *string          `json:"html"`
+	Rows     []conformanceRow `json:"rows"`
+	Name     string           `json:"name"`
+	Position *int             `json:"position"`
 }
 
 type conformanceOptions struct {
-	SheetName       string    `json:"sheetName"`
-	ColumnWidths    []float64 `json:"columnWidths"`
-	WidthSampleRows int       `json:"widthSampleRows"`
-	ExpectedRows    int       `json:"expectedRows"`
-	MaxRows         int       `json:"maxRows"`
-	DetectNumbers   bool      `json:"detectNumbers"`
-	DateTimeZone    string    `json:"dateTimeZone"`
+	conformanceLayout
+	SheetName       string `json:"sheetName"`
+	WidthSampleRows int    `json:"widthSampleRows"`
+	ExpectedRows    int    `json:"expectedRows"`
+	MaxRows         int    `json:"maxRows"`
+	DetectNumbers   bool   `json:"detectNumbers"`
+	DateTimeZone    string `json:"dateTimeZone"`
 }
 
 type conformanceCase struct {
@@ -74,10 +128,18 @@ func (o conformanceOptions) toOptions() Options {
 	options := Options{
 		SheetName:       o.SheetName,
 		ColumnWidths:    o.ColumnWidths,
+		Columns:         o.goColumns(),
+		MaxRowHeight:    o.MaxRowHeight,
 		WidthSampleRows: o.WidthSampleRows,
 		ExpectedRows:    o.ExpectedRows,
 		MaxRows:         o.MaxRows,
 		DetectNumbers:   o.DetectNumbers,
+	}
+	if o.FreezeRows != nil {
+		options.FreezeRows = *o.FreezeRows
+	}
+	if o.AutoFilter != nil {
+		options.AutoFilter = *o.AutoFilter
 	}
 	if o.DateTimeZone == "utc" {
 		options.Location = time.UTC
@@ -166,9 +228,7 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 		if step.Position != nil {
 			options = append(options, AtPosition(*step.Position))
 		}
-		if step.ColumnWidths != nil {
-			options = append(options, WithColumnWidths(step.ColumnWidths...))
-		}
+		options = append(options, step.sheetOptions()...)
 		return writer.AddSheet(step.Name, options...)
 	}
 	return fmt.Errorf("unknown step %q", step.Call)
