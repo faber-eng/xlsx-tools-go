@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
-import { convertToBuffer, createXlsxWriter } from '@faber-eng/xlsx-tools'
+import { convertToBuffer, createXlsxWriter, formula, link } from '@faber-eng/xlsx-tools'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
 const cases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
@@ -15,7 +15,31 @@ function toValue(value) {
 
 function toCell(cell) {
     const value = 'repeat' in cell ? cell.repeat.repeat(cell.times) : toValue(cell.value)
-    return { value, type: cell.type, colspan: cell.colspan, rowspan: cell.rowspan, style: cell.style }
+    const result = { value, type: cell.type, colspan: cell.colspan, rowspan: cell.rowspan, style: cell.style }
+    if (cell.underline !== undefined) result.style = { ...cell.style, underline: cell.underline }
+    if (cell.formula !== undefined) result.formula = cell.formula
+    if (cell.link !== undefined) result.link = cell.link
+    if (cell.list !== undefined) result.list = cell.list
+    return result
+}
+
+function toObjectValue(value) {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        if ('$formula' in value) return formula(value.$formula, toValue(value.result))
+        if ('$link' in value) return link(value.$link, toValue(value.text))
+        if (Object.keys(value).length === 1 && 'date' in value) return new Date(value.date)
+    }
+    return value
+}
+
+function toObjects(objects) {
+    const result = []
+    for (const object of objects) {
+        const converted = {}
+        for (const key of Object.keys(object)) converted[key] = toObjectValue(object[key])
+        result.push(converted)
+    }
+    return result
 }
 
 function toRows(rows) {
@@ -48,6 +72,7 @@ function toHtml(step) {
 async function runStep(writer, step) {
     if (step.call === 'header') return writer.writeHeader(toHtml(step) ?? toRows(step.rows))
     if (step.call === 'chunk') return writer.writeChunk(toHtml(step))
+    if (step.call === 'objects') return writer.writeObjects(toObjects(step.objects), step.objectColumns)
     if (step.call === 'rows') return writer.writeRows(toRows(step.rows))
     if (step.call === 'addSheet') return writer.addSheet(step.name, {
         position: step.position,

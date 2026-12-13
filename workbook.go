@@ -204,7 +204,7 @@ type mergeRange struct {
 type openSheet struct {
 	record          *sheetRecord
 	stream          *asyncWriter
-	merges          []mergeRange
+	merges          mergeList
 	sampleRows      [][]gridCell
 	sampling        bool
 	pending         []byte
@@ -216,6 +216,12 @@ type openSheet struct {
 	autoFilter      bool
 	headerRows      int
 	columnCount     int
+	columnLists     []columnList
+}
+
+type columnList struct {
+	formula  string
+	firstRow int
 }
 
 type columnStyle struct {
@@ -252,6 +258,7 @@ type workbook struct {
 	state         workbookState
 	failure       error
 	columnStyles  []columnStyle
+	hasFormulas   bool
 }
 
 func newWorkbook(output io.Writer, options workbookOptions) *workbook {
@@ -414,11 +421,11 @@ func (w *workbook) writeRow(cells []gridCell) error {
 	return w.appendRow(cells, sheet.record.rows-1)
 }
 
-func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) {
+func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) error {
 	if w.sheet == nil {
-		return
+		return nil
 	}
-	w.sheet.merges = append(w.sheet.merges, mergeRange{firstRow, firstColumn, lastRow, lastColumn})
+	return w.sheet.merges.add(firstRow, firstColumn, lastRow, lastColumn)
 }
 
 func (w *workbook) finish() (Result, error) {
@@ -431,7 +438,7 @@ func (w *workbook) finish() (Result, error) {
 	if err := w.addPart("xl/styles.xml", w.styles.xml()); err != nil {
 		return Result{}, err
 	}
-	for _, part := range workbookParts(w.tabs) {
+	for _, part := range workbookParts(w.tabs, w.hasFormulas) {
 		if err := w.addPart(part.path, []byte(part.content)); err != nil {
 			return Result{}, err
 		}
@@ -501,6 +508,7 @@ func (w *workbook) closeSheet() error {
 	w.append("</sheetData>")
 	w.appendAutoFilter(sheet)
 	w.appendMerges(sheet)
+	w.appendDataValidations(sheet)
 	w.append(pageMarginsAndSheetEnd)
 	if sheet.stream != nil {
 		w.failure = sheet.stream.finish(sheet.pending)
@@ -523,21 +531,52 @@ func (w *workbook) appendAutoFilter(sheet *openSheet) {
 }
 
 func (w *workbook) appendMerges(sheet *openSheet) {
-	if len(sheet.merges) == 0 {
+	if sheet.merges.length() == 0 {
 		return
 	}
 	sheet.pending = append(sheet.pending, `<mergeCells count="`...)
-	sheet.pending = strconv.AppendInt(sheet.pending, int64(len(sheet.merges)), 10)
+	sheet.pending = strconv.AppendInt(sheet.pending, int64(sheet.merges.length()), 10)
 	sheet.pending = append(sheet.pending, `">`...)
-	for _, merge := range sheet.merges {
+	for index := 0; index < sheet.merges.length(); index++ {
 		sheet.pending = append(sheet.pending, `<mergeCell ref="`...)
-		sheet.pending = appendCellReference(sheet.pending, merge.firstRow, merge.firstColumn)
-		sheet.pending = append(sheet.pending, ':')
-		sheet.pending = appendCellReference(sheet.pending, merge.lastRow, merge.lastColumn)
+		sheet.pending = sheet.merges.appendReference(sheet.pending, index)
 		sheet.pending = append(sheet.pending, `"/>`...)
 		w.flushWhenFull(sheet)
 	}
 	sheet.pending = append(sheet.pending, "</mergeCells>"...)
+}
+
+func (w *workbook) appendDataValidations(sheet *openSheet) {
+	lastRow := sheet.record.rows
+	count := 0
+	for _, list := range sheet.columnLists {
+		if list.formula != "" && max(list.firstRow, sheet.headerRows+1) <= lastRow {
+			count++
+		}
+	}
+	if count == 0 {
+		return
+	}
+	sheet.pending = append(sheet.pending, `<dataValidations count="`...)
+	sheet.pending = strconv.AppendInt(sheet.pending, int64(count), 10)
+	sheet.pending = append(sheet.pending, `">`...)
+	for index, list := range sheet.columnLists {
+		firstRow := max(list.firstRow, sheet.headerRows+1)
+		if list.formula == "" || firstRow > lastRow {
+			continue
+		}
+		sheet.pending = append(sheet.pending, `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="`...)
+		sheet.pending = appendColumnName(sheet.pending, index)
+		sheet.pending = strconv.AppendInt(sheet.pending, int64(firstRow), 10)
+		sheet.pending = append(sheet.pending, ':')
+		sheet.pending = appendColumnName(sheet.pending, index)
+		sheet.pending = strconv.AppendInt(sheet.pending, int64(lastRow), 10)
+		sheet.pending = append(sheet.pending, `"><formula1>`...)
+		sheet.pending = appendEscapedXML(sheet.pending, list.formula)
+		sheet.pending = append(sheet.pending, `</formula1></dataValidation>`...)
+		w.flushWhenFull(sheet)
+	}
+	sheet.pending = append(sheet.pending, "</dataValidations>"...)
 }
 
 func (w *workbook) startSheetData(sheet *openSheet) error {
@@ -624,6 +663,13 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 		return xml, err
 	}
 	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
+	if cell.listFormula != "" {
+		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2)
+	}
+	if cell.formula != "" {
+		w.hasFormulas = true
+		return appendFormulaCell(xml, cell), nil
+	}
 	switch {
 	case cell.kind == kindEmpty:
 		return append(xml, `"/>`...), nil
@@ -637,6 +683,46 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	xml = append(xml, `" t="inlineStr"><is><t xml:space="preserve">`...)
 	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
 	return append(xml, "</t></is></c>"...), nil
+}
+
+func (s *openSheet) setColumnList(columnIndex int, formula string, firstRow int) {
+	for len(s.columnLists) <= columnIndex {
+		s.columnLists = append(s.columnLists, columnList{})
+	}
+	s.columnLists[columnIndex] = columnList{formula: formula, firstRow: firstRow}
+}
+
+func appendFormulaCell(xml []byte, cell *gridCell) []byte {
+	valueTag := ""
+	switch cell.kind {
+	case kindBoolean:
+		valueTag = `" t="b">`
+	case kindText:
+		valueTag = `" t="str">`
+	default:
+		valueTag = `">`
+	}
+	xml = append(xml, valueTag...)
+	xml = append(xml, "<f>"...)
+	xml = appendEscapedXML(xml, cell.formula)
+	xml = append(xml, "</f>"...)
+	switch {
+	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
+		xml = append(xml, "<v>"...)
+		xml = appendJSNumber(xml, cell.number)
+		xml = append(xml, "</v>"...)
+	case cell.kind == kindBoolean:
+		if cell.flag {
+			xml = append(xml, "<v>1</v>"...)
+		} else {
+			xml = append(xml, "<v>0</v>"...)
+		}
+	case cell.kind == kindText:
+		xml = append(xml, "<v>"...)
+		xml = appendEscapedXML(xml, truncateUTF16(cell.text, maxCellTextLength))
+		xml = append(xml, "</v>"...)
+	}
+	return append(xml, "</c>"...)
 }
 
 func (w *workbook) styleIndex(style Style, columnIndex int) (int, error) {
@@ -815,7 +901,11 @@ func filterDefinedNames(tabs []*sheetRecord) string {
 	return "<definedNames>" + names.String() + "</definedNames>"
 }
 
-func workbookParts(tabs []*sheetRecord) []workbookPart {
+func workbookParts(tabs []*sheetRecord, hasFormulas bool) []workbookPart {
+	calculation := ""
+	if hasFormulas {
+		calculation = `<calcPr fullCalcOnLoad="1"/>`
+	}
 	var overrides, sheetElements, relationships strings.Builder
 	for _, tab := range tabs {
 		target := sheetTarget(tab.sheetID)
@@ -827,7 +917,7 @@ func workbookParts(tabs []*sheetRecord) []workbookPart {
 	return []workbookPart{
 		{"xl/workbook.xml", xmlDeclaration +
 			`<workbook xmlns="` + spreadsheetNamespace + `" xmlns:r="` + relationshipNamespace + `">` +
-			"<sheets>" + sheetElements.String() + "</sheets>" + filterDefinedNames(tabs) + "</workbook>"},
+			"<sheets>" + sheetElements.String() + "</sheets>" + filterDefinedNames(tabs) + calculation + "</workbook>"},
 		{"xl/_rels/workbook.xml.rels", xmlDeclaration +
 			`<Relationships xmlns="` + packageRelationshipNS + `">` + relationships.String() +
 			`<Relationship Id="rIdStyles" Type="` + relationshipNamespace + `/styles" Target="styles.xml"/></Relationships>`},

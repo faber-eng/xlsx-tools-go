@@ -14,6 +14,14 @@ const (
 	WrapOff
 )
 
+type Underline uint8
+
+const (
+	UnderlineDefault Underline = iota
+	UnderlineOn
+	UnderlineOff
+)
+
 type Style struct {
 	BackgroundColor string
 	TextAlign       string
@@ -25,6 +33,7 @@ type Style struct {
 	NumberFormat    string
 	Wrap            TextWrap
 	VerticalAlign   string
+	Underline       Underline
 }
 
 const (
@@ -125,6 +134,9 @@ func fontXML(style Style) string {
 	builder.WriteString("<font>")
 	if style.FontWeight == "bold" {
 		builder.WriteString("<b/>")
+	}
+	if style.Underline == UnderlineOn {
+		builder.WriteString("<u/>")
 	}
 	builder.WriteString(`<sz val="`)
 	builder.WriteString(jsNumberText(fontSizeOf(style)))

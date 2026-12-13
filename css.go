@@ -24,6 +24,9 @@ var (
 	rgbFunctionPattern = regexp.MustCompile(`(?i)^rgba?\((.*)\)$`)
 	importantPattern   = regexp.MustCompile(`(?i)!important`)
 	channelSeparator   = regexp.MustCompile(`[\s,/]+`)
+
+	underlineWordPattern = regexp.MustCompile(`\bunderline\b`)
+	noneWordPattern      = regexp.MustCompile(`\bnone\b`)
 )
 
 type cssKey struct {
@@ -85,6 +88,9 @@ func inheritStyle(rowStyle, cellStyle Style) Style {
 	}
 	if cellStyle.VerticalAlign != "" {
 		merged.VerticalAlign = cellStyle.VerticalAlign
+	}
+	if cellStyle.Underline != UnderlineDefault {
+		merged.Underline = cellStyle.Underline
 	}
 	return merged
 }
@@ -306,6 +312,14 @@ func applyDeclaration(style *Style, property, value string) {
 			style.Wrap = WrapOff
 		case "normal", "pre-wrap", "pre-line", "break-spaces":
 			style.Wrap = WrapOn
+		}
+	case "text-decoration", "text-decoration-line":
+		keyword := strings.ToLower(value)
+		switch {
+		case underlineWordPattern.MatchString(keyword):
+			style.Underline = UnderlineOn
+		case noneWordPattern.MatchString(keyword):
+			style.Underline = UnderlineOff
 		}
 	case "vertical-align":
 		switch keyword := strings.ToLower(value); keyword {

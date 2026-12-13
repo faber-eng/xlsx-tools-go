@@ -23,6 +23,9 @@ Run the first four commands before each commit. `gofmt -l .` must print nothing.
 | `workbook.go` | Writes the sheet XML row by row into a zip. Column widths, row heights, merges, the row limit. |
 | `asyncwriter.go` | Compresses the sheet in a second goroutine. |
 | `styles.go` | Stores each different style one time and writes `styles.xml`. |
+| `features.go` | Rules for formulas, links and dropdown lists. |
+| `objects.go` | `WriteObjects`, `Formula` and `Link`. |
+| `mergelist.go` | Merged cells in 12 bytes each, with a limit. |
 | `layout.go` | Puts cells into columns. Keeps open rowspans between chunks. |
 | `htmlrows.go` | Reads `<tr>`, `<td>` and `<th>` with the `golang.org/x/net/html` tokenizer. It does not make a DOM. |
 | `css.go` | Reads the `style` and `class` attributes. |

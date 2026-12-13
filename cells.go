@@ -73,6 +73,9 @@ type gridCell struct {
 	number float64
 	flag   bool
 	style  Style
+
+	formula     string
+	listFormula string
 }
 
 func emptyCell(style Style) gridCell {

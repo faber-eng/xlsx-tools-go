@@ -24,6 +24,11 @@ type conformanceCell struct {
 	Colspan int             `json:"colspan"`
 	Rowspan int             `json:"rowspan"`
 	Style   Style           `json:"style"`
+	Formula string          `json:"formula"`
+	Link    string          `json:"link"`
+	List    []string        `json:"list"`
+
+	Underline *bool `json:"underline"`
 }
 
 type conformanceRow struct {
@@ -108,6 +113,69 @@ type conformanceStep struct {
 	Rows       []conformanceRow       `json:"rows"`
 	Name       string                 `json:"name"`
 	Position   *int                   `json:"position"`
+
+	Objects       []map[string]any          `json:"objects"`
+	ObjectColumns []conformanceObjectColumn `json:"objectColumns"`
+}
+
+type conformanceObjectColumn struct {
+	Key    string   `json:"key"`
+	Header string   `json:"header"`
+	Type   CellType `json:"type"`
+	Format string   `json:"format"`
+	Style  Style    `json:"style"`
+	List   []string `json:"list"`
+}
+
+func conformanceObjectValue(raw any) (any, error) {
+	object, isObject := raw.(map[string]any)
+	if !isObject {
+		return raw, nil
+	}
+	if text, found := object["$formula"].(string); found {
+		result, err := decodeConformanceAny(object["result"])
+		return Formula(text).WithResult(result), err
+	}
+	if url, found := object["$link"].(string); found {
+		text, err := decodeConformanceAny(object["text"])
+		return Link(url).WithText(text), err
+	}
+	if date, found := object["date"]; found && len(object) == 1 {
+		return decodeConformanceDate(map[string]any{"date": date})
+	}
+	return raw, nil
+}
+
+func decodeConformanceAny(raw any) (Value, error) {
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return Value{}, err
+	}
+	return decodeConformanceValue(encoded)
+}
+
+func (s conformanceStep) objectColumns() []ObjectColumn {
+	columns := make([]ObjectColumn, len(s.ObjectColumns))
+	for index, column := range s.ObjectColumns {
+		columns[index] = ObjectColumn{Key: column.Key, Header: column.Header, Type: column.Type, Format: column.Format, Style: column.Style, List: column.List}
+	}
+	return columns
+}
+
+func (s conformanceStep) objects() ([]map[string]any, error) {
+	objects := make([]map[string]any, len(s.Objects))
+	for index, object := range s.Objects {
+		converted := make(map[string]any, len(object))
+		for key, raw := range object {
+			value, err := conformanceObjectValue(raw)
+			if err != nil {
+				return nil, err
+			}
+			converted[key] = value
+		}
+		objects[index] = converted
+	}
+	return objects, nil
 }
 
 type conformanceOptions struct {
@@ -198,7 +266,13 @@ func decodeConformanceDate(value map[string]any) (Value, error) {
 }
 
 func (c conformanceCell) toCell() (Cell, error) {
-	cell := Cell{Type: c.Type, Colspan: c.Colspan, Rowspan: c.Rowspan, Style: c.Style}
+	cell := Cell{Type: c.Type, Colspan: c.Colspan, Rowspan: c.Rowspan, Style: c.Style, Formula: c.Formula, Link: c.Link, List: c.List}
+	if c.Underline != nil && *c.Underline {
+		cell.Style.Underline = UnderlineOn
+	}
+	if c.Underline != nil && !*c.Underline {
+		cell.Style.Underline = UnderlineOff
+	}
 	if c.Repeat != "" {
 		cell.Value = Text(strings.Repeat(c.Repeat, c.Times))
 		return cell, nil
@@ -239,6 +313,12 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 		return writer.WriteChunk(*step.html())
 	case "rows":
 		return writer.WriteRows(rows)
+	case "objects":
+		objects, err := step.objects()
+		if err != nil {
+			return err
+		}
+		return writer.WriteObjects(objects, step.objectColumns()...)
 	case "addSheet":
 		var options []SheetOption
 		if step.Position != nil {
