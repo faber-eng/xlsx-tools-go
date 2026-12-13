@@ -2,7 +2,7 @@
 
 ## 0.7.0 (2026-12-14)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.17.0. The output of files without the new functions is the same as before.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.17.1. The output of files without the new functions is the same as before.
 
 ### Added
 
@@ -15,14 +15,14 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.17.0. The outpu
 - Dropdown lists from a formula: `Cell.ListFormula` and `ObjectColumn.ListFormula`. The formula has the limit of 8,192 characters, not 255.
 - `Cell.ListLastRow` and `ObjectColumn.ListLastRow` set the last row of the dropdown range, up to 1,048,576. A template with only a header row then gets its dropdown lists.
 - `LazyFile` and `NewLazyFile`: an output file that opens at the first byte and that `CloseWithError` removes.
-- `TestConvertConformance` compares 149 cases with the npm package 0.17.0. 97 cases convert CSV and JSON to .xlsx, and 38 of them end with an error. The test compares the .xlsx parts one by one. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. 52 cases convert .xlsx to CSV and JSON, and 13 of them end with an error. The test compares the text byte by byte. `TestConformance` has 6 new cases for `ListFormula` and `ListLastRow`. `TestReaderConformance` has 6 new cases for `WithMaxUncompressedBytes`.
+- `TestConvertConformance` compares 149 cases with the npm package 0.17.1. 97 cases convert CSV and JSON to .xlsx, and 38 of them end with an error. The test compares the .xlsx parts one by one. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. 52 cases convert .xlsx to CSV and JSON, and 13 of them end with an error. The test compares the text byte by byte. `TestConformance` has 6 new cases for `ListFormula` and `ListLastRow`. `TestReaderConformance` has 6 new cases for `WithMaxUncompressedBytes`.
 - Memory tests. They convert 200,000 rows in each of the 4 directions and check that the heap stays flat. Other tests check that a destination that accepts no data stops the source.
 - `bench/convert` measures the 4 conversions.
 
 ### Changed
 
 - `Workbook.Objects` uses the same code for the header row as the JSON conversion. The result is the same.
-- A CSV field that contains the delimiter gets quotes also when it is a number, a date or a boolean. The npm package 0.17.0 does not do this. With a delimiter such as `.`, it writes `1.5` without quotes, and the row cannot be read back. This is a bug of npm 0.17.0. To see it, write the cells 1.5, `a.b` and 2, and call `xlsxToCsv` with `delimiter: '.'`. The line is `1.5."a.b".2`. This version writes `"1.5"."a.b".2`.
+- A CSV field that contains the delimiter gets quotes also when it is a number, a date or a boolean. With the delimiter `.`, the cells 1.5, `a.b` and 2 give `"1.5"."a.b".2`. This port found that npm 0.17.0 wrote `1.5."a.b".2`. npm 0.17.1 has the fix.
 
 ## 0.6.0 (2026-12-14)
 

@@ -2,7 +2,7 @@
 
 Make and read Excel (`.xlsx`) files in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.17.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.17.1.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -724,7 +724,7 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The test `TestReaderConformance` compares the rows that the reader gives with the rows that the npm package gives for each file in `testdata/read/files`. The test `TestConvertConformance` compares the output of the four conversions with the output of the npm package for each case in `testdata/convert`. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. The npm package 0.17.0 made all these files. To make them again after you change a case:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The test `TestReaderConformance` compares the rows that the reader gives with the rows that the npm package gives for each file in `testdata/read/files`. The test `TestConvertConformance` compares the output of the four conversions with the output of the npm package for each case in `testdata/convert`. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. The npm package 0.17.1 made all these files. To make them again after you change a case:
 
 ```sh
 cd conformance

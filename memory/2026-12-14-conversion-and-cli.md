@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-14 · **Version:** 0.7.0
 
-**Context:** The npm package 0.17.0 converts .xlsx to and from CSV and JSON, and it has a command. The reader has a limit for all inflated bytes, and the writer has dropdown lists from a formula. The Go version must give the same output bytes, limits and error codes. Memory must stay flat in every direction, and a slow destination must slow the source.
+**Context:** The npm package 0.17.1 converts .xlsx to and from CSV and JSON, and it has a command. The reader has a limit for all inflated bytes, and the writer has dropdown lists from a formula. The Go version must give the same output bytes, limits and error codes. Memory must stay flat in every direction, and a slow destination must slow the source.
 
 **Decision:**
 - **The same design as npm.** A pull parser for CSV and a pull scanner for JSON, both written for this library. The CSV parser works on UTF-8 bytes. A decoder before it changes `utf8`, `latin1` and `utf16le` to UTF-8 and keeps a split character for the next block. The field limit counts UTF-16 units, as npm does. A field of 16,383 emoji and one letter is the largest field.
@@ -15,7 +15,7 @@
 - **The command ignores SIGPIPE.** A write to a closed pipe then returns an error, and the command exits with 0 and prints nothing. On Windows, the errors 109, 232 and 233 have the same meaning.
 
 **Differences from npm:**
-- A number, date or boolean in CSV output gets quotes when its text contains the delimiter. npm writes it without quotes. With the delimiter `.`, npm writes `1.5` as `1.5`, and the row cannot be read back. This is an npm bug. See the repro in the CHANGELOG.
+- A number, date or boolean in CSV output gets quotes when its text contains the delimiter. This port found that npm 0.17.0 did not do this. npm 0.17.1 has the fix.
 - The message of `BAD_JSON` for a record that is not valid JSON is the message of the Go parser, not the message of V8. The code and the record number are the same.
 - A text that is not valid UTF-8 gets U+FFFD for each wrong byte. Node.js can give a different count. A lone surrogate in a JSON string (`"\ud800"`) becomes U+FFFD in a cell. In nested JSON text it stays `\ud800`.
 - `Writer.FreezeRows` 0 is "not set", so a CSV header cannot switch off the frozen row. Use `NoHeader`.

@@ -8,7 +8,7 @@
     "generate:convert": "node convert.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.17.0",
+    "@faber-eng/xlsx-tools": "0.17.1",
     "fflate": "^0.8.2"
   }
 }

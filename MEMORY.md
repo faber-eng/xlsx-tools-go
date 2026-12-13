@@ -2,7 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
-- [Conversions and the command](memory/2026-12-14-conversion-and-cli.md) — Same bytes, limits and error codes as npm 0.17.0. Own CSV and JSON scanners, one row at a time, 64 KiB blocks, a limit for each input buffer. The limit for inflated bytes is an `OpenOption`.
+- [Conversions and the command](memory/2026-12-14-conversion-and-cli.md) — Same bytes, limits and error codes as npm 0.17.1. Own CSV and JSON scanners, one row at a time, 64 KiB blocks, a limit for each input buffer. The limit for inflated bytes is an `OpenOption`.
 - [Streaming reader with limits](memory/2026-12-14-streaming-reader.md) — Same rows and error codes as npm 0.15.1. Own zip reader, own XML scanner, a packed shared string table, a limit and an error for each thing in memory.
 - [Formulas, links, dropdown lists and objects](memory/2026-12-14-formulas-links-lists-objects.md) — Same XML as npm 0.14.2. A formula or a link in `WriteObjects` comes only from `Formula()` and `Link()`.
 - [Packed merged cells with a limit](memory/2026-12-14-packed-merges.md) — 12 bytes for each merge, 1,048,576 for each sheet, an error past the limit.
