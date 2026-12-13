@@ -85,13 +85,29 @@ func (l conformanceLayout) sheetOptions() []SheetOption {
 	return options
 }
 
+type conformanceHTMLRepeat struct {
+	Before string `json:"before"`
+	Repeat string `json:"repeat"`
+	Times  int    `json:"times"`
+	After  string `json:"after"`
+}
+
+func (s conformanceStep) html() *string {
+	if s.HTMLRepeat == nil {
+		return s.HTML
+	}
+	text := s.HTMLRepeat.Before + strings.Repeat(s.HTMLRepeat.Repeat, s.HTMLRepeat.Times) + s.HTMLRepeat.After
+	return &text
+}
+
 type conformanceStep struct {
 	conformanceLayout
-	Call     string           `json:"call"`
-	HTML     *string          `json:"html"`
-	Rows     []conformanceRow `json:"rows"`
-	Name     string           `json:"name"`
-	Position *int             `json:"position"`
+	Call       string                 `json:"call"`
+	HTML       *string                `json:"html"`
+	HTMLRepeat *conformanceHTMLRepeat `json:"htmlRepeat"`
+	Rows       []conformanceRow       `json:"rows"`
+	Name       string                 `json:"name"`
+	Position   *int                   `json:"position"`
 }
 
 type conformanceOptions struct {
@@ -215,12 +231,12 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 	}
 	switch step.Call {
 	case "header":
-		if step.HTML != nil {
-			return writer.WriteHeader(*step.HTML)
+		if html := step.html(); html != nil {
+			return writer.WriteHeader(*html)
 		}
 		return writer.WriteHeaderRows(rows)
 	case "chunk":
-		return writer.WriteChunk(*step.HTML)
+		return writer.WriteChunk(*step.html())
 	case "rows":
 		return writer.WriteRows(rows)
 	case "addSheet":

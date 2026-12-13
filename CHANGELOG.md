@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (2026-12-13)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.11.0. It makes the memory use safe for bad input.
+
+### Added
+
+- `TestAbortDoesNotWaitForABlockedOutput` and other tests in `memory_safety_test.go` check each fix.
+- Two conformance cases, `colspan-past-last-column` and `long-html-cell-text`.
+
+### Fixed
+
+- A very large `colspan`, for example `colspan="1000000000"`, used all memory. Now the cell stops at the last Excel column, 16,384.
+- The HTML reader kept all text of a cell until the writer cut it to 32,767 characters. Now the reader keeps only 32,767 characters.
+- `Abort` did not return when the output was a pipe that nobody reads. It waited for the compression goroutine, and this goroutine waited for the pipe. Now `Abort` closes the output with the cause first.
+
+### Changed
+
+- **A cell after column 16,384 causes an error.** Before, the writer wrote a file that Excel cannot open.
+- **More than 65,490 different cell styles cause an error.** Before, memory grew with each style, and Excel could not open the file.
+- **A number format with more than 255 characters causes an error.**
+- **`Abort` returns only the error of the output close, when the output has `CloseWithError`.** Before, it could also return the write error that the close caused.
+  What to do: nothing, unless your export makes a new color or format for each row. Then use a small set of colors.
+
 ## 0.3.0 (2026-12-13)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.10.1. Without the new options, the output is the same as before.

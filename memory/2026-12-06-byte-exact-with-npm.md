@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-06 · **Milestone:** 0.1.0
 
-**Decision:** For the same input, the Go library writes the same XML parts as `@faber-eng/xlsx-tools` 0.10.1. `TestConformance` compares each part, byte for byte. The zip container is different, because Go uses `archive/zip`.
+**Decision:** For the same input, the Go library writes the same XML parts as `@faber-eng/xlsx-tools` 0.11.0. `TestConformance` compares each part, byte for byte. The zip container is different, because Go uses `archive/zip`.
 
 **Why:** One test suite then covers both libraries. A user can move from Node.js to Go and get the same file. A golden file from the npm package is a better reference than a second reading of the TypeScript code.
 

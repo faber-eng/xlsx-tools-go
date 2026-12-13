@@ -461,18 +461,22 @@ func (w *workbook) abort(cause error) error {
 	w.state = stateAborted
 	sheet := w.sheet
 	w.sheet = nil
+	closer, closable := w.target.(errorCloser)
+	var closeErr error
+	if closable {
+		if cause == nil {
+			cause = ErrExportStopped
+		}
+		closeErr = closer.CloseWithError(cause)
+	}
 	var streamErr error
 	if sheet != nil && sheet.stream != nil {
 		streamErr = sheet.stream.finish(nil)
 	}
-	closer, ok := w.target.(errorCloser)
-	if !ok {
-		return streamErr
+	if closable {
+		return closeErr
 	}
-	if cause == nil {
-		cause = ErrExportStopped
-	}
-	return errors.Join(streamErr, closer.CloseWithError(cause))
+	return streamErr
 }
 
 func (w *workbook) addPart(path string, content []byte) error {
@@ -593,48 +597,62 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	xml = appendJSNumber(xml, height)
 	xml = append(xml, `" customHeight="1">`...)
 	for columnIndex := range cells {
-		xml = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		var err error
+		xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		if err != nil {
+			return err
+		}
 	}
 	sheet.pending = append(xml, "</row>"...)
 	w.flushWhenFull(sheet)
 	return w.failure
 }
 
-func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) []byte {
+func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
 	xml = append(xml, `<c r="`...)
 	xml = appendCellReference(xml, rowIndex, columnIndex)
 	xml = append(xml, `" s="`...)
 	style := cell.style
 	if columnIndex < len(w.sheet.columnOverrides) {
-		w.styles.indexOf(style)
+		if _, err := w.styles.indexOf(style); err != nil {
+			return xml, err
+		}
 		style = applyColumnStyle(style, w.sheet.columnOverrides, columnIndex)
 	}
-	xml = strconv.AppendInt(xml, int64(w.styleIndex(style, columnIndex)), 10)
+	styleIndex, err := w.styleIndex(style, columnIndex)
+	if err != nil {
+		return xml, err
+	}
+	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
 	switch {
 	case cell.kind == kindEmpty:
-		return append(xml, `"/>`...)
+		return append(xml, `"/>`...), nil
 	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
 		xml = append(xml, `"><v>`...)
 		xml = appendJSNumber(xml, cell.number)
-		return append(xml, "</v></c>"...)
+		return append(xml, "</v></c>"...), nil
 	case cell.kind == kindBoolean:
-		return appendBooleanValue(xml, cell.flag)
+		return appendBooleanValue(xml, cell.flag), nil
 	}
 	xml = append(xml, `" t="inlineStr"><is><t xml:space="preserve">`...)
 	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
-	return append(xml, "</t></is></c>"...)
+	return append(xml, "</t></is></c>"...), nil
 }
 
-func (w *workbook) styleIndex(style Style, columnIndex int) int {
+func (w *workbook) styleIndex(style Style, columnIndex int) (int, error) {
 	for len(w.columnStyles) <= columnIndex {
 		w.columnStyles = append(w.columnStyles, columnStyle{})
 	}
 	cached := &w.columnStyles[columnIndex]
 	if cached.known && cached.style == style {
-		return cached.index
+		return cached.index, nil
 	}
-	*cached = columnStyle{style: style, index: w.styles.indexOf(style), known: true}
-	return cached.index
+	index, err := w.styles.indexOf(style)
+	if err != nil {
+		return 0, err
+	}
+	*cached = columnStyle{style: style, index: index, known: true}
+	return index, nil
 }
 
 func appendBooleanValue(xml []byte, flag bool) []byte {

@@ -39,9 +39,15 @@ function collector() {
     return { stream, bytes: () => Buffer.concat(chunks) }
 }
 
+function toHtml(step) {
+    if (step.htmlRepeat === undefined) return step.html
+    const { before, repeat, times, after } = step.htmlRepeat
+    return before + repeat.repeat(times) + after
+}
+
 async function runStep(writer, step) {
-    if (step.call === 'header') return writer.writeHeader(step.html ?? toRows(step.rows))
-    if (step.call === 'chunk') return writer.writeChunk(step.html)
+    if (step.call === 'header') return writer.writeHeader(toHtml(step) ?? toRows(step.rows))
+    if (step.call === 'chunk') return writer.writeChunk(toHtml(step))
     if (step.call === 'rows') return writer.writeRows(toRows(step.rows))
     if (step.call === 'addSheet') return writer.addSheet(step.name, {
         position: step.position,

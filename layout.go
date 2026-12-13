@@ -1,5 +1,9 @@
 package xlsx
 
+import "fmt"
+
+const maxColumns = 16384
+
 type Row struct {
 	Cells  []Cell
 	Header bool
@@ -102,7 +106,11 @@ func (l *tableLayout) addRow(row Row) error {
 
 	column := 0
 	for _, input := range row.Cells {
-		column = l.placeCell(row.Header, input, rowIndex, column)
+		next, err := l.placeCell(row.Header, input, rowIndex, column)
+		if err != nil {
+			return err
+		}
+		column = next
 	}
 
 	l.width = max(l.width, len(l.slots))
@@ -124,12 +132,15 @@ func (l *tableLayout) addRow(row Row) error {
 	return nil
 }
 
-func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) int {
+func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (int, error) {
 	for l.isFilled(column) {
 		column++
 	}
+	if column >= maxColumns {
+		return 0, fmt.Errorf("xlsx: row %d has more than %d columns. Excel cannot show more columns", rowIndex+1, maxColumns)
+	}
 	columnSpan := 1
-	requestedColumns := spanSize(input.Colspan)
+	requestedColumns := min(spanSize(input.Colspan), maxColumns-column)
 	for columnSpan < requestedColumns && !l.isFilled(column+columnSpan) {
 		columnSpan++
 	}
@@ -154,7 +165,7 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) i
 	case columnSpan > 1:
 		l.rowMerges = append(l.rowMerges, mergeRange{rowIndex, column, rowIndex, column + columnSpan - 1})
 	}
-	return column + columnSpan
+	return column + columnSpan, nil
 }
 
 func (l *tableLayout) finish() {

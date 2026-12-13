@@ -1,10 +1,12 @@
 package xlsx
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 )
@@ -135,6 +137,7 @@ type htmlRowParser struct {
 	cellOpen        bool
 	cellAttributes  tagAttributes
 	cellText        []byte
+	cellTextUnits   int
 	cellTableDepth  int
 	err             error
 }
@@ -158,7 +161,7 @@ func parseHTMLRows(input io.Reader, styles *cssCache, emit func(Row) error) (tab
 			parser.closeTag(internTagName(name))
 		case html.TextToken:
 			if parser.cellOpen {
-				parser.cellText = append(parser.cellText, tokenizer.Text()...)
+				parser.appendCellText(tokenizer.Text())
 			}
 		}
 	}
@@ -266,6 +269,8 @@ func (p *htmlRowParser) handleOpen(name string) {
 		p.cellOpen = true
 		p.cellAttributes = p.tag
 		p.cellText = p.cellText[:0]
+		p.cellTextUnits = 0
+		p.cellTextUnits = 0
 		if name == "td" {
 			p.onlyHeaderCells = false
 		}
@@ -289,6 +294,25 @@ func (p *htmlRowParser) handleClose(name string) {
 		p.rowOpen = false
 		p.err = p.emit(Row{Cells: p.cells, Header: p.onlyHeaderCells && len(p.cells) > 0})
 		p.cells = p.cells[:0]
+	}
+}
+
+func (p *htmlRowParser) appendCellText(text []byte) {
+	if len(p.cellText) == 0 {
+		text = bytes.TrimLeftFunc(text, isJSSpace)
+	}
+	for index := 0; index < len(text) && p.cellTextUnits < maxCellTextLength; {
+		character, size := utf8.DecodeRune(text[index:])
+		units := 1
+		if character > 0xFFFF {
+			units = 2
+		}
+		if p.cellTextUnits+units > maxCellTextLength {
+			return
+		}
+		p.cellText = append(p.cellText, text[index:index+size]...)
+		p.cellTextUnits += units
+		index += size
 	}
 }
 

@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -27,6 +28,9 @@ type Style struct {
 }
 
 const (
+	maxCellStyles                = 65490
+	maxNumberFormatLength        = 255
+	maxCachedStyleKeys           = 4 * maxCellStyles
 	defaultFontSize              = 11
 	defaultFontName              = "Calibri"
 	defaultFillColor             = "FFFFFF"
@@ -91,6 +95,11 @@ func (l *internedList) indexOf(item string) int {
 	l.items = append(l.items, item)
 	l.indexByItem[item] = len(l.items) - 1
 	return len(l.items) - 1
+}
+
+func (l *internedList) has(item string) bool {
+	_, found := l.indexByItem[item]
+	return found
 }
 
 func (l *internedList) size() int {
@@ -184,16 +193,26 @@ func (r *styleRegistry) size() int {
 	return r.cellFormats.size()
 }
 
-func (r *styleRegistry) indexOf(style Style) int {
+func (r *styleRegistry) indexOf(style Style) (int, error) {
 	if index, found := r.indexByStyle[style]; found {
-		return index
+		return index, nil
 	}
-	index := r.cellFormats.indexOf(r.cellFormatXML(style))
+	format, err := r.cellFormatXML(style)
+	if err != nil {
+		return 0, err
+	}
+	if r.cellFormats.size() >= maxCellStyles && !r.cellFormats.has(format) {
+		return 0, fmt.Errorf("xlsx: the workbook has more than %d different cell styles. Excel cannot open it. Use fewer different colors, fonts, borders, alignments or number formats", maxCellStyles)
+	}
+	index := r.cellFormats.indexOf(format)
+	if len(r.indexByStyle) >= maxCachedStyleKeys {
+		clear(r.indexByStyle)
+	}
 	r.indexByStyle[style] = index
-	return index
+	return index, nil
 }
 
-func (r *styleRegistry) cellFormatXML(style Style) string {
+func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
 	fontID := r.fonts.indexOf(fontXML(style))
 	fillID := r.fills.indexOf(fillXML(style))
 	borderID := r.borders.indexOf(borderXML(style))
@@ -209,7 +228,10 @@ func (r *styleRegistry) cellFormatXML(style Style) string {
 	if style.Wrap == WrapOff {
 		wrapText = "0"
 	}
-	numberFormatID := r.numberFormatID(style.NumberFormat)
+	numberFormatID, err := r.numberFormatID(style.NumberFormat)
+	if err != nil {
+		return "", err
+	}
 	applyNumberFormat := ""
 	if numberFormatID != 0 {
 		applyNumberFormat = ` applyNumberFormat="1"`
@@ -219,20 +241,23 @@ func (r *styleRegistry) cellFormatXML(style Style) string {
 		`" fillId="` + strconv.Itoa(fillID) +
 		`" borderId="` + strconv.Itoa(borderID) +
 		`" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"` + applyNumberFormat + `>` +
-		`<alignment horizontal="` + escapeXML(horizontal) + `" vertical="` + escapeXML(vertical) + `" wrapText="` + wrapText + `"/></xf>`
+		`<alignment horizontal="` + escapeXML(horizontal) + `" vertical="` + escapeXML(vertical) + `" wrapText="` + wrapText + `"/></xf>`, nil
 }
 
-func (r *styleRegistry) numberFormatID(numberFormat string) int {
+func (r *styleRegistry) numberFormatID(numberFormat string) (int, error) {
 	if numberFormat == "" || strings.ToLower(numberFormat) == generalNumberFormatLowerCase {
-		return 0
+		return 0, nil
+	}
+	if utf16Length(numberFormat) > maxNumberFormatLength {
+		return 0, fmt.Errorf("xlsx: the number format %q is longer than %d characters. Excel cannot use it", truncateUTF16(numberFormat, 40)+"...", maxNumberFormatLength)
 	}
 	if id, found := r.numberFormatIDs[numberFormat]; found {
-		return id
+		return id, nil
 	}
 	id := firstCustomNumberFormatID + len(r.numberFormats)
 	r.numberFormatIDs[numberFormat] = id
 	r.numberFormats = append(r.numberFormats, numberFormat)
-	return id
+	return id, nil
 }
 
 func (r *styleRegistry) appendNumberFormats(dst []byte) []byte {

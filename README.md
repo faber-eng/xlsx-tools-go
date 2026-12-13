@@ -2,7 +2,7 @@
 
 Make Excel (`.xlsx`) files from HTML tables in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.10.1.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. A test compares the output of each version with the output of the npm package 0.11.0.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -321,9 +321,24 @@ Row height:
 
 - **1,048,576 rows in each sheet**, with the header. More rows cause a `SheetRowLimitError`. Start a new sheet with `AddSheet` before the limit.
 - **Column widths** come from the first 1,000 rows. Change this number with `WidthSampleRows`, or set each width with `ColumnWidths`.
-- **Cell text** stops at 32,767 characters. This is the Excel limit for one cell.
+- **Cell text** stops at 32,767 characters. This is the Excel limit for one cell. The HTML reader keeps only these characters.
+- **16,384 columns in each sheet.** A `colspan` that goes past the last column stops at column XFD. A cell that starts after column XFD causes an error.
+- **65,490 different cell styles.** More styles cause an error, because Excel cannot open the file. Use fewer different colors, fonts, borders, alignments or number formats.
+- **255 characters in a number format.** A longer format causes an error.
 - **Merged cells use memory** until the sheet is complete.
 - **No images, charts or formulas.** The library writes files. It does not read them.
+
+## Memory
+
+Memory stays flat for any number of rows when you obey these rules:
+
+1. Send rows in parts, for example 1,000 rows for each call. The HTML of one `WriteChunk` call, or the rows of one `WriteRows` call, stay in memory until the call is complete.
+2. Set `ColumnWidths` or `Columns` for very long text. Without fixed widths, the writer keeps the first 1,000 rows in memory to calculate the widths.
+3. Keep the number of different styles low. The writer keeps each different style in memory until the end of the file.
+4. Call `Abort` when something fails. It removes the partial file. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
+5. Use one writer from one goroutine. The writer does not have a lock.
+
+Merged cells and different styles are the parts of memory that grow. `Convert` keeps all rows of the HTML in memory.
 
 ## Work on this repository
 
@@ -333,7 +348,7 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.10.1 made these files. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.11.0 made these files. To make them again after you change `cases.json`:
 
 ```sh
 cd conformance

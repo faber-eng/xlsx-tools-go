@@ -154,4 +154,18 @@
   {"name": "layout-css-auto-widths", "steps": [{"call": "chunk", "html": "<tr style=\"vertical-align: middle\"><td style=\"white-space: nowrap\">nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn</td><td style=\"vertical-align: top\">wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww</td><td style=\"white-space: pre\">p</td></tr>"}]},
   {"name": "layout-columns-auto-widths", "options": {"columns": [{"wrap": false}, {"verticalAlign": "bottom"}]}, "steps": [{"call": "chunk", "html": "<tr><td>kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk</td><td>mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm</td><td>ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss</td></tr><tr><td>1</td><td>2</td></tr>"}]},
   {"name": "layout-add-sheet", "options": {"freezeRows": 1, "autoFilter": true, "maxRowHeight": 40}, "steps": [{"call": "addSheet", "name": "First"}, {"call": "header", "html": "<tr><th>H</th><th>I</th></tr>"}, {"call": "chunk", "html": "<tr><td>tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt</td></tr>"}, {"call": "addSheet", "name": "Empty", "autoFilter": true}, {"call": "addSheet", "name": "Second", "position": 0, "columnWidths": [5], "columns": [null, {"width": 12, "wrap": false}], "maxRowHeight": 20, "autoFilter": true, "freezeRows": 3}, {"call": "chunk", "html": "<tr><td>abcdefghijkl</td><td>uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu</td></tr>"}, {"call": "addSheet", "name": "Off", "autoFilter": false}]}
+  ,
+  {
+    "name": "colspan-past-last-column",
+    "steps": [
+      { "call": "chunk", "html": "<tr><td colspan=\"20000\" style=\"color: red\">wide</td></tr><tr><td>a</td><td>b</td></tr><tr><td colspan=\"16383\">almost</td><td>last</td></tr>" }
+    ]
+  },
+  {
+    "name": "long-html-cell-text",
+    "steps": [
+      { "call": "chunk", "htmlRepeat": { "before": "<tr><td>   ", "repeat": "ab&amp;😀", "times": 10000, "after": "</td><td>short</td></tr>" } },
+      { "call": "chunk", "htmlRepeat": { "before": "<tr><td>", "repeat": "x", "times": 40000, "after": "</td><td data-value=\"kept\">y</td></tr>" } }
+    ]
+  }
 ]
