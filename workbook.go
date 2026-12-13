@@ -222,6 +222,7 @@ type openSheet struct {
 type columnList struct {
 	formula  string
 	firstRow int
+	lastRow  int
 }
 
 type columnStyle struct {
@@ -550,7 +551,7 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 	lastRow := sheet.record.rows
 	count := 0
 	for _, list := range sheet.columnLists {
-		if list.formula != "" && max(list.firstRow, sheet.headerRows+1) <= lastRow {
+		if list.formula != "" && max(list.firstRow, sheet.headerRows+1) <= list.rangeEnd(lastRow) {
 			count++
 		}
 	}
@@ -562,7 +563,8 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 	sheet.pending = append(sheet.pending, `">`...)
 	for index, list := range sheet.columnLists {
 		firstRow := max(list.firstRow, sheet.headerRows+1)
-		if list.formula == "" || firstRow > lastRow {
+		rangeEnd := list.rangeEnd(lastRow)
+		if list.formula == "" || firstRow > rangeEnd {
 			continue
 		}
 		sheet.pending = append(sheet.pending, `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="`...)
@@ -570,7 +572,7 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 		sheet.pending = strconv.AppendInt(sheet.pending, int64(firstRow), 10)
 		sheet.pending = append(sheet.pending, ':')
 		sheet.pending = appendColumnName(sheet.pending, index)
-		sheet.pending = strconv.AppendInt(sheet.pending, int64(lastRow), 10)
+		sheet.pending = strconv.AppendInt(sheet.pending, int64(rangeEnd), 10)
 		sheet.pending = append(sheet.pending, `"><formula1>`...)
 		sheet.pending = appendEscapedXML(sheet.pending, list.formula)
 		sheet.pending = append(sheet.pending, `</formula1></dataValidation>`...)
@@ -664,7 +666,7 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	}
 	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
 	if cell.listFormula != "" {
-		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2)
+		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2, cell.listLastRow)
 	}
 	if cell.formula != "" {
 		w.hasFormulas = true
@@ -685,11 +687,11 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	return append(xml, "</t></is></c>"...), nil
 }
 
-func (s *openSheet) setColumnList(columnIndex int, formula string, firstRow int) {
+func (s *openSheet) setColumnList(columnIndex int, formula string, firstRow, lastRow int) {
 	for len(s.columnLists) <= columnIndex {
 		s.columnLists = append(s.columnLists, columnList{})
 	}
-	s.columnLists[columnIndex] = columnList{formula: formula, firstRow: firstRow}
+	s.columnLists[columnIndex] = columnList{formula: formula, firstRow: firstRow, lastRow: lastRow}
 }
 
 func appendFormulaCell(xml []byte, cell *gridCell) []byte {
@@ -932,4 +934,11 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool) []workbookPart {
 			overrides.String() +
 			`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
 	}
+}
+
+func (l columnList) rangeEnd(lastRow int) int {
+	if l.lastRow > 0 {
+		return l.lastRow
+	}
+	return lastRow
 }

@@ -1,0 +1,31 @@
+text,value
+leading zero,007
+twelve digits,123456789012
+eleven digits,12345678901
+sixteen digits,1234567890123456
+plus,+5
+spaces, 7 
+exp,1e5
+negative,-3
+decimal,0.5
+dot lead,.5
+dot trail,5.
+grouped,"1,234"
+true,TRUE
+false,FALSE
+lower,true
+yes,yes
+date,2024-01-31
+bad date,2024-13-45
+datetime,2024-01-31 10:30
+datetime T,2024-01-31T10:30:15
+datetime ms,2024-01-31T10:30:15.123
+datetime 4ms,2024-01-31T10:30:15.1234
+datetime offset,2024-01-31T10:30:00Z
+too early,1800-01-01
+minus zero,-0
+hex,0x10
+infinity,Infinity
+formula,=1+1
+formula plus,+SUM(A1)
+at,@A1

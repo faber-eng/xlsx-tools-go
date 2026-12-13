@@ -1,0 +1,11 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxRows": 4
+  },
+  "output": "error",
+  "error": {
+    "name": "SheetRowLimitError"
+  }
+}

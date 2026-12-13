@@ -1,0 +1,10 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxRows": 5,
+    "sheetOverflow": "newSheet",
+    "sheetName": "Orders"
+  },
+  "output": "xlsx"
+}

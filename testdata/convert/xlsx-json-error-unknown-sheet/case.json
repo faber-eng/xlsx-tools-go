@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToJson",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "sheet": "Nope"
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "UNKNOWN_SHEET"
+  }
+}

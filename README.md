@@ -2,11 +2,13 @@
 
 Make and read Excel (`.xlsx`) files in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer with the npm package 0.14.2 and the reader with the npm package 0.15.1. Versions 0.15.0 and 0.15.1 of npm change no writer function.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.17.0.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
 - **Read large files.** `ReadRows` reads 1,000,000 rows in 2.7 seconds with 15 MB of memory. See [Read files](#read-files).
+- **Convert files.** `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx` and `JSONToXlsx` stream between .xlsx and CSV or JSON. 1,000,000 rows take 3 seconds with 15 MB of memory. See [Convert files](#convert-files).
+- **A command.** `xlsx-tools` converts files in a terminal. See [Command line](#command-line).
 - **Numbers and dates.** Declare the type in the header. Excel can then calculate with the values.
 - **More than one sheet.** Write each sheet in turn. Put the tabs in any order.
 - **Send the file anywhere.** Write to a file, to an HTTP response, or to any `io.Writer`.
@@ -149,6 +151,20 @@ A dropdown list is in the header cell. It applies to the data rows of the column
 ```
 
 In HTML, use `data-list="Open, Closed"` on a `<th>`.
+
+A dropdown list can also come from a formula. Use `ListFormula` on a header cell. The writer keeps the formula as it is. It does not split the formula at commas, and it has no limit of 255 characters. It has the formula limit of 8,192 characters. A header cell cannot have `List` and `ListFormula`. This causes an error.
+
+```go
+{Value: xlsx.Text("Unit"), ListFormula: "'Units'!$A$2:$A$9"}
+```
+
+By default, the range of a dropdown list ends at the last row that you write. `ListLastRow` sets the last row, up to 1,048,576. The range then does not depend on the rows that you write, so a template with only a header row gets its dropdown lists. `ListLastRow` works with `List` and `ListFormula`. It must be a row after the header row. A value of 0 means that you did not set it.
+
+```go
+{Value: xlsx.Text("Status"), List: []string{"Open", "Closed"}, ListLastRow: 1048576}
+```
+
+`ObjectColumn` has the same fields `ListFormula` and `ListLastRow`.
 
 `Style.Underline` is `UnderlineOn` or `UnderlineOff`. In CSS, `text-decoration: underline` and `text-decoration: none` set it.
 
@@ -348,6 +364,12 @@ A `ReadRow` has `Number` (the Excel row number, from 1) and `Values`. Index 0 of
 | `MaxSharedStringBytes` | 268,435,456 | The limit for the shared string table. See below. 0 gives the default. |
 | `HeaderRow` | the first row with a value | `Objects` and `ReadObjects` only. The row number of the header. |
 
+The limit for the inflated bytes is not in `ReadOptions`, because it applies to a whole workbook. Pass `WithMaxUncompressedBytes(limit)` to `OpenWorkbook`, `OpenWorkbookReader` or `OpenWorkbookStream`. `ReadRows` and `ReadObjects` take it as a last argument. The limit is one budget of real inflated bytes for all zip entries of one open workbook. It counts the real bytes, not the sizes in the zip headers, because the sender of a file controls those sizes. A zip entry with a header size above the remaining budget fails at once. Past the budget, the reader stops with `CodeLimit`. A budget of 0 is valid: it refuses every entry that has data. Without the option, there is no limit. Use it for files from users.
+
+```go
+workbook, err := xlsx.OpenWorkbook("upload.xlsx", xlsx.WithMaxUncompressedBytes(100<<20))
+```
+
 ### Values
 
 The reader uses the `Value` type of the writer. Use `Kind()`, `AsText`, `AsNumber`, `AsBool` and `AsTime`.
@@ -387,6 +409,7 @@ The reader holds one block of 64 KiB of the sheet and one row. It reads the next
 | One XML token (text, attribute) | kept only when incomplete at the end of a block | 1,048,576 bytes |
 | One row | 64 bytes for each cell, and its text | 16,384 cells, 64 MiB of text |
 | One zip entry | 2 buffers of 32 KiB and the inflate state. Nothing grows | stops when it inflates past its declared size |
+| All zip entries together | 1 counter | `WithMaxUncompressedBytes`, no limit by default |
 
 A file with many different strings needs memory for them. Set `MaxSharedStringBytes` higher only when you have the memory. The test `TestReadingManyRowsKeepsTheHeapFlat` reads 200,000 rows and checks that the heap after a garbage collection does not change.
 
@@ -405,6 +428,180 @@ Run it:
 go run ./bench/read file.xlsx
 go test -run '^$' -bench Read -benchmem
 ```
+
+## Convert files
+
+Four functions convert between .xlsx and CSV or JSON. They stream. Memory does not grow with the number of rows. Each input buffer has a hard limit. A slow destination slows the source, because each function waits for `Write` before it reads more input.
+
+```go
+summary, err := xlsx.XlsxFileToCSVFile("orders.xlsx", "orders.csv", xlsx.XlsxToCSVOptions{
+	ReadOptions: xlsx.ReadOptions{Sheet: xlsx.SheetByName("Orders")},
+	BOM:         true,
+})
+
+summary, err = xlsx.XlsxToJSON(file, response, xlsx.XlsxToJSONOptions{Format: xlsx.FormatNDJSON})
+
+result, err := xlsx.CSVToXlsx(request.Body, output, xlsx.CSVToXlsxOptions{SheetOverflow: xlsx.OverflowNewSheet})
+
+result, err = xlsx.JSONFileToXlsxFile("orders.json", "orders.xlsx", xlsx.JSONToXlsxOptions{})
+```
+
+The signatures:
+
+```go
+func XlsxToCSV(src io.Reader, dst io.Writer, options XlsxToCSVOptions) (ConvertSummary, error)
+func XlsxToJSON(src io.Reader, dst io.Writer, options XlsxToJSONOptions) (ConvertSummary, error)
+func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, error)
+func JSONToXlsx(src io.Reader, dst io.Writer, options JSONToXlsxOptions) (Result, error)
+
+func XlsxFileToCSVFile(srcPath, dstPath string, options XlsxToCSVOptions) (ConvertSummary, error)
+func XlsxFileToJSONFile(srcPath, dstPath string, options XlsxToJSONOptions) (ConvertSummary, error)
+func CSVFileToXlsxFile(srcPath, dstPath string, options CSVToXlsxOptions) (Result, error)
+func JSONFileToXlsxFile(srcPath, dstPath string, options JSONToXlsxOptions) (Result, error)
+
+func (w *Workbook) ToCSV(dst io.Writer, options XlsxToCSVOptions) (ConvertSummary, error)
+func (w *Workbook) ToJSON(dst io.Writer, options XlsxToJSONOptions) (ConvertSummary, error)
+```
+
+`ConvertSummary` has `Rows` and `Sheet`. `Result` is the result of the writer.
+
+- A function that reads an .xlsx file from an `io.Reader` copies the stream to a temporary file first, because a zip file needs random access. It removes the file at the end. To avoid the copy, use a path function, or open the file with `OpenWorkbook` and call `ToCSV` or `ToJSON`. Then you can also set `WithMaxUncompressedBytes`.
+- The functions do not close `dst`. On an error, they call `CloseWithError(err)` on `dst` when it has this method, for example an `*io.PipeWriter`. Thus the reader of the pipe gets an error, not a partial file.
+- A path function opens the output file when it writes the first byte. A missing or bad input does not replace an existing output file. When an error happens after the first byte, the function removes the file. An empty result makes an empty file. `LazyFile` (`NewLazyFile(path)`) is this output. You can use it with the other functions.
+- `XlsxToCSVOptions` and `XlsxToJSONOptions` have the field `Open []OpenOption` for `WithMaxUncompressedBytes`.
+
+### From .xlsx to CSV
+
+`XlsxToCSVOptions` embeds `ReadOptions` (`Sheet`, `SerialDates`, `Location`, `BlankRows`, `MaxSharedStringBytes`) and has these fields:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Delimiter` | `,` | One character. It cannot be `"`, CR or LF. |
+| `EOL` | `"\r\n"` | `"\r\n"` (RFC 4180) or `"\n"`. |
+| `BOM` | `false` | `true` writes the UTF-8 byte order mark, so that Excel opens the file as UTF-8. |
+| `EscapeFormulas` | `false` | `true` puts a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR. |
+
+- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`. A number, a date or a boolean also gets quotes when its text contains the delimiter, for example a decimal point as the delimiter. The npm package does not do this.
+- A number has the same text as `String(number)` in JavaScript. A boolean is `TRUE` or `FALSE`. An empty cell is empty. A date is `YYYY-MM-DD` when the time is 00:00:00.000, and `YYYY-MM-DD HH:MM:SS` when it is not. Milliseconds follow (`.mmm`) only when they are not zero. The time zone is `Location` (`time.Local` by default). With `SerialDates`, a date cell gives its serial number.
+- Each row has its own number of fields. The reader gives no trailing empty cells, so a row can have fewer fields than the header. To pad the rows, a function must look ahead, and memory would grow.
+- A row that is missing in the file is not written. With `BlankRows` it is an empty line.
+- **Use `EscapeFormulas` when people open the CSV in a spreadsheet program and the text comes from users.** A program runs a text such as `=HYPERLINK(...)` as a formula (CSV injection). It changes the text, so it is off by default. Numbers are not changed, so `-5` stays `-5`.
+
+### From .xlsx to JSON
+
+`XlsxToJSONOptions` embeds `ReadOptions` and has these fields:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Format` | `FormatJSON` | `FormatJSON` is one array of objects, written as `[\n{...},\n{...}\n]`. `FormatNDJSON` is one object on each line. |
+| `Rows` | `RowsAsObjects` | `RowsAsObjects` uses the header row for the keys. `RowsAsArrays` writes the values of each row as an array. |
+| `HeaderRow` (in `ReadOptions`) | the first row with a value | The row number of the header row. |
+
+The keys keep the order of the header. A key such as `"2024"` does not move to the front. A date is the same text as in the CSV output. A number that JSON cannot hold (`Infinity`) causes `ConvertBadValue`. `Rows` in the summary counts the objects, without the header row.
+
+### From CSV to .xlsx
+
+`CSVToXlsxOptions` has the field `Writer` (the writer `Options`: `SheetName`, `ColumnWidths`, `FreezeRows`, `MaxRows`, `Location`, and so on). `Writer.DetectNumbers` is not used, because `NoTypes` sets it. The other fields are:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Delimiter` | `"auto"` | One character, or `"auto"`. `"auto"` counts `,`, `;`, tab and `\|` outside quotes in the first line (65,536 characters at most) and takes the most frequent. With no match, it uses a comma. |
+| `Encoding` | `"utf8"` | Also `"latin1"` and `"utf16le"`. The parser drops a byte order mark at the start. |
+| `NoHeader` | `false` | By default, the first record is the header row. It is bold and frozen (`FreezeRows: 1`, unless you set `Writer.FreezeRows`). |
+| `NoTypes` | `false` | By default, numbers, dates and `TRUE` and `FALSE` get types. With `true`, all cells are text. |
+| `SheetOverflow` | `OverflowError` | `OverflowError` returns `*SheetRowLimitError` when a sheet is full. `OverflowNewSheet` continues on `Sheet1 (2)`, `Sheet1 (3)` and so on, and repeats the header row. |
+| `KeepEmptyLines` | `false` | By default, lines without any character are not rows. `""` is not an empty line. |
+
+- The parser follows RFC 4180: quoted fields, `""`, CR, LF and CRLF line ends, and line ends inside quotes. A character after a closing quote becomes text (`"ab"cd` is `abcd`).
+- **Types.** The writer rules for `DetectNumbers` apply: a plain number such as `12`, `-0.5` or `9.99` becomes a number. These stay text, because Excel would change them: `007` (leading zeros), a number with more than 11 digits, `+5`, a number with spaces, `1e5` and `1,234`. A text of the form `YYYY-MM-DD` or `YYYY-MM-DD HH:MM[:SS[.mmm]]` becomes a date when it is a real date from 1900-03-01. Only `TRUE` and `FALSE` become booleans.
+- A text that starts with `=` is always text, never a formula.
+- `Writer.FreezeRows` 0 means "not set". You cannot switch off the frozen header row with a header. Use `NoHeader`.
+
+### From JSON to .xlsx
+
+`JSONToXlsxOptions` has the field `Writer` and these fields:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Format` | `FormatAuto` | `FormatArray` (`[{...},{...}]`), `FormatNDJSON`, or `FormatAuto`: a first byte `[` means an array. |
+| `ObjectColumns` | the keys of the first object | The columns: `Key`, `Header`, `Type`, `Format`, `Style`, `List`, `ListFormula`, `ListLastRow`. |
+| `ExtraKeys` | `ExtraKeysError` | What to do with a key that the first object does not have. See below. |
+| `Types` | `false` | JSON has its own types, so a string stays text. With `true`, a number in a string becomes a number (`007` stays text), and a column whose first value looks like a date gets the date type. |
+| `MaxRecordBytes` | 16,777,216 | The most bytes of one object. 0 gives the default. The least value is 2. |
+| `SheetOverflow` | `OverflowError` | The same as for CSV. |
+
+- The input is UTF-8. A scanner finds each top-level object by counting braces outside strings. A parser reads only that object.
+- The columns come from the first object, in the order of its text. A later object with a key that the first object does not have causes `*ConvertError` with the code `ConvertUnknownKey` and the object number. Thus no value is lost without a message. When the objects differ, set `ObjectColumns`, or set `ExtraKeys` to `ExtraKeysIgnore`.
+- A nested object or array becomes JSON text in its cell. The text is the same as `JSON.stringify` of the parsed value in JavaScript. It has no spaces. The keys that are whole numbers come first, in ascending order. A repeated key keeps its last value. A text that starts with `=` is always text.
+- The header row is bold and frozen, as for CSV.
+
+### Convert errors
+
+The functions return `*ConvertError` for bad CSV or JSON, a bad option or an input limit. Use `errors.As`. `Code` is one of `ConvertBadOption`, `ConvertBadCSV`, `ConvertBadJSON`, `ConvertBadValue`, `ConvertFieldTooLong`, `ConvertTooManyFields`, `ConvertRecordTooBig`, `ConvertTooDeep` and `ConvertUnknownKey`. The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm package. `Record` is the number of the CSV record or the JSON object, or 0 when there is none. Reading an .xlsx file can return `*ReadError`. A full sheet returns `*SheetRowLimitError`.
+
+### Memory of the conversions
+
+Each buffer that holds input has a limit:
+
+| What stays in memory | Limit | Error |
+|---|---|---|
+| A piece of the input | 64 KiB | |
+| One CSV field | 32,767 UTF-16 units (an Excel cell) | `ConvertFieldTooLong` (also for an unclosed quote) |
+| One CSV record | 16,384 fields, 33,554,432 UTF-16 units of text, in UTF-8 up to 3 bytes for each unit | `ConvertTooManyFields`, `ConvertRecordTooBig` |
+| The start of a CSV file, for `"auto"` | 65,536 UTF-16 units | The detection uses the characters that it has |
+| One JSON object | 16 MiB (`MaxRecordBytes`), 64 levels | `ConvertRecordTooBig`, `ConvertTooDeep` |
+| The parsed fields of one JSON object | 64 bytes for each top-level key, and the text of the values. A record of 16 MiB with very many short keys can use approximately 250 MB. Set `MaxRecordBytes` lower for input that you do not trust | |
+| The text that waits for the destination | 64 KiB | |
+| Rows for the writer | 1 row | |
+
+The reader and the writer keep their own tables. See [Memory of the reader](#memory-of-the-reader) and [Memory](#memory). The buffer of a CSV record and the buffer of a JSON object shrink again after a large one.
+
+### Speed and memory of the conversions
+
+Each test has 1,000,000 rows of 5 columns (a number, three texts and a decimal). The computer is a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each number is one run. Memory is the peak working set of the process. The input files come from `bench/compare/convert.js` of the npm package 0.17.0. Run `go run ./bench/convert OPERATION INPUT OUTPUT` to repeat it.
+
+| Conversion | Go seconds | Go peak memory | npm 0.17.0 seconds | npm 0.17.0 peak RSS |
+|---|---|---|---|---|
+| .xlsx to CSV | 3.2 | 16 MB | 7.1 | 114 MB |
+| CSV to .xlsx | 2.8 | 14 MB | 7.2 | 117 MB |
+| .xlsx to NDJSON | 3.2 | 13 MB | 7.7 | 111 MB |
+| NDJSON to .xlsx | 3.3 | 13 MB | 7.7 | 115 MB |
+
+For these inputs, the CSV and NDJSON files from .xlsx are byte for byte the same as the files of the npm package. All parts of the .xlsx files from CSV and NDJSON have the same bytes.
+
+The memory tests convert 200,000 rows in each of the 4 directions. The heap after a full garbage collection stays at 0.6 MB (.xlsx to CSV and JSON) and at 2.1 MB (CSV and JSON to .xlsx). The spread is less than 0.2 MB. In a test, the destination does not accept data. The source then stops at approximately 2,300 rows.
+
+## Command line
+
+The module has a command, `xlsx-tools`. It has no other dependency.
+
+```sh
+go install github.com/faber-eng/xlsx-tools-go/cmd/xlsx-tools@latest
+
+xlsx-tools convert orders.xlsx orders.csv
+xlsx-tools convert orders.csv orders.xlsx
+xlsx-tools convert big.xlsx - --to ndjson | head
+xlsx-tools sheets orders.xlsx
+```
+
+- `convert <input> <output>` takes the formats from the extensions: `.xlsx`, `.csv`, `.tsv` (the delimiter is a tab), `.json`, `.ndjson` and `.jsonl`. `-` is standard input or output. Then you must set `--from` or `--to`. You can convert .xlsx to CSV or JSON, and CSV or JSON to .xlsx. CSV to JSON is not supported: convert to .xlsx first.
+- `sheets <input>` prints one line for each sheet: the index, the name and the state, separated by tabs.
+- `--help` and `--version`.
+
+| Option | Meaning |
+|---|---|
+| `--from <format>`, `--to <format>` | `xlsx`, `csv`, `tsv`, `json` or `ndjson`. They replace the extension. |
+| `--sheet <name or index>` | The sheet to read. A value of only digits is the name of a sheet that has this name, and an index when there is none. For .xlsx output, it is the name of the sheet. |
+| `--delimiter <character>` | Also `tab`, `comma`, `semicolon`, `pipe`, and `auto` for CSV input. |
+| `--bom`, `--eol <lf\|crlf>`, `--escape-formulas` | CSV output. |
+| `--format <json\|ndjson>`, `--arrays`, `--header-row <number>` | JSON output. |
+| `--no-header`, `--no-types`, `--encoding <name>` | CSV input. |
+| `--types`, `--extra-keys <error\|ignore>` | JSON input. |
+| `--utc`, `--serial-dates` | Dates in UTC. The serial number of a date cell. |
+| `--sheet-overflow <error\|new-sheet>` | .xlsx output with a full sheet. |
+| `--max-uncompressed-bytes <number>` | The limit for the bytes that the reader inflates. Use it for files from users. |
+
+Exit codes: 0 done, 1 conversion error, 2 usage error. The command prints the message and the code to standard error, for example `xlsx-tools: error: ... [BAD_CSV]`. It prints no stack trace. When the reader of standard output closes early (`| head`), the command stops and exits with 0. The command ignores SIGPIPE for this purpose.
 
 ## Numbers and dates
 
@@ -504,7 +701,7 @@ Row height:
 - **65,490 different cell styles.** More styles cause an error, because Excel cannot open the file. Use fewer different colors, fonts, borders, alignments or number formats.
 - **255 characters in a number format.** A longer format causes an error.
 - **1,048,576 merged cells in each sheet.** Merged cells use 12 bytes each, until the sheet is complete. More merged cells cause an error. Use fewer `colspan` and `rowspan` cells, or start a new sheet with `AddSheet`.
-- **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error.
+- **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error. A dropdown list from `ListFormula` has the formula limit.
 - **The reader gives cell values only.** It gives no styles, formulas, images or charts. See [Read files](#read-files) for the reader limits.
 
 ## Memory
@@ -527,13 +724,14 @@ go vet ./...
 gofmt -l .
 ```
 
-The test `TestConformance` compares the output with files in `testdata/conformance`. The npm package 0.14.2 made these files. The test `TestReaderConformance` compares the rows that the reader gives with the rows that the npm package 0.15.1 gives for each file in `testdata/read/files`. To make them again after you change `cases.json`:
+The test `TestConformance` compares the output with files in `testdata/conformance`. The test `TestReaderConformance` compares the rows that the reader gives with the rows that the npm package gives for each file in `testdata/read/files`. The test `TestConvertConformance` compares the output of the four conversions with the output of the npm package for each case in `testdata/convert`. It feeds each input in 3 ways: whole, 7 bytes at a time and 1 byte at a time. The npm package 0.17.0 made all these files. To make them again after you change a case:
 
 ```sh
 cd conformance
 npm install
 npm run generate
 npm run generate:read
+npm run generate:convert
 ```
 
 Read [`AGENTS.md`](AGENTS.md) and [`MEMORY.md`](MEMORY.md) before you change the code.

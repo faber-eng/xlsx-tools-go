@@ -226,7 +226,11 @@ type Workbook struct {
 	styles            *dateStyleFlags
 }
 
-func OpenWorkbook(path string) (*Workbook, error) {
+func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
+	budget, err := resolveOpenOptions(options)
+	if err != nil {
+		return nil, err
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, readErrorCause(CodeIO, fmt.Sprintf("Cannot read %s: %s", path, err), err)
@@ -239,18 +243,23 @@ func OpenWorkbook(path string) (*Workbook, error) {
 		}
 		return nil, readError(CodeIO, path+" is not a file")
 	}
-	workbook, err := openWorkbookFile(file, info.Size(), false)
+	workbook, err := openWorkbookFile(file, info.Size(), false, budget)
 	if err != nil {
 		return nil, err
 	}
 	return workbook, nil
 }
 
-func OpenWorkbookReader(source io.ReaderAt, size int64) (*Workbook, error) {
+func OpenWorkbookReader(source io.ReaderAt, size int64, options ...OpenOption) (*Workbook, error) {
+	budget, err := resolveOpenOptions(options)
+	if err != nil {
+		return nil, err
+	}
 	archive, err := openZipArchive(source, size)
 	if err != nil {
 		return nil, err
 	}
+	archive.budget = budget
 	workbook := &Workbook{archive: archive}
 	if err := workbook.load(); err != nil {
 		return nil, err
@@ -258,7 +267,11 @@ func OpenWorkbookReader(source io.ReaderAt, size int64) (*Workbook, error) {
 	return workbook, nil
 }
 
-func OpenWorkbookStream(source io.Reader) (*Workbook, error) {
+func OpenWorkbookStream(source io.Reader, options ...OpenOption) (*Workbook, error) {
+	budget, err := resolveOpenOptions(options)
+	if err != nil {
+		return nil, err
+	}
 	file, err := os.CreateTemp("", temporaryPattern)
 	if err != nil {
 		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
@@ -268,7 +281,7 @@ func OpenWorkbookStream(source io.Reader) (*Workbook, error) {
 		removeTemporary(file)
 		return nil, readErrorCause(CodeIO, "Cannot copy the input stream to a temporary file: "+err.Error(), err)
 	}
-	return openWorkbookFile(file, size, true)
+	return openWorkbookFile(file, size, true, budget)
 }
 
 func removeTemporary(file *os.File) {
@@ -276,9 +289,10 @@ func removeTemporary(file *os.File) {
 	os.Remove(file.Name())
 }
 
-func openWorkbookFile(file *os.File, size int64, temporary bool) (*Workbook, error) {
+func openWorkbookFile(file *os.File, size int64, temporary bool, budget *inflateBudget) (*Workbook, error) {
 	archive, err := openZipArchive(file, size)
 	if err == nil {
+		archive.budget = budget
 		workbook := &Workbook{archive: archive, file: file, temporary: temporary}
 		if err = workbook.load(); err == nil {
 			return workbook, nil
@@ -571,24 +585,30 @@ func drain(reader io.Reader) error {
 	}
 }
 
-func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error] {
-	return func(yield func(ReadObject, error) bool) {
-		if options.HeaderRow < 0 {
-			yield(ReadObject{}, errors.New("xlsx: HeaderRow must be a row number of 1 or more, or 0"))
+type keyedRow struct {
+	Number int
+	Keys   []string
+	Values []Value
+}
+
+func keyedRows(rows iter.Seq2[ReadRow, error], headerRow int) iter.Seq2[keyedRow, error] {
+	return func(yield func(keyedRow, error) bool) {
+		if headerRow < 0 {
+			yield(keyedRow{}, errors.New("xlsx: HeaderRow must be a row number of 1 or more, or 0"))
 			return
 		}
 		var keys []string
-		for row, err := range w.Rows(options) {
+		for row, err := range rows {
 			if err != nil {
-				yield(ReadObject{}, err)
+				yield(keyedRow{}, err)
 				return
 			}
 			if keys == nil {
-				if options.HeaderRow == 0 && !rowHasValue(row.Values) || row.Number < options.HeaderRow {
+				if headerRow == 0 && !rowHasValue(row.Values) || row.Number < headerRow {
 					continue
 				}
-				if options.HeaderRow != 0 && (row.Number > options.HeaderRow || !rowHasValue(row.Values)) {
-					yield(ReadObject{}, readError(CodeBadValue, fmt.Sprintf("The header row %d is empty", options.HeaderRow)))
+				if headerRow != 0 && (row.Number > headerRow || !rowHasValue(row.Values)) {
+					yield(keyedRow{}, readError(CodeBadValue, fmt.Sprintf("The header row %d is empty", headerRow)))
 					return
 				}
 				keys = headerKeys(row.Values)
@@ -597,7 +617,21 @@ func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error] {
 			if !rowHasValue(row.Values) {
 				continue
 			}
-			if !yield(objectOf(keys, row), nil) {
+			if !yield(keyedRow{Number: row.Number, Keys: keys, Values: row.Values}, nil) {
+				return
+			}
+		}
+	}
+}
+
+func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error] {
+	return func(yield func(ReadObject, error) bool) {
+		for row, err := range keyedRows(w.Rows(options), options.HeaderRow) {
+			if err != nil {
+				yield(ReadObject{}, err)
+				return
+			}
+			if !yield(objectOf(row.Keys, ReadRow{Number: row.Number, Values: row.Values}), nil) {
 				return
 			}
 		}
@@ -659,9 +693,9 @@ func objectOf(keys []string, row ReadRow) ReadObject {
 	return ReadObject{Number: row.Number, Keys: keys, Values: values}
 }
 
-func ReadRows(path string, options ReadOptions) iter.Seq2[ReadRow, error] {
+func ReadRows(path string, options ReadOptions, open ...OpenOption) iter.Seq2[ReadRow, error] {
 	return func(yield func(ReadRow, error) bool) {
-		workbook, err := OpenWorkbook(path)
+		workbook, err := OpenWorkbook(path, open...)
 		if err != nil {
 			yield(ReadRow{}, err)
 			return
@@ -692,9 +726,9 @@ func ReadRows(path string, options ReadOptions) iter.Seq2[ReadRow, error] {
 	}
 }
 
-func ReadObjects(path string, options ReadOptions) iter.Seq2[ReadObject, error] {
+func ReadObjects(path string, options ReadOptions, open ...OpenOption) iter.Seq2[ReadObject, error] {
 	return func(yield func(ReadObject, error) bool) {
-		workbook, err := OpenWorkbook(path)
+		workbook, err := OpenWorkbook(path, open...)
 		if err != nil {
 			yield(ReadObject{}, err)
 			return

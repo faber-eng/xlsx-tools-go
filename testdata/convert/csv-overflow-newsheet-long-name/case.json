@@ -1,0 +1,10 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxRows": 2,
+    "sheetOverflow": "newSheet",
+    "sheetName": "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345"
+  },
+  "output": "xlsx"
+}

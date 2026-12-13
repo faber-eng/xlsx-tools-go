@@ -1,0 +1,11 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "TOO_DEEP",
+    "record": 1
+  }
+}

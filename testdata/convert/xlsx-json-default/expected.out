@@ -1,0 +1,10 @@
+[
+{"Name":"plain","Note":"a,b","Amount":1.5,"Flag":true,"When":"2024-01-31"},
+{"Name":"has \"quote\"","Note":"line1\nline2","Amount":-0.1,"Flag":false,"When":"2024-01-31 13:45:10"},
+{"Name":" leading","Note":"trailing ","Amount":1e+21,"Flag":true,"When":"2024-02-29 23:59:59.123"},
+{"Name":"=SUM(A1)","Note":"+1","Amount":0.30000000000000004,"Flag":false,"When":"1999-12-31"},
+{"Name":"-x","Note":"@user","Amount":1e-7,"Flag":true,"When":null},
+{"Name":"\tTab","Note":"\rCR","Amount":123456789012,"Flag":false,"When":"2024-01-31 00:00:00.001"},
+{"Name":"semi;colon","Note":"pipe|bar","Amount":100,"Flag":true,"When":"2000-01-01 12:00:00"},
+{"Name":"unicode é ü 漢字 😀","Note":"tab\there","Amount":0,"Flag":false,"When":null}
+]

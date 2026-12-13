@@ -28,6 +28,9 @@ type conformanceCell struct {
 	Link    string          `json:"link"`
 	List    []string        `json:"list"`
 
+	ListFormula string `json:"listFormula"`
+	ListLastRow int    `json:"listLastRow"`
+
 	Underline *bool `json:"underline"`
 }
 
@@ -125,6 +128,9 @@ type conformanceObjectColumn struct {
 	Format string   `json:"format"`
 	Style  Style    `json:"style"`
 	List   []string `json:"list"`
+
+	ListFormula string `json:"listFormula"`
+	ListLastRow int    `json:"listLastRow"`
 }
 
 func conformanceObjectValue(raw any) (any, error) {
@@ -157,7 +163,7 @@ func decodeConformanceAny(raw any) (Value, error) {
 func (s conformanceStep) objectColumns() []ObjectColumn {
 	columns := make([]ObjectColumn, len(s.ObjectColumns))
 	for index, column := range s.ObjectColumns {
-		columns[index] = ObjectColumn{Key: column.Key, Header: column.Header, Type: column.Type, Format: column.Format, Style: column.Style, List: column.List}
+		columns[index] = ObjectColumn{Key: column.Key, Header: column.Header, Type: column.Type, Format: column.Format, Style: column.Style, List: column.List, ListFormula: column.ListFormula, ListLastRow: column.ListLastRow}
 	}
 	return columns
 }
@@ -266,7 +272,7 @@ func decodeConformanceDate(value map[string]any) (Value, error) {
 }
 
 func (c conformanceCell) toCell() (Cell, error) {
-	cell := Cell{Type: c.Type, Colspan: c.Colspan, Rowspan: c.Rowspan, Style: c.Style, Formula: c.Formula, Link: c.Link, List: c.List}
+	cell := Cell{Type: c.Type, Colspan: c.Colspan, Rowspan: c.Rowspan, Style: c.Style, Formula: c.Formula, Link: c.Link, List: c.List, ListFormula: c.ListFormula, ListLastRow: c.ListLastRow}
 	if c.Underline != nil && *c.Underline {
 		cell.Style.Underline = UnderlineOn
 	}
@@ -429,7 +435,7 @@ func TestConformance(t *testing.T) {
 		t.Run(testCase.Name, func(t *testing.T) {
 			content, err := runConformanceCase(testCase)
 			if testCase.Error != "" {
-				if !errors.Is(err, ErrSheetRowLimit) {
+				if err == nil || (testCase.Error == "SheetRowLimitError" && !errors.Is(err, ErrSheetRowLimit)) {
 					t.Fatalf("want %s, got %v", testCase.Error, err)
 				}
 				return

@@ -1,0 +1,11 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "UNKNOWN_KEY",
+    "record": 2
+  }
+}

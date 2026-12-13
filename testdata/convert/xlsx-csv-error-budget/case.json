@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "maxUncompressedBytes": 300
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "LIMIT"
+  }
+}

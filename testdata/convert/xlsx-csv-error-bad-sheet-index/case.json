@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToCsv",
+  "input": "input.xlsx",
+  "options": {
+    "dateTimeZone": "utc",
+    "sheet": 9
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "UNKNOWN_SHEET"
+  }
+}

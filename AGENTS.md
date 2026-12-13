@@ -12,7 +12,7 @@ go mod tidy
 go test -run '^$' -bench Export -benchmem
 ```
 
-Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 
@@ -37,13 +37,21 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 | `xmlscanner.go` | A small pull scanner for XML. It has no DTD and no custom entities. |
 | `sheetrows.go` | Builds rows from the sheet XML. |
 | `sharedstrings.go`, `readstyles.go`, `readvalues.go` | The shared string table, the date styles, and date, number and escape rules. |
-| `bench/read` | Reads a file and prints the time and the peak memory. |
+| `openoptions.go` | `OpenOption` and `WithMaxUncompressedBytes`: one budget of inflated bytes for a workbook. |
+| `converterror.go` | `ConvertError` and its codes. |
+| `textdecode.go` | Changes `utf8`, `latin1` and `utf16le` input to UTF-8 and keeps a split character. |
+| `csvparser.go`, `csvtoxlsx.go` | The CSV pull parser, the delimiter detection, the typed cells and `CSVToXlsx`. |
+| `jsonscanner.go`, `jsonvalue.go`, `jsontoxlsx.go` | The JSON object scanner, the parser that writes nested values as `JSON.stringify` does, and `JSONToXlsx`. |
+| `xlsxtotext.go`, `valuetext.go`, `textoutput.go` | `ToCSV`, `ToJSON`, the text of values, the 64 KiB output buffer and `LazyFile`. |
+| `target.go` | The .xlsx side of a conversion: the lazy writer and `SheetOverflow`. |
+| `cmd/xlsx-tools` | The `xlsx-tools` command. |
+| `bench/read`, `bench/convert` | Read a file or convert it, and print the time and the peak memory. |
 
 ## Rules
 
 1. **No comments in Go code.** Also no doc comments. Write the reason in `memory/` and add a line to `MEMORY.md`.
-2. **Keep the output the same as the npm package.** `TestConformance` and `TestReaderConformance` must pass. Do not edit `testdata/conformance/<case>/` by hand. See `memory/2026-12-06-byte-exact-with-npm.md`.
-3. **Memory must stay flat.** Do not keep rows after the writer writes them. Do not keep a `Row` from the HTML parser after the call. The reader keeps one row. Each thing that the reader keeps for the whole sheet has a measured size, a hard limit and an error. Read `memory/2026-12-14-streaming-reader.md` before you add one. Do not read a whole zip entry into memory.
+2. **Keep the output the same as the npm package.** `TestConformance`, `TestReaderConformance` and `TestConvertConformance` must pass. Do not edit `testdata/conformance/<case>/` by hand. See `memory/2026-12-06-byte-exact-with-npm.md`.
+3. **Memory must stay flat.** Do not keep rows after the writer writes them. Do not keep a `Row` from the HTML parser after the call. The reader keeps one row. Each thing that the reader keeps for the whole sheet has a measured size, a hard limit and an error. Read `memory/2026-12-14-streaming-reader.md` before you add one. Do not read a whole zip entry into memory. A conversion reads the input in blocks of 64 KiB, writes one row at a time, and waits for `Write` before it reads more. Each buffer for input has a limit and an error. Read `memory/2026-12-14-conversion-and-cli.md` before you add one.
 4. **Use plain `for` loops** in code that runs for each row or each cell. Do not make a new map or slice for each cell.
 5. **Return each error.** Wrap it with `%w` when the context helps. Do not panic. Do not ignore an error.
 6. **No package-level variables that change.** You can use read-only tables and compiled regular expressions.

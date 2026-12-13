@@ -4,10 +4,11 @@
   "type": "module",
   "scripts": {
     "generate": "node generate.mjs",
-    "generate:read": "node read.mjs"
+    "generate:read": "node read.mjs",
+    "generate:convert": "node convert.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.15.1",
+    "@faber-eng/xlsx-tools": "0.17.0",
     "fflate": "^0.8.2"
   }
 }

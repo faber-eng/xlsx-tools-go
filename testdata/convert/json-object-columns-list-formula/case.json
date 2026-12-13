@@ -1,0 +1,22 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "objectColumns": [
+      {
+        "key": "unit",
+        "listFormula": "=Units!$A$2:$A$4",
+        "listLastRow": 1000
+      },
+      {
+        "key": "status",
+        "list": [
+          "Open",
+          "Closed"
+        ],
+        "listLastRow": 50
+      }
+    ]
+  },
+  "output": "xlsx"
+}

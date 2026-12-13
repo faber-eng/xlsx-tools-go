@@ -1,0 +1,3 @@
+{"id":1,"name":"Ann","ok":true,"score":1.5,"note":null}
+{"id":2,"name":"Bob \"B\"","ok":false,"score":-2e3,"note":"x"}
+{"id":3,"name":"=1+1","ok":true,"score":0.1,"note":"[{not json}]"}

@@ -1,0 +1,9 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "header": false,
+    "types": false
+  },
+  "output": "xlsx"
+}

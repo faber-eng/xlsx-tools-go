@@ -18,6 +18,9 @@ type Cell struct {
 	Formula string
 	Link    string
 	List    []string
+
+	ListFormula string
+	ListLastRow int
 }
 
 type layoutTarget interface {
@@ -163,6 +166,7 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 	for offset := 1; offset < columnSpan; offset++ {
 		filler := emptyCell(cell.style)
 		filler.listFormula = cell.listFormula
+		filler.listLastRow = cell.listLastRow
 		l.fill(column+offset, filler)
 	}
 
@@ -221,10 +225,33 @@ func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (
 	if err != nil {
 		return cell, err
 	}
-	if input.List != nil {
-		cell.listFormula, err = listFormula(input.List, rowIndex+1, column+1)
+	if input.List != nil && input.ListFormula != "" {
+		return cell, fmt.Errorf("xlsx: the header cell in row %d, column %d has List and ListFormula. Use one of them", rowIndex+1, column+1)
 	}
-	return cell, err
+	if input.List != nil {
+		if cell.listFormula, err = listFormula(input.List, rowIndex+1, column+1); err != nil {
+			return cell, err
+		}
+	}
+	if input.ListFormula != "" {
+		formula := formulaText(input.ListFormula)
+		if formula != "" {
+			if err := checkFormulaLength(formula, rowIndex+1); err != nil {
+				return cell, err
+			}
+			cell.listFormula = formula
+		}
+	}
+	if input.ListLastRow != 0 {
+		lastRow := input.ListLastRow
+		if lastRow < rowIndex+2 || lastRow > MaxRows {
+			return cell, fmt.Errorf("xlsx: ListLastRow in row %d, column %d must be a whole number from %d to %d", rowIndex+1, column+1, rowIndex+2, MaxRows)
+		}
+		if cell.listFormula != "" {
+			cell.listLastRow = lastRow
+		}
+	}
+	return cell, nil
 }
 
 func (l *tableLayout) bodyCell(input Cell, rowIndex, column int) (gridCell, error) {
