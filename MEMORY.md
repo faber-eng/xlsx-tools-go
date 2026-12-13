@@ -2,7 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
-- [Streaming reader with limits](memory/2026-12-14-streaming-reader.md) — Same rows and error codes as npm 0.15.0. Own zip reader, own XML scanner, a packed shared string table, a limit and an error for each thing in memory.
+- [Streaming reader with limits](memory/2026-12-14-streaming-reader.md) — Same rows and error codes as npm 0.15.1. Own zip reader, own XML scanner, a packed shared string table, a limit and an error for each thing in memory.
 - [Formulas, links, dropdown lists and objects](memory/2026-12-14-formulas-links-lists-objects.md) — Same XML as npm 0.14.2. A formula or a link in `WriteObjects` comes only from `Formula()` and `Link()`.
 - [Packed merged cells with a limit](memory/2026-12-14-packed-merges.md) — 12 bytes for each merge, 1,048,576 for each sheet, an error past the limit.
 - [Memory safety: fail at the Excel limits](memory/2026-12-13-memory-safety-limits.md) — Errors past column 16,384, 65,490 styles and 255-character number formats. `Abort` closes the output first.

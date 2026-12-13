@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-14 · **Version:** 0.6.0
 
-**Context:** The npm package 0.15.0 has a streaming reader. The Go version must give the same rows and the same error codes. Memory must not grow with the number of rows. Each thing that stays in memory needs a measured size, a hard limit and a clear error.
+**Context:** The npm package 0.15.1 has a streaming reader. The Go version must give the same rows and the same error codes. Memory must not grow with the number of rows. Each thing that stays in memory needs a measured size, a hard limit and a clear error.
 
 **Decision:**
 - The library has its own zip directory reader, not `archive/zip`. `archive/zip` builds the whole directory before the caller can check the number of entries. It also does not give the error codes and the messages of the npm package. The own reader checks the number of entries (20,000) and the name length (1,024 bytes) while it reads. It handles Zip64, data descriptors (the sizes come from the central directory) and methods 0 and 8. It uses `compress/flate` and `hash/crc32`.
@@ -36,5 +36,5 @@
 - A text that is not valid UTF-8 gets U+FFFD for each wrong byte. Node.js can give a different count of U+FFFD.
 
 **Impact:**
-- Run `npm run generate:read` in `conformance` after you change the npm version or `read.mjs`. The package 0.15.0 was not on the npm registry when we made this version. We installed it from `npm pack` of the tag v0.15.0 with `npm install --no-save`.
+- Run `npm run generate:read` in `conformance` after you change the npm version or `read.mjs`. The script `read.mjs` uses a fixed zip time, so two runs make the same bytes.
 - A caller that keeps a `Text` value from a shared string keeps a chunk of the table alive.

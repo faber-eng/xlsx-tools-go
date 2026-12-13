@@ -2,7 +2,7 @@
 
 ## 0.6.0 (2026-12-14)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.15.0. The writer does not change.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.15.1. The writer does not change.
 
 ### Added
 
@@ -20,7 +20,7 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.15.0. The write
 
   A token has 1,048,576 bytes at most. See the README.
 - The reader checks the CRC-32 of each zip entry that it reads to the end, also the rest of a sheet after the sheet data.
-- `TestReaderConformance` reads 70 files with the npm package 0.15.0 and with this library. The files are 8 npm fixtures, 36 files of the writer cases and 26 bad files. The rows and the error codes must be the same.
+- `TestReaderConformance` reads 70 files with the npm package 0.15.1 and with this library. The files are 8 npm fixtures, 36 files of the writer cases and 26 bad files. The rows and the error codes must be the same.
 - Tests for each limit, a bad zip file, a wrong CRC-32, a DOCTYPE, a stream source and an early `break` without an open file. A memory test reads 200,000 rows and checks that the heap does not grow.
 - `bench/read` and `BenchmarkRead100k`.
 
@@ -28,7 +28,7 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.15.0. The write
 
 - The unexported value kinds are now exported: `ValueEmpty`, `ValueText`, `ValueNumber`, `ValueBoolean` and `ValueDate`. Code outside the package did not use the unexported names.
 - The limit `MaxSharedStringBytes` counts the UTF-8 bytes of the text and 6 bytes for each string. The npm package counts 2 bytes for each UTF-16 unit. The default is the same: 268,435,456.
-- A row holds 64 MiB of text at most. The npm package has no such limit.
+- A row holds 64 MiB of text at most. The npm package 0.15.1 has the same limit, but it counts 33,554,432 characters, not bytes.
 ## 0.5.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.14.2. The output of files without the new functions is the same as before.

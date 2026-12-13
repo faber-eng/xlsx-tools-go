@@ -7,7 +7,7 @@
     "generate:read": "node read.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.15.0",
+    "@faber-eng/xlsx-tools": "0.15.1",
     "fflate": "^0.8.2"
   }
 }

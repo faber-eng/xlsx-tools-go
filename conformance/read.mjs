@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strToU8, zipSync } from 'fflate'
+const FIXED_TIME = new Date(2026, 0, 1)
 import { openWorkbook } from '@faber-eng/xlsx-tools'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -38,7 +39,7 @@ function buildXlsx(sheet, options = {}) {
         parts['xl/sharedStrings.xml'] = strToU8(options.sharedStrings)
     }
     parts['xl/_rels/workbook.xml.rels'] = strToU8(`<?xml version="1.0"?><Relationships xmlns="${PACKAGE_REL}">${relationships}</Relationships>`)
-    return Buffer.from(zipSync(parts, { level: 6 }))
+    return Buffer.from(zipSync(parts, { level: 6, mtime: FIXED_TIME }))
 }
 
 function patchCentralEntry(file, partName, offset, bytes, value) {
@@ -70,7 +71,7 @@ const badFiles = {
     'bad-empty': { bytes: Buffer.alloc(0) },
     'bad-pk-only': { bytes: Buffer.concat([Buffer.from('PK'), Buffer.alloc(100)]) },
     'bad-xls-header': { bytes: Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(600)]) },
-    'bad-no-workbook-relationship': { bytes: Buffer.from(zipSync({ 'a.txt': strToU8('hello') })) },
+    'bad-no-workbook-relationship': { bytes: Buffer.from(zipSync({ 'a.txt': strToU8('hello') }, { mtime: FIXED_TIME })) },
     'bad-doctype': { bytes: buildXlsx('<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY x "boom">]><worksheet><sheetData/></worksheet>') },
     'bad-entity-reference': { bytes: buildXlsx(sheetXml('<row r="1"><c r="A1" t="inlineStr"><is><t>&boom;</t></is></c></row>')) },
     'bad-text-over-1-mib': { bytes: buildXlsx(sheetXml(`<row r="1"><c r="A1" t="inlineStr"><is><t>${huge}</t></is></c></row>`)) },
@@ -107,7 +108,7 @@ function listFiles(directory) {
 function zipWriterCase(directory) {
     const parts = {}
     for (const path of listFiles(directory)) parts[relative(directory, path).split('\\').join('/')] = readFileSync(path)
-    return Buffer.from(zipSync(parts, { level: 6 }))
+    return Buffer.from(zipSync(parts, { level: 6, mtime: FIXED_TIME }))
 }
 
 for (const name of readdirSync(filesRoot)) {
