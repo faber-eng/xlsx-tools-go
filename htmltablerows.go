@@ -9,6 +9,7 @@ const (
 	maxHTMLTableDepth = 16
 	maxHTMLColspan    = 1000
 	maxHTMLRowspan    = 65534
+	coveredBlockSize  = 64
 )
 
 type htmlTableListener interface {
@@ -250,7 +251,7 @@ func spanOf(attributes *htmlAttributes, name string, maximum int) int {
 	start := index
 	value := 0
 	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
-		if value < 1<<30 {
+		if value < 1<<24 {
 			value = value*10 + int(text[index]-'0')
 		}
 		index++
@@ -277,6 +278,8 @@ type htmlRowsHandler struct {
 	column          int
 	rowTextBytes    int
 	coveredUntil    []int32
+	coveredBlockMin []int32
+	hintBuffer      []byte
 	inCell          bool
 	cellIsCaption   bool
 	cellColumnSpan  int
@@ -429,6 +432,7 @@ func (h *htmlRowsHandler) readHints(attributes *htmlAttributes, element string) 
 	hints.str, hints.hasStr = attributes.get("x:str")
 	hints.boolean, hints.hasBool = attributes.get("x:bool")
 	hints.err, hints.hasErr = attributes.get("x:err")
+	h.ownHints()
 	kind := formatKindNone
 	if style, found := attributes.get("style"); found {
 		kind = inlineFormatKind(string(style))
@@ -441,12 +445,63 @@ func (h *htmlRowsHandler) readHints(attributes *htmlAttributes, element string) 
 	return hints.hasNum || hints.hasStr || hints.hasBool || hints.hasErr || kind != formatKindNone
 }
 
+func (h *htmlRowsHandler) ownHints() {
+	hints := &h.hints
+	total := len(hints.num) + len(hints.str) + len(hints.boolean) + len(hints.err)
+	if cap(h.hintBuffer) < total {
+		h.hintBuffer = make([]byte, 0, total)
+	}
+	buffer := h.hintBuffer[:0]
+	hints.num, buffer = keepBytes(buffer, hints.num)
+	hints.str, buffer = keepBytes(buffer, hints.str)
+	hints.boolean, buffer = keepBytes(buffer, hints.boolean)
+	hints.err, _ = keepBytes(buffer, hints.err)
+}
+
+func keepBytes(buffer, source []byte) ([]byte, []byte) {
+	if source == nil {
+		return nil, buffer
+	}
+	start := len(buffer)
+	buffer = append(buffer, source...)
+	return buffer[start:len(buffer):len(buffer)], buffer
+}
+
+func (h *htmlRowsHandler) skipCovered(column int) int {
+	for column < maxRowCells {
+		if column&(coveredBlockSize-1) == 0 && int(h.coveredBlockMin[column/coveredBlockSize]) >= h.rowNumber {
+			column += coveredBlockSize
+			continue
+		}
+		if int(h.coveredUntil[column]) < h.rowNumber {
+			break
+		}
+		column++
+	}
+	return column
+}
+
+func (h *htmlRowsHandler) markCovered(column, end int, until int32) {
+	if h.coveredUntil == nil {
+		h.coveredUntil = make([]int32, maxRowCells)
+		h.coveredBlockMin = make([]int32, maxRowCells/coveredBlockSize)
+	}
+	for index := column; index < end; index++ {
+		h.coveredUntil[index] = until
+	}
+	for block := column / coveredBlockSize; block <= (end-1)/coveredBlockSize; block++ {
+		lowest := h.coveredUntil[block*coveredBlockSize]
+		for index := block*coveredBlockSize + 1; index < (block+1)*coveredBlockSize; index++ {
+			lowest = min(lowest, h.coveredUntil[index])
+		}
+		h.coveredBlockMin[block] = lowest
+	}
+}
+
 func (h *htmlRowsHandler) placeCell() error {
 	column := h.column
 	if h.coveredUntil != nil {
-		for column < maxRowCells && int(h.coveredUntil[column]) >= h.rowNumber {
-			column++
-		}
+		column = h.skipCovered(column)
 	}
 	if column >= maxRowCells {
 		return readError(CodeLimit, fmt.Sprintf("Row %d has more than %d cells", h.rowNumber, maxRowCells))
@@ -466,22 +521,18 @@ func (h *htmlRowsHandler) placeCell() error {
 			return readError(CodeLimit, fmt.Sprintf("Row %d holds more than %d bytes of text", h.rowNumber, maxRowTextBytes))
 		}
 	}
-	if h.values == nil {
-		h.values = make([]Value, 0, max(column+1, h.rowHint))
+	if value.kind != ValueEmpty {
+		if h.values == nil {
+			h.values = make([]Value, 0, max(column+1, h.rowHint))
+		}
+		for len(h.values) < column {
+			h.values = append(h.values, Value{})
+		}
+		h.values = append(h.values, value)
 	}
-	for len(h.values) < column {
-		h.values = append(h.values, Value{})
-	}
-	h.values = append(h.values, value)
 	end := min(column+h.cellColumnSpan, maxRowCells)
 	if h.cellRowSpan > 1 {
-		if h.coveredUntil == nil {
-			h.coveredUntil = make([]int32, maxRowCells)
-		}
-		covered := int32(h.rowNumber + h.cellRowSpan - 1)
-		for index := column; index < end; index++ {
-			h.coveredUntil[index] = covered
-		}
+		h.markCovered(column, end, int32(h.rowNumber+h.cellRowSpan-1))
 	}
 	h.column = end
 	h.cellColumnSpan = 1

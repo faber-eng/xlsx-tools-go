@@ -14,7 +14,7 @@ go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
 ```
 
-Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. The conformance tests use the npm package 0.19.0. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. The conformance tests use the npm package 0.19.1. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 

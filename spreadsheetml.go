@@ -21,7 +21,7 @@ const (
 	spreadsheetMLPart       = "The file"
 	nulCharacterMessage     = "it has a NUL character."
 	maxVisibleTextBytes     = 32
-	maxIntegerAttributeSize = 1 << 40
+	maxIntegerAttributeSize = 1 << 24
 )
 
 type spreadsheetMLStyle struct {
