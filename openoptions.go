@@ -13,6 +13,9 @@ type openSettings struct {
 	hasMaxUncompressed   bool
 	maxSourceBytes       int64
 	hasMaxSource         bool
+	maxText              int64
+	hasMaxText           bool
+	textUnit             textUnit
 }
 
 func WithMaxUncompressedBytes(limit int64) OpenOption {
@@ -29,9 +32,26 @@ func WithMaxSourceBytes(limit int64) OpenOption {
 	}
 }
 
+func WithMaxTextBytes(limit int64) OpenOption {
+	return func(settings *openSettings) {
+		settings.maxText = limit
+		settings.hasMaxText = true
+		settings.textUnit = unitBytes
+	}
+}
+
+func WithMaxTextChars(limit int64) OpenOption {
+	return func(settings *openSettings) {
+		settings.maxText = limit
+		settings.hasMaxText = true
+		settings.textUnit = unitUTF16
+	}
+}
+
 type openLimits struct {
 	inflate      *inflateBudget
 	reads        *readBudget
+	text         *textBudget
 	maxSource    int64
 	hasMaxSource bool
 }
@@ -57,6 +77,12 @@ func resolveOpenOptions(options []OpenOption) (openLimits, error) {
 		}
 		limits.maxSource = settings.maxSourceBytes
 		limits.hasMaxSource = true
+	}
+	if settings.hasMaxText {
+		if settings.maxText < 0 {
+			return limits, errors.New("xlsx: MaxTextBytes and MaxTextChars must be a number of 0 or more")
+		}
+		limits.text = &textBudget{limit: settings.maxText, unit: settings.textUnit}
 	}
 	return limits, nil
 }
@@ -104,6 +130,40 @@ func (b *readBudget) spend(count int) error {
 		return nil
 	}
 	if b.remaining.Add(-int64(count)) < 0 {
+		return b.exceeded()
+	}
+	return nil
+}
+
+type textUnit uint8
+
+const (
+	unitBytes textUnit = iota
+	unitUTF16
+)
+
+type textBudget struct {
+	limit int64
+	used  atomic.Int64
+	unit  textUnit
+}
+
+func (b *textBudget) exceeded() error {
+	if b.unit == unitUTF16 {
+		return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d characters of cell text. This is the MaxTextChars limit.", b.limit))
+	}
+	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d bytes of cell text. This is the MaxTextBytes limit.", b.limit))
+}
+
+func (b *textBudget) spend(text string) error {
+	if b == nil {
+		return nil
+	}
+	count := int64(len(text))
+	if b.unit == unitUTF16 {
+		count = int64(utf16Length(text))
+	}
+	if b.used.Add(count) > b.limit {
 		return b.exceeded()
 	}
 	return nil

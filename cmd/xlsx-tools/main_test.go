@@ -400,3 +400,17 @@ func TestMaxSourceBytesOption(t *testing.T) {
 		t.Errorf("%+v", piped)
 	}
 }
+
+func TestMaxTextCharsOption(t *testing.T) {
+	directory := t.TempDir()
+	limited := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "5")
+	if limited.code != 1 || !strings.Contains(limited.stderr, "[LIMIT]") || !strings.Contains(limited.stderr, "MaxTextChars") {
+		t.Errorf("%+v", limited)
+	}
+	if allowed := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "ok.csv"), "--max-text-chars", "100000000"); allowed.code != 0 {
+		t.Errorf("%+v", allowed)
+	}
+	if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "lots"); bad.code != 2 || !strings.Contains(bad.stderr, "number of characters") {
+		t.Errorf("%+v", bad)
+	}
+}

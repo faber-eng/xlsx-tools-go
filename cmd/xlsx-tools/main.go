@@ -64,6 +64,7 @@ From .xlsx or .xls:
                              The most bytes that the reader takes from the .xlsx or .xls file. Stops a zip bomb.
   --max-source-bytes <number>
                              The largest input in bytes. Stops a huge file or a huge stream on standard input.
+  --max-text-chars <number>  The most text that the reader gives out, in UTF-16 characters. Stops a file that repeats one long string.
 
 To .xlsx:
   --encoding <name>          utf8 (default), latin1 or utf16le. The input encoding of CSV.
@@ -74,7 +75,7 @@ To .xlsx:
 From .xls to .xlsx:
   The tool copies the values of one sheet. It copies no formulas, styles or other sheets.
   These options work: --sheet (the sheet to read; the new sheet has the same name), --utc, --serial-dates,
-  --no-header, --sheet-overflow, --max-uncompressed-bytes and --max-source-bytes.
+  --no-header, --sheet-overflow, --max-uncompressed-bytes, --max-source-bytes and --max-text-chars.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error.
 `
@@ -102,6 +103,7 @@ var optionSpecs = map[string]optionSpec{
 	"serial-dates":           {},
 	"max-uncompressed-bytes": {takesValue: true},
 	"max-source-bytes":       {takesValue: true},
+	"max-text-chars":         {takesValue: true},
 	"sheet-overflow":         {takesValue: true},
 	"extra-keys":             {takesValue: true},
 	"encoding":               {takesValue: true},
@@ -300,7 +302,11 @@ func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) 
 	}
 	number, err := strconv.ParseInt(value, 10, 64)
 	if !allDigits(value) || err != nil {
-		return 0, false, usagef("--%s must be a number of bytes, 0 or more", option)
+		unit := "bytes"
+		if option == "max-text-chars" {
+			unit = "characters"
+		}
+		return 0, false, usagef("--%s must be a number of %s, 0 or more", option, unit)
 	}
 	return number, true, nil
 }
@@ -316,6 +322,11 @@ func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
 		return nil, err
 	} else if found {
 		options = append(options, xlsx.WithMaxSourceBytes(limit))
+	}
+	if limit, found, err := byteLimitOf(arguments, "max-text-chars"); err != nil {
+		return nil, err
+	} else if found {
+		options = append(options, xlsx.WithMaxTextChars(limit))
 	}
 	return options, nil
 }

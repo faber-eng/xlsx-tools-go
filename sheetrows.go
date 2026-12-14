@@ -34,6 +34,7 @@ const (
 )
 
 type rowConversion struct {
+	textLimit  *textBudget
 	strings    *sharedStringTable
 	dateStyles *dateStyleFlags
 	date1904   bool
@@ -294,6 +295,11 @@ func (h *sheetRowsHandler) closeCell() error {
 	value, err := h.cellValue()
 	if err != nil {
 		return err
+	}
+	if h.textLimit != nil && value.kind == ValueText {
+		if err := h.textLimit.spend(value.text); err != nil {
+			return err
+		}
 	}
 	column := h.cellColumn
 	if h.values == nil {

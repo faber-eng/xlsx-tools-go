@@ -227,6 +227,7 @@ type Workbook struct {
 	mutex             sync.Mutex
 	strings           *sharedStringTable
 	styles            *dateStyleFlags
+	text              *textBudget
 }
 
 func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
@@ -307,7 +308,7 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	if err != nil {
 		return nil, err
 	}
-	workbook := &Workbook{format: format, file: file, temporary: temporary}
+	workbook := &Workbook{format: format, file: file, temporary: temporary, text: limits.text}
 	if format == formatXLS {
 		if err := workbook.openXLS(source, size, limits); err != nil {
 			return nil, err
@@ -582,6 +583,7 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 		location = time.Local
 	}
 	handler := newSheetRowsHandler(rowConversion{
+		textLimit:  w.text,
 		strings:    table,
 		dateStyles: styles,
 		date1904:   w.date1904,

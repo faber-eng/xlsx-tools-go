@@ -383,6 +383,11 @@ func (h *xlsSheetRows) locate(row int) (int, bool) {
 }
 
 func (h *xlsSheetRows) put(row, column int, value Value) error {
+	if h.textLimit != nil && value.kind == ValueText {
+		if err := h.textLimit.spend(value.text); err != nil {
+			return err
+		}
+	}
 	h.markPresent(row)
 	if row <= h.lastEmitted {
 		return h.orderError(row)
