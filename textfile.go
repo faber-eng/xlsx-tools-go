@@ -59,10 +59,11 @@ type rangeReader struct {
 	closed   *atomic.Bool
 	block    []byte
 	rest     []byte
+	size     int
 }
 
 func newRangeReader(source io.ReaderAt, start, end int64, budget *readBudget, closed *atomic.Bool) *rangeReader {
-	return &rangeReader{source: source, position: start, end: end, budget: budget, closed: closed}
+	return &rangeReader{source: source, position: start, end: end, budget: budget, closed: closed, size: int(max(1, min(int64(textBlockBytes), end-start)))}
 }
 
 func (r *rangeReader) next() ([]byte, error) {
@@ -72,12 +73,12 @@ func (r *rangeReader) next() ([]byte, error) {
 	if r.position >= r.end {
 		return nil, io.EOF
 	}
-	length := int(min(int64(textBlockBytes), r.end-r.position))
+	length := int(min(int64(r.size), r.end-r.position))
 	if err := r.budget.spendFile(length); err != nil {
 		return nil, err
 	}
 	if r.block == nil {
-		r.block = make([]byte, textBlockBytes)
+		r.block = make([]byte, r.size)
 	}
 	count, err := r.source.ReadAt(r.block[:length], r.position)
 	if count < length {

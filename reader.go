@@ -800,19 +800,26 @@ func headerText(value Value) string {
 func headerKeys(values []Value) []string {
 	keys := make([]string, 0, len(values))
 	used := make(map[string]struct{}, len(values))
+	var nextSuffix map[string]int
 	for index := range values {
 		key := headerText(values[index])
 		if key == "" {
 			key = string(appendColumnName(nil, index))
 		}
 		if _, taken := used[key]; taken {
+			if nextSuffix == nil {
+				nextSuffix = map[string]int{}
+			}
 			base := key
-			for suffix := 2; ; suffix++ {
+			suffix := max(nextSuffix[base], 2)
+			for {
 				key = fmt.Sprintf("%s_%d", base, suffix)
+				suffix++
 				if _, taken := used[key]; !taken {
 					break
 				}
 			}
+			nextSuffix[base] = suffix
 		}
 		used[key] = struct{}{}
 		keys = append(keys, key)

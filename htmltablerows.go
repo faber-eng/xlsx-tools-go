@@ -287,6 +287,7 @@ type htmlRowsHandler struct {
 	rowIsSpacer     bool
 	cellText        htmlCellText
 	rowHint         int
+	classKey        []byte
 }
 
 func newHTMLRowsHandler(conversion htmlConversion, yield func(ReadRow, error) bool) *htmlRowsHandler {
@@ -434,7 +435,7 @@ func (h *htmlRowsHandler) readHints(attributes *htmlAttributes, element string) 
 	}
 	if kind == formatKindNone {
 		class, _ := attributes.get("class")
-		kind = h.conversion.formats.kindOf(class, element)
+		kind = h.conversion.formats.kindOf(class, element, &h.classKey)
 	}
 	hints.kind = kind
 	return hints.hasNum || hints.hasStr || hints.hasBool || hints.hasErr || kind != formatKindNone

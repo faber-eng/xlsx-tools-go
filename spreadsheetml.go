@@ -490,6 +490,9 @@ func (h *smlRowsHandler) closeCell() error {
 		}
 	}
 	column := h.cellColumn
+	if column < 0 {
+		return nil
+	}
 	if h.values == nil {
 		h.values = make([]Value, 0, max(column+1, h.rowHint))
 	}
@@ -702,6 +705,7 @@ func openSpreadsheetMLBook(file *textFile, budget *readBudget, text *textBudget,
 	index := newSMLIndexHandler()
 	scanner := newOffsetXMLScanner(index, spreadsheetMLPart, file.start, decodeRawText(file.eightBit()))
 	index.scanner = scanner
+	scanner.hintSize(file.end - file.start)
 	reader := &nulCheckReader{inner: newRangeReader(file.source, file.start, file.end, budget, closed)}
 	if err := scanner.scan(reader); err != nil {
 		return nil, err
@@ -733,6 +737,7 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 	handler := &smlRowsHandler{conversion: conversion, yield: yield}
 	start, end := b.index.starts[sheet], b.index.ends[sheet]
 	scanner := newOffsetXMLScanner(handler, spreadsheetMLPart, start, decodeRawText(b.file.eightBit()))
+	scanner.hintSize(end - start)
 	reader := &nulCheckReader{inner: newRangeReader(b.file.source, start, end, b.budget, b.closed)}
 	err := scanner.scan(reader)
 	if errors.Is(err, errReadStopped) || errors.Is(err, errSheetEnded) {

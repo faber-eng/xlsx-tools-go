@@ -14,6 +14,7 @@ const (
 	maxXMLDepth       = 256
 	maxPrefixBytes    = 64
 	xmlBlockBytes     = 65536
+	minXMLBufferBytes = 1024
 	xmlMinFillBytes   = 32768
 	maxEmptyXMLReads  = 100
 	xmlDoctypeMessage = "a DOCTYPE or entity declaration is not allowed"
@@ -55,6 +56,7 @@ type xmlScanner struct {
 	finish     int64
 	skipName   []byte
 	skipDepth  int
+	sizeHint   int
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -63,6 +65,10 @@ func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
 
 func newOffsetXMLScanner(handler xmlHandler, part string, origin int64, raw func(destination, source []byte) []byte) *xmlScanner {
 	return &xmlScanner{handler: handler, part: part, origin: origin, raw: raw}
+}
+
+func (s *xmlScanner) hintSize(size int64) {
+	s.sizeHint = int(min(size, xmlBlockBytes))
 }
 
 func (s *xmlScanner) skipToClose(name string) {
@@ -91,7 +97,11 @@ func (s *xmlScanner) fail(message string) error {
 }
 
 func (s *xmlScanner) scan(source io.Reader) error {
-	buffer := make([]byte, xmlBlockBytes)
+	initial := xmlBlockBytes
+	if s.sizeHint > 0 {
+		initial = max(s.sizeHint, minXMLBufferBytes)
+	}
+	buffer := make([]byte, initial)
 	filled := 0
 	checkedMark := false
 	emptyReads := 0

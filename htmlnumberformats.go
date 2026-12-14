@@ -180,7 +180,6 @@ type htmlClassFormats struct {
 	classes       map[string]numberFormatKind
 	cellDefault   numberFormatKind
 	headerDefault numberFormatKind
-	keyScratch    []byte
 }
 
 func newHTMLClassFormats() *htmlClassFormats {
@@ -248,13 +247,13 @@ func (f *htmlClassFormats) addSelectors(selectors string, kind numberFormatKind)
 	}
 }
 
-func (f *htmlClassFormats) lookup(element, name []byte) (numberFormatKind, bool) {
-	f.keyScratch = append(append(append(f.keyScratch[:0], element...), '.'), name...)
-	kind, found := f.classes[string(f.keyScratch)]
+func (f *htmlClassFormats) lookup(scratch *[]byte, element, name []byte) (numberFormatKind, bool) {
+	*scratch = append(append(append((*scratch)[:0], element...), '.'), name...)
+	kind, found := f.classes[string(*scratch)]
 	return kind, found
 }
 
-func (f *htmlClassFormats) kindOf(classAttribute []byte, element string) numberFormatKind {
+func (f *htmlClassFormats) kindOf(classAttribute []byte, element string, scratch *[]byte) numberFormatKind {
 	if len(classAttribute) > 0 && len(f.classes) > 0 {
 		end := len(classAttribute)
 		for end > 0 {
@@ -267,10 +266,10 @@ func (f *htmlClassFormats) kindOf(classAttribute []byte, element string) numberF
 			}
 			if start < end {
 				name := classAttribute[start:end]
-				if kind, found := f.lookup([]byte(element), name); found {
+				if kind, found := f.lookup(scratch, []byte(element), name); found {
 					return kind
 				}
-				if kind, found := f.lookup(nil, name); found {
+				if kind, found := f.lookup(scratch, nil, name); found {
 					return kind
 				}
 			}
