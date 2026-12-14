@@ -221,3 +221,19 @@ func TestXlsToXlsxRefusesASheetNameThatXlsxCannotHold(t *testing.T) {
 		t.Errorf("renamed: %v", err)
 	}
 }
+
+func TestXlsToXlsxDropsTheGapAtASheetBreak(t *testing.T) {
+	records := [][]byte{xNumber(0, 0, 1, 0), xNumber(65535, 0, 2, 0)}
+	file := buildXls(xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: records}}}, cfbOptions{})
+	var output bytes.Buffer
+	result, err := XlsToXlsx(bytes.NewReader(file), &output, XlsToXlsxOptions{Writer: Options{MaxRows: 2}, SheetOverflow: OverflowNewSheet})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Sheets) != 2 || result.Sheets[0].Rows != 1 || result.Sheets[1].Rows != 2 {
+		t.Errorf("%+v", result.Sheets)
+	}
+	if output.Len() > 10000 {
+		t.Errorf("%d bytes", output.Len())
+	}
+}

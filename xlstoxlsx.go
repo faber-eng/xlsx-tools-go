@@ -110,19 +110,15 @@ func (w *Workbook) copyRow(target *xlsxTarget, row ReadRow, header **Row, nextNu
 	}
 	gap := row.Number - *nextNumber
 	*nextNumber = row.Number + 1
-	for {
-		next, err := target.needsNextSheetFor(gap)
-		if err != nil {
-			return err
-		}
-		if !next {
-			break
-		}
-		room := max(0, target.writer.RemainingRows())
+	next, err := target.needsNextSheetFor(gap)
+	if err != nil {
+		return err
+	}
+	if next {
 		if err := target.nextSheet(*header); err != nil {
 			return err
 		}
-		gap = max(0, gap-room)
+		gap = 0
 	}
 	body := xlsRow(row.Values, location, false)
 	body.SkipRows = gap
