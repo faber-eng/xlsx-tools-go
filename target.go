@@ -70,6 +70,10 @@ func (t *xlsxTarget) writeRow(row Row) error {
 }
 
 func (t *xlsxTarget) needsNextSheet() (bool, error) {
+	return t.needsNextSheetFor(0)
+}
+
+func (t *xlsxTarget) needsNextSheetFor(pending int) (bool, error) {
 	if t.overflow != OverflowNewSheet {
 		return false, nil
 	}
@@ -77,7 +81,7 @@ func (t *xlsxTarget) needsNextSheet() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return writer.RemainingRows() <= 0, nil
+	return writer.RemainingRows()-pending <= 0, nil
 }
 
 func (t *xlsxTarget) layoutOptions() []SheetOption {

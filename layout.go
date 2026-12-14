@@ -5,8 +5,10 @@ import "fmt"
 const maxColumns = 16384
 
 type Row struct {
-	Cells  []Cell
-	Header bool
+	Cells    []Cell
+	Header   bool
+	SkipRows int
+	Sparse   bool
 }
 
 type Cell struct {
@@ -25,6 +27,7 @@ type Cell struct {
 
 type layoutTarget interface {
 	writeRow(cells []gridCell) error
+	skipRows(count int) error
 	addMerge(firstRow, firstColumn, lastRow, lastColumn int) error
 }
 
@@ -94,6 +97,11 @@ func (l *tableLayout) fill(column int, cell gridCell) {
 }
 
 func (l *tableLayout) addRow(row Row) error {
+	if row.SkipRows > 0 {
+		if err := l.skipRows(row.SkipRows); err != nil {
+			return err
+		}
+	}
 	if len(row.Cells) == 0 && len(l.openRowspans) == 0 {
 		return nil
 	}
@@ -121,8 +129,14 @@ func (l *tableLayout) addRow(row Row) error {
 
 	l.width = max(l.width, len(l.slots))
 	cells := l.rowCells[:0]
-	for index := 0; index < l.width; index++ {
-		cells = append(cells, l.slotCell(index))
+	if row.Sparse {
+		for index := range l.slots {
+			cells = append(cells, l.sparseSlotCell(index))
+		}
+	} else {
+		for index := 0; index < l.width; index++ {
+			cells = append(cells, l.slotCell(index))
+		}
 	}
 	l.rowCells = cells
 
@@ -137,6 +151,30 @@ func (l *tableLayout) addRow(row Row) error {
 	l.rowMerges = l.rowMerges[:0]
 	l.nextRow++
 	return l.closeFinishedRowspans()
+}
+
+func (l *tableLayout) sparseSlotCell(index int) gridCell {
+	cell := l.slotCell(index)
+	if cell.kind == kindEmpty && cell.style == (Style{}) && cell.formula == "" {
+		return gridCell{omitted: true}
+	}
+	return cell
+}
+
+func (l *tableLayout) skipRows(count int) error {
+	if len(l.openRowspans) > 0 {
+		for index := 0; index < count; index++ {
+			if err := l.addRow(Row{}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := l.target.skipRows(count); err != nil {
+		return err
+	}
+	l.nextRow += count
+	return nil
 }
 
 func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (int, error) {

@@ -20,10 +20,10 @@ const (
 	exitOK              = 0
 	exitConversionError = 1
 	exitUsageError      = 2
-	fallbackVersion     = "0.7.0"
+	fallbackVersion     = "0.8.0"
 )
 
-const help = `xlsx-tools: convert .xlsx files to and from CSV and JSON. Memory use stays flat.
+const help = `xlsx-tools: convert .xlsx and .xls files to and from CSV and JSON. Memory use stays flat.
 
 Usage:
   xlsx-tools convert <input> <output> [options]
@@ -33,23 +33,25 @@ Usage:
 
 Commands:
   convert   Convert a file. The formats come from the file extensions:
-            .xlsx, .csv, .tsv, .json, .ndjson and .jsonl.
-            You can convert .xlsx to CSV or JSON, and CSV or JSON to .xlsx.
+            .xlsx, .xls, .csv, .tsv, .json, .ndjson and .jsonl.
+            You can convert .xlsx or .xls to CSV or JSON, CSV or JSON to .xlsx, and .xls to .xlsx.
+            The tool finds an .xlsx or .xls file from its first bytes, not from its name.
+            The tool does not write .xls files. An .xls file is Excel 97-2003 (BIFF8), with no password.
             A conversion from CSV to JSON is not supported. Convert to .xlsx first.
             Use - for standard input or standard output. Then --from or --to is required.
   sheets    Print one line for each sheet: index, name and state, separated by tabs.
 
 Options for all conversions:
-  --from <format>            xlsx, csv, tsv, json or ndjson. Overrides the extension of the input.
+  --from <format>            xlsx, xls, csv, tsv, json or ndjson. Overrides the extension of the input.
   --to <format>              The same list. Overrides the extension of the output.
-  --sheet <name|index>       The sheet to read from an .xlsx file. The default is the first sheet.
-                             For an .xlsx output, this is the name of the sheet.
+  --sheet <name|index>       The sheet to read from an .xlsx or .xls file. The default is the first sheet.
+                             For an .xlsx output from CSV or JSON, this is the name of the sheet.
   --delimiter <character>    The CSV delimiter. Also: tab, comma, semicolon, pipe.
                              For CSV input the default is auto, for CSV output a comma.
   --sheet-overflow <mode>    error (default) or new-sheet. For .xlsx output: what to do when a sheet is full.
   --extra-keys <mode>        error (default) or ignore. For JSON input: what to do with a key that the first object does not have.
 
-From .xlsx:
+From .xlsx or .xls:
   --bom                      Write the UTF-8 byte order mark to CSV output, so that Excel opens it as UTF-8.
   --eol <lf|crlf>            The line end of CSV output. The default is crlf.
   --escape-formulas          Put a ' before CSV text that starts with =, +, -, @, tab or CR.
@@ -59,13 +61,20 @@ From .xlsx:
   --utc                      Write and read dates in UTC. The default is the local time zone.
   --serial-dates             Write the serial number of a date cell, not a date text.
   --max-uncompressed-bytes <number>
-                             The most bytes that the reader inflates from the .xlsx file. Stops a zip bomb.
+                             The most bytes that the reader takes from the .xlsx or .xls file. Stops a zip bomb.
+  --max-source-bytes <number>
+                             The largest input in bytes. Stops a huge file or a huge stream on standard input.
 
 To .xlsx:
   --encoding <name>          utf8 (default), latin1 or utf16le. The input encoding of CSV.
   --no-header                The first CSV record is data, not a header.
   --no-types                 Write all CSV cells as text. Without it, numbers, dates and TRUE or FALSE get types.
   --types                    JSON input: also write numbers and dates in strings as typed cells.
+
+From .xls to .xlsx:
+  The tool copies the values of one sheet. It copies no formulas, styles or other sheets.
+  These options work: --sheet (the sheet to read; the new sheet has the same name), --utc, --serial-dates,
+  --no-header, --sheet-overflow, --max-uncompressed-bytes and --max-source-bytes.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error.
 `
@@ -92,6 +101,7 @@ var optionSpecs = map[string]optionSpec{
 	"utc":                    {},
 	"serial-dates":           {},
 	"max-uncompressed-bytes": {takesValue: true},
+	"max-source-bytes":       {takesValue: true},
 	"sheet-overflow":         {takesValue: true},
 	"extra-keys":             {takesValue: true},
 	"encoding":               {takesValue: true},
@@ -99,10 +109,10 @@ var optionSpecs = map[string]optionSpec{
 	"version":                {short: "v"},
 }
 
-var formats = []string{"xlsx", "csv", "tsv", "json", "ndjson"}
+var formats = []string{"xlsx", "xls", "csv", "tsv", "json", "ndjson"}
 
 var extensionFormats = map[string]string{
-	".xlsx": "xlsx", ".csv": "csv", ".tsv": "tsv", ".json": "json", ".ndjson": "ndjson", ".jsonl": "ndjson",
+	".xlsx": "xlsx", ".xls": "xls", ".csv": "csv", ".tsv": "tsv", ".json": "json", ".ndjson": "ndjson", ".jsonl": "ndjson",
 }
 
 var delimiterNames = map[string]string{"tab": "\t", `\t`: "\t", "comma": ",", "semicolon": ";", "pipe": "|"}
@@ -283,16 +293,31 @@ func headerRowOf(arguments parsedArguments) (int, error) {
 	return number, nil
 }
 
-func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
-	value, found := arguments.value("max-uncompressed-bytes")
+func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) {
+	value, found := arguments.value(option)
 	if !found {
-		return nil, nil
+		return 0, false, nil
 	}
 	number, err := strconv.ParseInt(value, 10, 64)
 	if !allDigits(value) || err != nil {
-		return nil, usagef("--max-uncompressed-bytes must be a number of bytes, 0 or more")
+		return 0, false, usagef("--%s must be a number of bytes, 0 or more", option)
 	}
-	return []xlsx.OpenOption{xlsx.WithMaxUncompressedBytes(number)}, nil
+	return number, true, nil
+}
+
+func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
+	var options []xlsx.OpenOption
+	if limit, found, err := byteLimitOf(arguments, "max-uncompressed-bytes"); err != nil {
+		return nil, err
+	} else if found {
+		options = append(options, xlsx.WithMaxUncompressedBytes(limit))
+	}
+	if limit, found, err := byteLimitOf(arguments, "max-source-bytes"); err != nil {
+		return nil, err
+	} else if found {
+		options = append(options, xlsx.WithMaxSourceBytes(limit))
+	}
+	return options, nil
 }
 
 type environment struct {
@@ -475,6 +500,37 @@ func (c conversion) convertText(open []xlsx.OpenOption, run func(*xlsx.Workbook,
 	return target.finish(err)
 }
 
+func (c conversion) xlsToXlsx() error {
+	open, err := budgetOf(c.arguments)
+	if err != nil {
+		return err
+	}
+	overflow, err := c.overflow()
+	if err != nil {
+		return err
+	}
+	sheetValue, hasSheet := c.arguments.value("sheet")
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	if err != nil {
+		return err
+	}
+	options := xlsx.XlsToXlsxOptions{
+		ReadOptions:   xlsx.ReadOptions{Sheet: sheet, SerialDates: c.arguments.flags["serial-dates"], Location: c.location()},
+		NoHeader:      c.arguments.flags["no-header"],
+		SheetOverflow: overflow,
+	}
+	workbook, err := openWorkbook(c.input, c.env, open)
+	if err != nil {
+		return err
+	}
+	target := openDestination(c.output, c.env)
+	_, err = workbook.ToXlsx(target.writer, options)
+	if closeErr := workbook.Close(); err == nil && closeErr != nil {
+		err = closeErr
+	}
+	return target.finish(err)
+}
+
 func (c conversion) toXlsx() error {
 	overflow, err := c.overflow()
 	if err != nil {
@@ -546,14 +602,21 @@ func runConvert(arguments parsedArguments, env environment) error {
 	if sameFile(input, output) {
 		return usagef("The input and the output are the same file. Use another output file.")
 	}
+	if to == "xls" {
+		return usagef("The tool does not write .xls files. Use .xlsx for the output.")
+	}
 	if from == "xlsx" && to == "xlsx" {
 		return usagef("The input and the output are both .xlsx. Convert to CSV or JSON, or from CSV or JSON.")
 	}
-	if from != "xlsx" && to != "xlsx" {
+	readsWorkbook := from == "xlsx" || from == "xls"
+	if !readsWorkbook && to != "xlsx" {
 		return usagef("Converting %s to %s is not supported. This tool converts to and from .xlsx. Convert to .xlsx first.", from, to)
 	}
 	job := conversion{input: input, output: output, from: from, to: to, arguments: arguments, env: env}
-	if from == "xlsx" {
+	switch {
+	case from == "xls" && to == "xlsx":
+		return job.xlsToXlsx()
+	case readsWorkbook:
 		return job.fromXlsx()
 	}
 	return job.toXlsx()

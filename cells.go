@@ -77,6 +77,7 @@ type gridCell struct {
 	formula     string
 	listFormula string
 	listLastRow int
+	omitted     bool
 }
 
 func emptyCell(style Style) gridCell {
