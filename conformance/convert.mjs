@@ -1,13 +1,17 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { strToU8, unzipSync, zipSync } from 'fflate'
-import { createXlsxWriter, csvToXlsx, jsonToXlsx, xlsxToCsv, xlsxToJson } from '@faber-eng/xlsx-tools'
+import { createXlsxWriter, csvToXlsx, jsonToXlsx, xlsToXlsx, xlsxToCsv, xlsxToJson } from '@faber-eng/xlsx-tools'
+import { buildXls, cell } from './build-xls.mjs'
 
 const FIXED_TIME = new Date(2026, 0, 1)
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', 'testdata', 'convert')
+const npmReadFixtures = join(here, '..', '..', 'xlsx-tools', 'test', 'fixtures', 'read')
+const npmFuzzFixtures = join(here, '..', '..', 'xlsx-tools', 'test', 'fixtures', 'xls-fuzz')
+const EXCEL_SOURCE = '../../read/xls/files/excel.xls'
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -344,16 +348,66 @@ const textCases = [
     jsonOut('xlsx-json-error-unknown-sheet', multiSheet, { sheet: 'Nope' }),
 ]
 
+const excelFile = readFileSync(join(npmReadFixtures, 'excel.xls'))
+const sheetjsFile = readFileSync(join(npmReadFixtures, 'sheetjs.xls'))
+const emptyNameFile = readFileSync(join(npmFuzzFixtures, 'empty-sheet-name.xls'))
+const xlsOf = (records, spec = {}) => buildXls({ sheets: [{ name: 'Source', records }], ...spec })
+const twoSheetXls = buildXls({ sheets: [{ name: 'One', records: [cell.number(0, 0, 1)] }, { name: 'Two', records: [cell.number(0, 0, 2)] }] })
+const tenRowsXls = xlsOf(many(10, index => cell.number(index, 0, index)))
+const valuesXls = xlsOf([
+    cell.label(0, 0, 'id'), cell.label(0, 1, 'value'),
+    cell.number(1, 0, 1), cell.label(1, 1, 'text'), cell.number(1, 2, 44270, 1), cell.boolErr(1, 3, 1, false), cell.boolErr(1, 4, 7, true),
+], { xfFormats: [0, 14] })
+const gapXls = xlsOf([cell.label(0, 0, 'h'), cell.number(3, 0, 4)])
+const blankRowsXls = xlsOf([cell.label(0, 0, 'h'), cell.number(3, 0, 4), cell.number(5, 1, 6)])
+const textXls = xlsOf([cell.label(0, 0, 'id'), cell.label(0, 1, 'name'), cell.number(1, 0, 1), cell.label(1, 1, 'a,b'), cell.number(2, 0, 2), cell.label(2, 1, 'say "hi"')])
+
+const xlsToXlsxCases = [
+    { name: 'xls-xlsx-copy-values', kind: 'xlsToXlsx', input: valuesXls, options: { dateTimeZone: 'utc' } },
+    { name: 'xls-xlsx-row-gap', kind: 'xlsToXlsx', input: gapXls, options: {} },
+    { name: 'xls-xlsx-sheet-by-name', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 'Two', header: false } },
+    { name: 'xls-xlsx-sheet-by-index-renamed', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 1, sheetName: 'Renamed' } },
+    { name: 'xls-xlsx-error-unknown-sheet', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 'None' } },
+    { name: 'xls-xlsx-early-date-and-time-as-text', kind: 'xlsToXlsx', input: xlsOf([cell.number(0, 0, 0.5, 1), cell.number(0, 1, 30, 1), cell.number(0, 2, 61, 1)], { xfFormats: [0, 14] }), options: { dateTimeZone: 'utc', header: false } },
+    { name: 'xls-xlsx-overflow-newsheet', kind: 'xlsToXlsx', input: tenRowsXls, options: { maxRows: 4, sheetOverflow: 'newSheet' } },
+    { name: 'xls-xlsx-error-overflow', kind: 'xlsToXlsx', input: tenRowsXls, options: { maxRows: 4 } },
+    { name: 'xls-xlsx-sparse', kind: 'xlsToXlsx', input: xlsOf([cell.label(0, 0, 'h'), cell.number(0, 99, 1), cell.number(19999, 99, 2), cell.number(30000, 0, 3), cell.label(30001, 50, 'end')]), options: {} },
+    { name: 'xls-xlsx-excel-data-sheet', kind: 'xlsToXlsx', input: excelFile, source: EXCEL_SOURCE, options: { sheet: 'Data', dateTimeZone: 'utc' } },
+    { name: 'xls-xlsx-sheetjs', kind: 'xlsToXlsx', input: sheetjsFile, options: { dateTimeZone: 'utc' } },
+    { name: 'xls-xlsx-error-empty-sheet-name', kind: 'xlsToXlsx', input: emptyNameFile, options: {} },
+    { name: 'xls-xlsx-empty-sheet-name-renamed', kind: 'xlsToXlsx', input: emptyNameFile, options: { sheetName: 'Renamed' } },
+    { name: 'xls-xlsx-error-html-input', kind: 'xlsToXlsx', input: Buffer.from('<html></html>'), options: {} },
+    { name: 'xls-xlsx-error-max-source-bytes', kind: 'xlsToXlsx', input: valuesXls, options: { maxSourceBytes: valuesXls.length - 1 } },
+    { name: 'xls-xlsx-from-xlsx-sheet-second', kind: 'xlsToXlsx', input: multiSheet, options: { sheet: 'Second' } },
+]
+
+const xlsText = (kind, prefix, label, input, options, extra = {}) => ({ name: `${prefix}-${label}`, kind, input, inputName: 'input.xls', options: { dateTimeZone: 'utc', ...options }, ...extra })
+const excelText = { source: EXCEL_SOURCE }
+const xlsTextCases = []
+for (const [kind, prefix] of [['xlsxToCsv', 'xls-csv'], ['xlsxToJson', 'xls-json']]) {
+    xlsTextCases.push(xlsText(kind, prefix, 'sheetjs-default', sheetjsFile, {}))
+    xlsTextCases.push(xlsText(kind, prefix, 'sheetjs-serial-dates', sheetjsFile, { dates: false }))
+    xlsTextCases.push(xlsText(kind, prefix, 'excel-hidden-sheet', excelFile, { sheet: 'Hidden' }, excelText))
+    xlsTextCases.push(xlsText(kind, prefix, 'error-excel-chart-sheet', excelFile, { sheet: 'ChartSheet' }, excelText))
+    xlsTextCases.push(xlsText(kind, prefix, 'blank-rows', blankRowsXls, { blankRows: true }))
+    xlsTextCases.push(xlsText(kind, prefix, 'quoted-text', textXls, {}))
+}
+xlsTextCases.push(xlsText('xlsxToJson', 'xls-json', 'arrays', textXls, { rows: 'arrays' }))
+xlsTextCases.push(xlsText('xlsxToJson', 'xls-json', 'arrays-ndjson', sheetjsFile, { rows: 'arrays', format: 'ndjson' }))
+
 const allCases = []
 for (const entry of csvCases) allCases.push({ kind: 'csvToXlsx', ...entry })
 for (const entry of jsonCases) allCases.push({ kind: 'jsonToXlsx', ...entry })
 for (const entry of textCases) allCases.push(entry)
+for (const entry of xlsToXlsxCases) allCases.push(entry)
+for (const entry of xlsTextCases) allCases.push(entry)
 
 const runners = {
     csvToXlsx: (input, destination, options) => csvToXlsx(input, destination, options),
     jsonToXlsx: (input, destination, options) => jsonToXlsx(input, destination, options),
     xlsxToCsv: (input, destination, options) => xlsxToCsv(input, destination, options),
     xlsxToJson: (input, destination, options) => xlsxToJson(input, destination, options),
+    xlsToXlsx: (input, destination, options) => xlsToXlsx(input, destination, options),
 }
 
 function errorSummary(error) {
@@ -381,10 +435,12 @@ for (const entry of allCases) {
     const directory = join(root, entry.name)
     mkdirSync(directory, { recursive: true })
     const input = typeof entry.input === 'string' ? Buffer.from(entry.input, 'utf8') : entry.input
-    const toXlsx = entry.kind === 'csvToXlsx' || entry.kind === 'jsonToXlsx'
-    const inputName = toXlsx ? 'input.bin' : 'input.xlsx'
-    writeFileSync(join(directory, inputName), input)
-    const description = { kind: entry.kind, input: inputName, options: entry.options ?? {} }
+    const toXlsx = entry.kind === 'csvToXlsx' || entry.kind === 'jsonToXlsx' || entry.kind === 'xlsToXlsx'
+    const inputName = entry.inputName ?? (toXlsx ? 'input.bin' : 'input.xlsx')
+    if (entry.source === undefined) writeFileSync(join(directory, inputName), input)
+    const description = { kind: entry.kind, input: inputName }
+    if (entry.source !== undefined) description.source = entry.source
+    description.options = entry.options ?? {}
     const output = collector()
     try {
         await runners[entry.kind](input, output.stream, entry.options ?? {})

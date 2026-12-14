@@ -1,0 +1,9 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "sheet": 1,
+    "sheetName": "Renamed"
+  },
+  "output": "xlsx"
+}

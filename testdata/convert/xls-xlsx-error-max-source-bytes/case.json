@@ -1,0 +1,12 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxSourceBytes": 5631
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "LIMIT"
+  }
+}

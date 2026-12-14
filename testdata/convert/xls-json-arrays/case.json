@@ -1,0 +1,9 @@
+{
+  "kind": "xlsxToJson",
+  "input": "input.xls",
+  "options": {
+    "dateTimeZone": "utc",
+    "rows": "arrays"
+  },
+  "output": "text"
+}

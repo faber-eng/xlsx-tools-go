@@ -1,0 +1,10 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "source": "../../read/xls/files/excel.xls",
+  "options": {
+    "sheet": "Data",
+    "dateTimeZone": "utc"
+  },
+  "output": "xlsx"
+}
