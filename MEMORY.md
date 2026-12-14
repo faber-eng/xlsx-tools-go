@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [The .xls reader reads BIFF8 with positional reads](memory/2026-12-14-xls-reader.md) — Same rows, limits and error codes as npm 0.18.0. It finds the format from the first bytes. It walks each chain of the compound file one time. 1,024 pending rows at most. Chain tests and a fuzz test guard against hostile files.
 - [Conversions and the command](memory/2026-12-14-conversion-and-cli.md) — Same bytes, limits and error codes as npm 0.17.1. Own CSV and JSON scanners, one row at a time, 64 KiB blocks, a limit for each input buffer. The limit for inflated bytes is an `OpenOption`.
 - [Streaming reader with limits](memory/2026-12-14-streaming-reader.md) — Same rows and error codes as npm 0.15.1. Own zip reader, own XML scanner, a packed shared string table, a limit and an error for each thing in memory.
 - [Formulas, links, dropdown lists and objects](memory/2026-12-14-formulas-links-lists-objects.md) — Same XML as npm 0.14.2. A formula or a link in `WriteObjects` comes only from `Formula()` and `Link()`.
