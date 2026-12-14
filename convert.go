@@ -11,6 +11,8 @@ type measuringTarget struct{}
 
 func (measuringTarget) writeRow([]gridCell) error { return nil }
 
+func (measuringTarget) skipRows(int) error { return nil }
+
 func (measuringTarget) addMerge(int, int, int, int) error { return nil }
 
 func tableWidth(rows []Row) (int, error) {

@@ -82,7 +82,11 @@ func conformanceReadObjects(workbook *Workbook, sheet int, options ReadOptions) 
 }
 
 func conformanceResult(path string, shared int64, open []OpenOption) map[string]any {
-	workbook, err := OpenWorkbook(path, open...)
+	return conformanceResultOf(func() (*Workbook, error) { return OpenWorkbook(path, open...) }, shared)
+}
+
+func conformanceResultOf(opener func() (*Workbook, error), shared int64) map[string]any {
+	workbook, err := opener()
 	if err != nil {
 		return map[string]any{"openError": errorCode(err)}
 	}

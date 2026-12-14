@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.8.0 (2026-12-14)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.18.1. The output of files without the new functions is the same as before.
+
+### Added
+
+- An `.xls` reader for Excel 97-2003 files (BIFF8), with no new dependency. `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `XlsxToCSV`, `XlsxToJSON` and the command `xlsx-tools` open `.xlsx` and `.xls` files. The reader finds the format from the first bytes, not from the file name, so a file with the wrong extension works. See [Read an .xls file](README.md#read-an-xls-file).
+- The reader does not load an `.xls` file. It reads the compound file with positional reads (`io.ReaderAt`) and keeps small tables in memory. Each table has a hard limit and a `*ReadError`. The limits are 65,536 FAT sectors, 65,536 directory entries, 8,224 bytes for a record, 1,024 pending rows and 16 nested substreams. The limits for strings, styles and sheets are the same as for `.xlsx`. A damaged file causes an error, not a hang or a crash. The memory test reads 262,144 rows, and the heap does not grow.
+- The reader walks each chain of the compound file one time and keeps the sector list of the Workbook stream. It keeps the FAT in memory when the FAT is 8 MiB or less. Each chain walk has a visited bitset. Tests count the reads for a mini stream behind a long, jumping chain, for 3,000 seeks, and for 4,096 sheets. Each case runs in linear time and in less than 1 s.
+- `Workbook.Format()` (`"xlsx"` or `"xls"`) and the error code `CodeBadXLS` for a damaged compound file or a damaged BIFF record.
+- `WithMaxSourceBytes` for `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `ReadRows`, `ReadObjects` and the `Open` field of the conversion options, and the command option `--max-source-bytes`. It limits the size of the source. The copy of a stream to the temporary file stops at the limit, the reader removes the file and the error code is `CodeLimit`. The default is no limit. Set it on a server that reads files from users.
+- `XlsToXlsx`, `XlsFileToXlsxFile` and `Workbook.ToXlsx`, and the command `xlsx-tools convert old.xls new.xlsx`. They copy the values of one sheet to a new `.xlsx` file. They copy no formulas, styles, merged cells or other sheets. A missing row and an empty cell have no XML in the new file. The size of the new file follows the number of cells in the source.
+- `Row.SkipRows` (row numbers to skip, with no XML) and `Row.Sparse` (write only the cells that have a value, a style or a formula). `XlsToXlsx` uses them.
+- A chart sheet or a macro sheet of an `.xls` file is in `Sheets`, as in `.xlsx`. `Rows` of it causes `CodeUnsupported`.
+- `FuzzXLS`, a native fuzz test. Its seeds are the npm fixtures and the cases of the test builder. It ran for 10 minutes with 6 workers and made approximately 5,000,000 inputs without a failure. It found one slow input: a file with 4,096 sheets made the reader scan the 65,536 row bits one by one for each sheet. The scan now skips empty bytes. The file is a regression test in `testdata/fuzz`.
+- `TestXlsReaderConformance` compares 115 files with the npm package 0.18.1. The files come from three sources: Excel and SheetJS, a port of the npm test builder, and the npm fuzz test. The test reads each file as a path, as an `io.ReaderAt` and as a stream. `TestConvertConformance` has 33 new cases with `.xls` input. It compares the `.xlsx` parts that `XlsToXlsx` writes.
+- `WithMaxTextBytes` and `WithMaxTextChars` for `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `ReadRows`, `ReadObjects` and the `Open` field of the conversion options, and the command option `--max-text-chars`. They limit the total text that the workbook gives out. The reader counts each text cell (a shared string, inline text, text of a formula) each time a row gives it out. One counter serves all `Rows` calls of one open workbook. A shared string that many cells use counts for each cell. Past the limit, the reader stops with `CodeLimit`, and the message names the option. The default is no limit. Set it with `WithMaxSourceBytes` and `WithMaxUncompressedBytes` on a server that reads files from users. Before, a file of 1 MB could have one string of 32,767 characters and 64,000 cells that point to it. Then the reader gave out 2.1 billion characters. `WithMaxTextBytes` counts UTF-8 bytes and costs one addition for each text cell. `WithMaxTextChars` counts UTF-16 code units, the unit of `maxTextChars` in npm, and costs one scan of each text. The command option `--max-text-chars` uses `WithMaxTextChars`.
+- `bench/read` reads an `.xls` file. `BenchmarkReadXls65536` and `BenchmarkReadXls16Sheets` measure the reader.
+
+### Fixed
+
+- The reader lost the 1904 date system when `workbook.xml` had a second `workbookPr` element in its extension list. Excel writes this element (`x15:workbookPr`) in each file that it saves. Dates in a 1904 workbook from Excel were 1,462 days too early. The reader now changes the date system only when the element has the attribute `date1904`. npm 0.18.0 has the same fix.
+- The `.xls` reader gave each sheet a start offset but no end. A damaged file could give many sheets (4,096 at most) the same offset, or offsets that overlap. Then a loop over all sheets read the same data again for each sheet. Now each sheet has a range. The range ends at the start of the next sheet in offset order, or at the end of the Workbook stream. A read of all sheets reads each byte of the stream one time at most. A damaged file now fails at open with `CodeBadXLS` in three cases. Two sheets start at the same byte. A sheet starts outside the Workbook stream. A sheet starts inside the workbook globals. A sheet that runs past the start of the next sheet fails with `CodeBadXLS` when you read it. Files that Excel and SheetJS write are not affected.
+- `XlsToXlsx` with `OverflowNewSheet` and a small `Writer.MaxRows` counted the rows that it skipped for a gap against each new sheet. A file with cells in row 1 and row 65,536 and `MaxRows` 2 made about 65,535 empty sheets. Now the gap ends at a sheet break, and the next row goes to the top of the new sheet. That file gives 2 sheets.
+- A sheet name that `.xlsx` cannot hold, for example an empty name in a damaged `.xls` file, causes a `*ReadError` with the code `CodeBadXLS` (`CodeBadXML` for an `.xlsx` source) in `XlsToXlsx`. Set `Options.SheetName` to give the new sheet a valid name.
+
+### Changed
+
+- An `.xls` file no longer causes `CodeEncrypted`. The reader opens it. A file with a password still causes `CodeEncrypted`, for `.xls` and for `.xlsx`, with a message that names the format.
+- A damaged compound file causes `CodeBadXLS`, not `CodeEncrypted`.
+- An HTML or XML file with an `.xls` name causes `CodeUnsupported`. The message names the real format (an HTML table or SpreadsheetML 2003) and says to save it as `.xlsx`. Before, it caused `CodeNotZip`.
+- Excel 5.0, Excel 95 and Excel 2.x to 4.x files cause `CodeUnsupported` with a message to save them as `.xlsx`.
+- The `CodeNotZip` message says "or an .xls file".
+- A stream source for an `.xls` file goes to a temporary file on disk, as for `.xlsx`. The copy has no size limit, unless you set `WithMaxSourceBytes`. The temporary file has no `.xlsx` ending.
+- A damaged chain in the Workbook stream causes `CodeBadXLS` at the first read of a sheet. It does not wait for the damaged sector.
+- If you use a `switch` over `ReadErrorCode` and check that it has all cases, add `CodeBadXLS`.
+
 ## 0.7.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.17.1. The output of files without the new functions is the same as before.

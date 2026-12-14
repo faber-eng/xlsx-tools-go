@@ -206,6 +206,7 @@ type openSheet struct {
 	stream          *asyncWriter
 	merges          mergeList
 	sampleRows      [][]gridCell
+	sampleIndexes   []int
 	sampling        bool
 	pending         []byte
 	fixedWidths     []float64
@@ -414,12 +415,26 @@ func (w *workbook) writeRow(cells []gridCell) error {
 
 	if sheet.sampling {
 		sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
+		sheet.sampleIndexes = append(sheet.sampleIndexes, sheet.record.rows-1)
 		if len(sheet.sampleRows) >= w.options.widthSampleRows {
 			return w.startSheetData(sheet)
 		}
 		return nil
 	}
 	return w.appendRow(cells, sheet.record.rows-1)
+}
+
+func (w *workbook) skipRows(count int) error {
+	sheet, err := w.openSheetForWrite()
+	if err != nil {
+		return err
+	}
+	if err := w.assertCanWrite(count); err != nil {
+		return err
+	}
+	sheet.record.rows += count
+	w.totalRows += count
+	return nil
 }
 
 func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) error {
@@ -583,7 +598,9 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 
 func (w *workbook) startSheetData(sheet *openSheet) error {
 	rows := sheet.sampleRows
+	indexes := sheet.sampleIndexes
 	sheet.sampleRows = nil
+	sheet.sampleIndexes = nil
 	sheet.sampling = false
 
 	widths := sheet.fixedWidths
@@ -617,7 +634,7 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 	}
 	sheet.pending = append(sheet.pending, "<sheetData>"...)
 	for index, row := range rows {
-		if err := w.appendRow(row, index); err != nil {
+		if err := w.appendRow(row, indexes[index]); err != nil {
 			return err
 		}
 	}
@@ -638,6 +655,9 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	xml = appendJSNumber(xml, height)
 	xml = append(xml, `" customHeight="1">`...)
 	for columnIndex := range cells {
+		if cells[columnIndex].omitted {
+			continue
+		}
 		var err error
 		xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
 		if err != nil {

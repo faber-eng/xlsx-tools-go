@@ -24,6 +24,7 @@ type buildOptions struct {
 	styles        string
 	date1904      bool
 	stored        bool
+	workbook      string
 }
 
 func testSheet(rows string) string {
@@ -45,10 +46,14 @@ func buildTestXLSX(t testing.TB, sheet string, options buildOptions) []byte {
 	if options.date1904 {
 		date1904 = `<workbookPr date1904="1"/>`
 	}
+	workbookXML := `<?xml version="1.0"?><workbook xmlns="` + mainNamespace + `" xmlns:r="` + relNamespace + `">` + date1904 + `<sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`
+	if options.workbook != "" {
+		workbookXML = options.workbook
+	}
 	parts := [][2]string{
 		{"[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`},
 		{"_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="` + packageNamespace + `"><Relationship Id="rId1" Type="` + relNamespace + `/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
-		{"xl/workbook.xml", `<?xml version="1.0"?><workbook xmlns="` + mainNamespace + `" xmlns:r="` + relNamespace + `">` + date1904 + `<sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+		{"xl/workbook.xml", workbookXML},
 		{"xl/worksheets/sheet1.xml", sheet},
 	}
 	if options.sharedStrings != "" {

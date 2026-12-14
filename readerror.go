@@ -5,6 +5,7 @@ type ReadErrorCode string
 const (
 	CodeNotZip       ReadErrorCode = "NOT_ZIP"
 	CodeBadZip       ReadErrorCode = "BAD_ZIP"
+	CodeBadXLS       ReadErrorCode = "BAD_XLS"
 	CodeEncrypted    ReadErrorCode = "ENCRYPTED"
 	CodeMissingPart  ReadErrorCode = "MISSING_PART"
 	CodeBadXML       ReadErrorCode = "BAD_XML"

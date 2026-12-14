@@ -1,0 +1,6 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "xlsx"
+}

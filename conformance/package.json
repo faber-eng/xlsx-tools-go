@@ -5,10 +5,11 @@
   "scripts": {
     "generate": "node generate.mjs",
     "generate:read": "node read.mjs",
-    "generate:convert": "node convert.mjs"
+    "generate:convert": "node convert.mjs",
+    "generate:xls": "node xls.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.17.1",
+    "@faber-eng/xlsx-tools": "0.18.1",
     "fflate": "^0.8.2"
   }
 }

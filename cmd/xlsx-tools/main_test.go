@@ -288,3 +288,129 @@ func TestAClosedReaderEndsTheCommandCleanly(t *testing.T) {
 		}
 	}
 }
+
+const xlsFixtures = "../../testdata/read/xls/files/"
+
+func TestConvertXlsToCSVAndFromStandardInput(t *testing.T) {
+	directory := t.TempDir()
+	output := filepath.Join(directory, "from-xls.csv")
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output, "--utc"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	content, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(content), "\r\n")
+	if lines[0] != "ID,Name,Amount,Paid,Date" || lines[1] != "1,Customer 1,13.37,FALSE,2021-01-01" || len(lines) != 43 {
+		t.Errorf("%q %d", lines[:2], len(lines))
+	}
+	renamed := filepath.Join(directory, "legacy.xlsx")
+	raw, err := os.ReadFile(xlsFixtures + "sheetjs.xls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(renamed, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result := invoke(t, "", "convert", renamed, "-", "--to", "csv"); result.code != 0 || !strings.HasPrefix(result.stdout, "ID,Name,Amount,Paid,Date\r\n") {
+		t.Errorf("%+v", result)
+	}
+	piped := invoke(t, string(raw), "convert", "-", "-", "--from", "xls", "--to", "ndjson", "--utc")
+	first, _, _ := strings.Cut(piped.stdout, "\n")
+	if piped.code != 0 || first != `{"ID":1,"Name":"Customer 1","Amount":13.37,"Paid":false,"Date":"2021-01-01"}` {
+		t.Errorf("%+v", piped)
+	}
+}
+
+func TestConvertRefusesXlsOutputAndXlsxToXlsx(t *testing.T) {
+	directory := t.TempDir()
+	sample := makeSample(t, directory, 1)
+	refused := invoke(t, "", "convert", sample, filepath.Join(directory, "out.xls"))
+	if refused.code != 2 || !strings.Contains(refused.stderr, "The tool does not write .xls files. Use .xlsx for the output.") {
+		t.Errorf("%+v", refused)
+	}
+	if result := invoke(t, "", "convert", "in.csv", "-", "--to", "xls"); result.code != 2 {
+		t.Errorf("%+v", result)
+	}
+	if result := invoke(t, "", "convert", sample, filepath.Join(directory, "again.xlsx")); result.code != 2 {
+		t.Errorf("%+v", result)
+	}
+}
+
+func TestConvertXlsToXlsxCopiesTheValuesOfOneSheet(t *testing.T) {
+	directory := t.TempDir()
+	output := filepath.Join(directory, "from-xls.xlsx")
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output, "--utc"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	count := 0
+	for row, err := range xlsx.ReadRows(output, xlsx.ReadOptions{Location: time.UTC}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		count++
+		if count == 2 {
+			moment, _ := row.Values[4].AsTime()
+			text, _ := row.Values[1].AsText()
+			if text != "Customer 1" || !moment.Equal(time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)) {
+				t.Errorf("%v", textsOfValues(row.Values))
+			}
+		}
+	}
+	if count != 42 {
+		t.Errorf("%d rows", count)
+	}
+	pipedOutput := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", "-", "--to", "xlsx")
+	if pipedOutput.code != 0 || !strings.HasPrefix(pipedOutput.stdout, "PK") {
+		t.Errorf("code %d", pipedOutput.code)
+	}
+}
+
+func textsOfValues(values []xlsx.Value) []string {
+	var texts []string
+	for _, value := range values {
+		text, _ := value.AsText()
+		texts = append(texts, text)
+	}
+	return texts
+}
+
+func TestSheetsListsTheSheetsOfAnXlsFile(t *testing.T) {
+	result := invoke(t, "", "sheets", xlsFixtures+"excel.xls")
+	if result.code != 0 || result.stdout != "0\tData\tvisible\n1\tMany\tvisible\n2\tHidden\thidden\n3\tChartSheet\tvisible\n4\tVeryHidden\tveryHidden\n" {
+		t.Errorf("%+v", result)
+	}
+}
+
+func TestMaxSourceBytesOption(t *testing.T) {
+	directory := t.TempDir()
+	limited := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-source-bytes", "1000")
+	if limited.code != 1 || !strings.Contains(limited.stderr, "[LIMIT]") {
+		t.Errorf("%+v", limited)
+	}
+	if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-source-bytes", "lots"); bad.code != 2 {
+		t.Errorf("%+v", bad)
+	}
+	raw, err := os.ReadFile(xlsFixtures + "sheetjs.xls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if piped := invoke(t, string(raw), "convert", "-", "-", "--from", "xls", "--to", "csv", "--max-source-bytes", "1000"); piped.code != 1 || !strings.Contains(piped.stderr, "[LIMIT]") {
+		t.Errorf("%+v", piped)
+	}
+}
+
+func TestMaxTextCharsOption(t *testing.T) {
+	directory := t.TempDir()
+	limited := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "5")
+	if limited.code != 1 || !strings.Contains(limited.stderr, "[LIMIT]") || !strings.Contains(limited.stderr, "MaxTextChars") {
+		t.Errorf("%+v", limited)
+	}
+	if allowed := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "ok.csv"), "--max-text-chars", "100000000"); allowed.code != 0 {
+		t.Errorf("%+v", allowed)
+	}
+	if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "lots"); bad.code != 2 || !strings.Contains(bad.stderr, "number of characters") {
+		t.Errorf("%+v", bad)
+	}
+}

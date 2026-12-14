@@ -1,0 +1,14 @@
+{
+  "kind": "xlsxToJson",
+  "input": "input.xls",
+  "source": "../../read/xls/files/excel.xls",
+  "options": {
+    "dateTimeZone": "utc",
+    "sheet": "ChartSheet"
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "UNSUPPORTED"
+  }
+}

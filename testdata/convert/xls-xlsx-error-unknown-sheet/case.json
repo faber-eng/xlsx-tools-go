@@ -1,0 +1,12 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "sheet": "None"
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "UNKNOWN_SHEET"
+  }
+}

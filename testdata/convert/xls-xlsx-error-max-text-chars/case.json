@@ -1,0 +1,12 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxTextChars": 1000000
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "LIMIT"
+  }
+}

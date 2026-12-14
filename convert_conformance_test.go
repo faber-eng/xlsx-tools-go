@@ -22,6 +22,7 @@ type convertCaseError struct {
 type convertCaseFile struct {
 	Kind    string           `json:"kind"`
 	Input   string           `json:"input"`
+	Source  string           `json:"source"`
 	Options map[string]any   `json:"options"`
 	Output  string           `json:"output"`
 	Error   convertCaseError `json:"error"`
@@ -107,10 +108,17 @@ func readOptionsFrom(options map[string]any) ReadOptions {
 }
 
 func openOptionsFrom(options map[string]any) []OpenOption {
+	var result []OpenOption
 	if limit, found := options["maxUncompressedBytes"].(float64); found {
-		return []OpenOption{WithMaxUncompressedBytes(int64(limit))}
+		result = append(result, WithMaxUncompressedBytes(int64(limit)))
 	}
-	return nil
+	if limit, found := options["maxSourceBytes"].(float64); found {
+		result = append(result, WithMaxSourceBytes(int64(limit)))
+	}
+	if limit, found := options["maxTextChars"].(float64); found {
+		result = append(result, WithMaxTextChars(int64(limit)))
+	}
+	return result
 }
 
 func convertCaseRun(t *testing.T, definition convertCaseFile, input []byte, source func([]byte) io.Reader) ([]byte, error) {
@@ -138,6 +146,15 @@ func convertCaseRun(t *testing.T, definition convertCaseFile, input []byte, sour
 			Types:          optionTrue(options, "types"),
 			MaxRecordBytes: optionInt(options, "maxRecordBytes"),
 			SheetOverflow:  SheetOverflow(optionText(options, "sheetOverflow")),
+		})
+		return output.Bytes(), err
+	case "xlsToXlsx":
+		_, err := XlsToXlsx(source(input), &output, XlsToXlsxOptions{
+			ReadOptions:   readOptionsFrom(options),
+			Open:          openOptionsFrom(options),
+			Writer:        writerOptionsFrom(options),
+			NoHeader:      optionFalse(options, "header"),
+			SheetOverflow: SheetOverflow(optionText(options, "sheetOverflow")),
 		})
 		return output.Bytes(), err
 	}
@@ -221,7 +238,11 @@ func TestConvertConformance(t *testing.T) {
 		if err := json.Unmarshal(content, &definition); err != nil {
 			t.Fatal(err)
 		}
-		input, err := os.ReadFile(filepath.Join(directory, definition.Input))
+		inputPath := filepath.Join(directory, definition.Input)
+		if definition.Source != "" {
+			inputPath = filepath.Join(directory, definition.Source)
+		}
+		input, err := os.ReadFile(inputPath)
 		if err != nil {
 			t.Fatal(err)
 		}
