@@ -297,6 +297,37 @@ add('bad-sst-huge-cbextrst.xls', xls([cell.number(0, 0, 1)], { sst: [biffRecord(
 const twoStrings = Buffer.concat([Buffer.from([2, 0, 0]), Buffer.from('ab'), Buffer.from([2, 0, 0]), Buffer.from('cd')])
 add('ok-sst-huge-count.xls', xls([cell.labelSst(0, 0, 1)], { sst: [biffRecord(0x00fc, Buffer.concat([counts(0xffffffff), twoStrings]))] }))
 add('bad-sheet-offset-outside-stream.xls', withWorkbook(patchUint32(baseStream, offsetOfRecord(baseStream, 0x0085) + 4, 0x00ffffff)))
+function threeSheetStream() {
+    const sheets = []
+    for (let index = 0; index < 3; index++) sheets.push({ name: `S${index}`, records: [cell.number(0, 0, index)] })
+    return buildWorkbookStream({ sheets })
+}
+
+function sheetOffsetsOf(stream) {
+    const offsets = []
+    for (let index = 0; index < 3; index++) offsets.push(stream.readUInt32LE(offsetOfRecord(stream, 0x0085, index) + 4))
+    return offsets
+}
+
+function withSheetOffsets(stream, offsets) {
+    const copy = Buffer.from(stream)
+    for (let index = 0; index < offsets.length; index++) copy.writeUInt32LE(offsets[index], offsetOfRecord(copy, 0x0085, index) + 4)
+    return withWorkbook(copy)
+}
+
+const rangeStream = threeSheetStream()
+const rangeOffsets = sheetOffsetsOf(rangeStream)
+add('bad-sheet-offsets-same.xls', withSheetOffsets(rangeStream, [rangeOffsets[0], rangeOffsets[1], rangeOffsets[1]]))
+add('bad-sheet-offset-inside-globals.xls', withSheetOffsets(rangeStream, [rangeOffsets[0], 8, rangeOffsets[2]]))
+add('bad-sheet-runs-into-next.xls', withSheetOffsets(rangeStream, [rangeOffsets[0], rangeOffsets[0] + 4, rangeOffsets[2]]))
+add('ok-sheet-offsets-reordered.xls', withSheetOffsets(rangeStream, [rangeOffsets[2], rangeOffsets[0], rangeOffsets[1]]))
+
+const hostileText = 'a'.repeat(32767)
+const hostileRecords = []
+for (let row = 0; row < 200; row++) hostileRecords.push(cell.labelSst(row, 0, 0))
+const hostileXls = xls(hostileRecords, { sst: sstRecords([hostileText]) })
+add('bad-option-max-text-chars.xls', hostileXls, { maxTextChars: 1000000 })
+add('ok-option-max-text-chars-large.xls', hostileXls, { maxTextChars: 1000000000 })
 add('bad-sheet-without-eof.xls', withWorkbook(baseStream.subarray(0, baseStream.length - 4)))
 const notBof = Buffer.from(buildWorkbookStream({ sheets: [{ name: 'Data', records: [cell.number(0, 0, 1)] }] }))
 notBof.writeUInt16LE(0x0203, offsetOfRecord(notBof, 0x0809, 1))
@@ -361,6 +392,7 @@ function openOptionsOf(options) {
     const result = {}
     if (options.maxUncompressedBytes !== undefined) result.maxUncompressedBytes = options.maxUncompressedBytes
     if (options.maxSourceBytes !== undefined) result.maxSourceBytes = options.maxSourceBytes
+    if (options.maxTextChars !== undefined) result.maxTextChars = options.maxTextChars
     return result
 }
 

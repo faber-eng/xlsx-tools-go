@@ -13,7 +13,7 @@ go test -run '^$' -bench Export -benchmem
 go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 ```
 
-Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. The npm package 0.18.0 is not on the registry yet. Until it is, install it in `conformance` from a local pack: `npm install --no-save <the tgz>`. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. The conformance tests use the npm package 0.18.1. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 
@@ -45,7 +45,7 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 | `xmlscanner.go` | A small pull scanner for XML. It has no DTD and no custom entities. |
 | `sheetrows.go` | Builds rows from the sheet XML. |
 | `sharedstrings.go`, `readstyles.go`, `readvalues.go` | The shared string table, the date styles, and date, number and escape rules. |
-| `openoptions.go` | `OpenOption`, `WithMaxUncompressedBytes` (one budget of bytes for a workbook) and `WithMaxSourceBytes` (the size of the source). |
+| `openoptions.go` | `OpenOption`, `WithMaxUncompressedBytes` (one budget of bytes for a workbook), `WithMaxSourceBytes` (the size of the source), and `WithMaxTextBytes` and `WithMaxTextChars` (one counter of cell text for a workbook). |
 | `converterror.go` | `ConvertError` and its codes. |
 | `textdecode.go` | Changes `utf8`, `latin1` and `utf16le` input to UTF-8 and keeps a split character. |
 | `csvparser.go`, `csvtoxlsx.go` | The CSV pull parser, the delimiter detection, the typed cells and `CSVToXlsx`. |

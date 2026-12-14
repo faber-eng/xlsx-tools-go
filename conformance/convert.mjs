@@ -4,7 +4,7 @@ import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { createXlsxWriter, csvToXlsx, jsonToXlsx, xlsToXlsx, xlsxToCsv, xlsxToJson } from '@faber-eng/xlsx-tools'
-import { buildXls, cell } from './build-xls.mjs'
+import { buildXls, cell, sstRecords } from './build-xls.mjs'
 
 const FIXED_TIME = new Date(2026, 0, 1)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -370,6 +370,9 @@ const xlsToXlsxCases = [
     { name: 'xls-xlsx-error-unknown-sheet', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 'None' } },
     { name: 'xls-xlsx-early-date-and-time-as-text', kind: 'xlsToXlsx', input: xlsOf([cell.number(0, 0, 0.5, 1), cell.number(0, 1, 30, 1), cell.number(0, 2, 61, 1)], { xfFormats: [0, 14] }), options: { dateTimeZone: 'utc', header: false } },
     { name: 'xls-xlsx-overflow-newsheet', kind: 'xlsToXlsx', input: tenRowsXls, options: { maxRows: 4, sheetOverflow: 'newSheet' } },
+    { name: 'xls-xlsx-gap-newsheet', kind: 'xlsToXlsx', input: xlsOf([cell.number(0, 0, 1), cell.number(65535, 0, 2)]), options: { maxRows: 2, sheetOverflow: 'newSheet' } },
+    { name: 'xls-xlsx-error-max-text-chars', kind: 'xlsToXlsx', input: xlsOf(many(200, index => cell.labelSst(index, 0, 0)), { sst: sstRecords(['a'.repeat(32767)]) }), options: { maxTextChars: 1000000 } },
+    { name: 'xls-csv-error-max-text-chars', kind: 'xlsxToCsv', input: xlsOf(many(200, index => cell.labelSst(index, 0, 0)), { sst: sstRecords(['a'.repeat(32767)]) }), inputName: 'input.xls', options: { maxTextChars: 1000000 } },
     { name: 'xls-xlsx-error-overflow', kind: 'xlsToXlsx', input: tenRowsXls, options: { maxRows: 4 } },
     { name: 'xls-xlsx-sparse', kind: 'xlsToXlsx', input: xlsOf([cell.label(0, 0, 'h'), cell.number(0, 99, 1), cell.number(19999, 99, 2), cell.number(30000, 0, 3), cell.label(30001, 50, 'end')]), options: {} },
     { name: 'xls-xlsx-excel-data-sheet', kind: 'xlsToXlsx', input: excelFile, source: EXCEL_SOURCE, options: { sheet: 'Data', dateTimeZone: 'utc' } },

@@ -2,7 +2,7 @@
 
 Make and read Excel (`.xlsx`) files in Go.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.18.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.18.1.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -343,6 +343,8 @@ func OpenWorkbookReader(source io.ReaderAt, size int64, options ...OpenOption) (
 func OpenWorkbookStream(source io.Reader, options ...OpenOption) (*Workbook, error)
 func WithMaxUncompressedBytes(limit int64) OpenOption
 func WithMaxSourceBytes(limit int64) OpenOption
+func WithMaxTextBytes(limit int64) OpenOption
+func WithMaxTextChars(limit int64) OpenOption
 func (w *Workbook) Format() string
 func (w *Workbook) Sheets() []SheetInfo
 func (w *Workbook) Rows(options ReadOptions) iter.Seq2[ReadRow, error]
@@ -380,12 +382,16 @@ An `.xls` file is an Excel 97-2003 file (BIFF8). `OpenWorkbook`, `OpenWorkbookRe
 | `MaxSharedStringBytes` | 268,435,456 | The limit for the shared string table. See below. 0 gives the default. |
 | `HeaderRow` | the first row with a value | `Objects` and `ReadObjects` only. The row number of the header. |
 
-The limits for the inflated bytes and for the size of the source are not in `ReadOptions`, because they apply to a whole workbook. Pass `WithMaxUncompressedBytes(limit)` or `WithMaxSourceBytes(limit)` to `OpenWorkbook`, `OpenWorkbookReader` or `OpenWorkbookStream`. `ReadRows` and `ReadObjects` take them as last arguments. The limit for the inflated bytes is one budget of real inflated bytes for all zip entries of one open workbook. For an `.xls` file, it counts the bytes that the reader reads from the compound file streams. It counts the real bytes, not the sizes in the zip headers, because the sender of a file controls those sizes. A zip entry with a header size above the remaining budget fails at once. Past the budget, the reader stops with `CodeLimit`. A budget of 0 is valid: it refuses every entry that has data. Without the option, there is no limit. Use it for files from users.
+The limits for the inflated bytes, for the size of the source and for the cell text are not in `ReadOptions`. They apply to a whole workbook. Pass `WithMaxUncompressedBytes(limit)`, `WithMaxSourceBytes(limit)` or `WithMaxTextBytes(limit)` to `OpenWorkbook`, `OpenWorkbookReader` or `OpenWorkbookStream`. `ReadRows` and `ReadObjects` take them as last arguments. The limit for the inflated bytes is one budget of real inflated bytes for all zip entries of one open workbook. For an `.xls` file, it counts the bytes that the reader reads from the compound file streams. It counts the real bytes, not the sizes in the zip headers, because the sender of a file controls those sizes. A zip entry with a header size above the remaining budget fails at once. Past the budget, the reader stops with `CodeLimit`. A budget of 0 is valid: it refuses every entry that has data. Without the option, there is no limit. Use it for files from users.
 
 `WithMaxSourceBytes(limit)` limits the size of the source for every kind of source: a path, an `io.ReaderAt` and a stream. The copy of a stream to the temporary file stops at the limit, the reader removes the file and the error code is `CodeLimit`. Without the option, there is no limit. A stream source can fill the disk, so set the option on a server that reads files from users.
 
+`WithMaxTextBytes(limit)` limits the total text that the workbook gives out. It counts the UTF-8 bytes of each text cell each time a row gives the cell out. A text cell is a shared string, inline text, the text of a formula or an error text. One counter serves all `Rows` calls of one open workbook, also from different goroutines. A shared string that many cells use counts for each cell. Past the limit, the reader stops with `CodeLimit` and a message that names `MaxTextBytes`. Without the option, there is no limit. `WithMaxUncompressedBytes` counts stream bytes only. It cannot stop a small file with 64,000 cells that point to one string of 32,767 characters. The reader gives out 2.1 billion characters of it. Set `WithMaxTextBytes` on a server that reads files from users.
+
+`WithMaxTextChars(limit)` is the same limit in UTF-16 code units. This is the unit of the option `maxTextChars` of the npm package and of the command option `--max-text-chars`. It costs one scan of each text cell. `WithMaxTextBytes` costs one addition for each text cell. A text of only ASCII characters has the same size in both units. Use the last one of the two options that you pass.
+
 ```go
-workbook, err := xlsx.OpenWorkbook("upload.xlsx", xlsx.WithMaxUncompressedBytes(100<<20), xlsx.WithMaxSourceBytes(50<<20))
+workbook, err := xlsx.OpenWorkbook("upload.xlsx", xlsx.WithMaxUncompressedBytes(100<<20), xlsx.WithMaxSourceBytes(50<<20), xlsx.WithMaxTextBytes(200<<20))
 ```
 
 ### Values
@@ -437,6 +443,7 @@ The reader holds one block of 64 KiB of the sheet and one row. It reads the next
 | One row | 64 bytes for each cell, and its text | 16,384 cells, 64 MiB of text |
 | One zip entry | 2 buffers of 32 KiB and the inflate state. Nothing grows | stops when it inflates past its declared size |
 | All zip entries together | 1 counter | `WithMaxUncompressedBytes`, no limit by default |
+| Text that the workbook gives out | 1 counter | `WithMaxTextBytes`, no limit by default |
 
 A file with many different strings needs memory for them. Set `MaxSharedStringBytes` higher only when you have the memory. The test `TestReadingManyRowsKeepsTheHeapFlat` reads 200,000 rows and checks that the heap after a garbage collection does not change.
 
@@ -462,7 +469,7 @@ An `.xls` file has the same shared string, style and sheet limits. These parts a
 
 The reader walks each chain of the compound file one time and keeps the list. A seek to a sheet is an index into the list. Each chain walk has a visited bitset, so a loop in a damaged file causes `CodeBadXLS` at once. A damaged file cannot make the reader walk a chain again for each sector, for each sheet or for each `Rows` call. The work is linear in the file size. Tests count the reads for a mini stream behind a long, jumping chain, for 3,000 seeks and for 4,096 sheets. `FuzzXLS` runs mutated files through the reader. The test `TestReadingManyXlsRowsKeepsTheHeapFlat` reads 262,144 rows and checks that the heap does not change.
 
-The work of one `Rows` call is linear in the size of the file. A damaged file can have up to 4,096 sheets that all point to the same data. Then a loop over all sheets reads that data 4,096 times. Set `WithMaxUncompressedBytes` to limit the total number of bytes that one workbook reads.
+Each sheet has a byte range in the Workbook stream. At open, the reader checks that the sheet offsets are different, inside the stream and after the end of the workbook globals. Else it stops with `CodeBadXLS`. The range of a sheet ends at the start of the next sheet in offset order, or at the end of the stream. A sheet that runs past its range causes `CodeBadXLS` when you read it. The ranges do not overlap. Thus a loop over all sheets reads each byte of the Workbook stream one time at most, also for a damaged file with 4,096 sheets. Files that Excel and SheetJS write are not affected. Set `WithMaxUncompressedBytes` to limit the total number of bytes that one workbook reads.
 
 ### Speed
 
@@ -532,10 +539,10 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 
 `ConvertSummary` has `Rows` and `Sheet`. `Result` is the result of the writer.
 
-- A function that reads an .xlsx or .xls file from an `io.Reader` copies the stream to a temporary file first, because both formats need random access. It removes the file at the end. To avoid the copy, use a path function, or open the file with `OpenWorkbook` and call `ToCSV` or `ToJSON`. Then you can also set `WithMaxUncompressedBytes`.
+- A function that reads an .xlsx or .xls file from an `io.Reader` copies the stream to a temporary file first, because both formats need random access. It removes the file at the end. To avoid the copy, use a path function, or open the file with `OpenWorkbook` and call `ToCSV` or `ToJSON`. Each function takes the limits in its `Open` field, also for a stream source.
 - The functions do not close `dst`. On an error, they call `CloseWithError(err)` on `dst` when it has this method, for example an `*io.PipeWriter`. Thus the reader of the pipe gets an error, not a partial file.
 - A path function opens the output file when it writes the first byte. A missing or bad input does not replace an existing output file. When an error happens after the first byte, the function removes the file. An empty result makes an empty file. `LazyFile` (`NewLazyFile(path)`) is this output. You can use it with the other functions.
-- `XlsxToCSVOptions`, `XlsxToJSONOptions` and `XlsToXlsxOptions` have the field `Open []OpenOption` for `WithMaxUncompressedBytes` and `WithMaxSourceBytes`.
+- `XlsxToCSVOptions`, `XlsxToJSONOptions` and `XlsToXlsxOptions` have the field `Open []OpenOption` for `WithMaxUncompressedBytes`, `WithMaxSourceBytes` and `WithMaxTextBytes`.
 - The functions that read a workbook accept an `.xlsx` file and an `.xls` file. They find the format from the first bytes.
 
 ### From .xlsx to CSV
@@ -578,10 +585,10 @@ The keys keep the order of the header. A key such as `"2024"` does not move to t
 | `Writer` | none | The `Options` of the writer, for example `SheetName`, `MaxRows` and `ColumnWidths`. `DetectNumbers` has no effect. |
 | `NoHeader` | `false` | By default, the first row is the header row. It is bold, and it stays on the screen when you scroll. |
 | `SheetOverflow` | `OverflowError` | `OverflowNewSheet` continues on a new sheet and repeats the header row. |
-| `Open` | none | `WithMaxUncompressedBytes` and `WithMaxSourceBytes`. |
+| `Open` | none | `WithMaxUncompressedBytes`, `WithMaxSourceBytes` and `WithMaxTextBytes`. |
 
 - The new sheet has the name of the source sheet, unless you set `Writer.SheetName`. A source name that `.xlsx` cannot hold (for example an empty name) causes `CodeBadXLS`. Set `Writer.SheetName` then.
-- A row that is missing in the source stays missing, so the row numbers do not change. The new file has no XML for a missing row or for an empty cell. Its size follows the number of cells in the source. A sheet with one cell in row 65,536 does not make 65,535 padded rows.
+- A row that is missing in the source stays missing, so the row numbers do not change. The new file has no XML for a missing row or for an empty cell. Its size follows the number of cells in the source. A sheet with one cell in row 65,536 does not make 65,535 padded rows. When `OverflowNewSheet` starts a new sheet, it drops the rest of the gap of skipped rows. The next row goes to the top of the new sheet. A file with a cell in row 1 and a cell in row 65,536 and `MaxRows` 2 gives 2 sheets.
 - `Location` is the time zone for the read and for the write. If `ReadOptions.Location` is nil, the function uses `Writer.Location`, then `time.Local`.
 
 ### From CSV to .xlsx
@@ -686,6 +693,7 @@ xlsx-tools sheets orders.xlsx
 | `--sheet-overflow <error\|new-sheet>` | .xlsx output with a full sheet. |
 | `--max-uncompressed-bytes <number>` | The limit for the bytes that the reader inflates (.xlsx) or reads from the streams (.xls). Use it for files from users. |
 | `--max-source-bytes <number>` | The largest input in bytes. It stops a huge file or a huge stream on standard input. Use it for files from users. |
+| `--max-text-chars <number>` | The limit for the total text that the reader gives out, in UTF-16 characters, as in the npm package. It uses `WithMaxTextChars`. Use it for files from users. |
 
 Exit codes: 0 done, 1 conversion error, 2 usage error. The command prints the message and the code to standard error, for example `xlsx-tools: error: ... [BAD_CSV]`. It prints no stack trace. When the reader of standard output closes early (`| head`), the command stops and exits with 0. The command ignores SIGPIPE for this purpose.
 
@@ -818,7 +826,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The npm package 0.18.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The npm package 0.18.1 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
 
 ```sh
 cd conformance

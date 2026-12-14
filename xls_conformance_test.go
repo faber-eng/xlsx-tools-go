@@ -80,6 +80,9 @@ func TestXlsReaderConformance(t *testing.T) {
 			if limit, found := options["maxSourceBytes"].(float64); found {
 				open = append(open, WithMaxSourceBytes(int64(limit)))
 			}
+			if limit, found := options["maxTextChars"].(float64); found {
+				open = append(open, WithMaxTextChars(int64(limit)))
+			}
 			delete(expected, "options")
 		}
 		wantFormat, _ := expected["format"].(string)

@@ -115,6 +115,9 @@ func openOptionsFrom(options map[string]any) []OpenOption {
 	if limit, found := options["maxSourceBytes"].(float64); found {
 		result = append(result, WithMaxSourceBytes(int64(limit)))
 	}
+	if limit, found := options["maxTextChars"].(float64); found {
+		result = append(result, WithMaxTextChars(int64(limit)))
+	}
 	return result
 }
 

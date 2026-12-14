@@ -9,7 +9,7 @@
     "generate:xls": "node xls.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.18.0",
+    "@faber-eng/xlsx-tools": "0.18.1",
     "fflate": "^0.8.2"
   }
 }

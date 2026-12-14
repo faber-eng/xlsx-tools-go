@@ -1,0 +1,9 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxRows": 2,
+    "sheetOverflow": "newSheet"
+  },
+  "output": "xlsx"
+}
