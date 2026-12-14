@@ -214,7 +214,7 @@ func TestAConversionErrorExitsWithOneAndPrintsTheCode(t *testing.T) {
 		t.Error("the output file must not exist")
 	}
 	notZip := filepath.Join(directory, "plain.xlsx")
-	if err := os.WriteFile(notZip, []byte("this is text, not a zip file at all"), 0o600); err != nil {
+	if err := os.WriteFile(notZip, []byte("this is text with no separator at all"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	readError := invoke(t, "", "convert", notZip, filepath.Join(directory, "x.csv"))
@@ -412,5 +412,80 @@ func TestMaxTextCharsOption(t *testing.T) {
 	}
 	if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "lots"); bad.code != 2 || !strings.Contains(bad.stderr, "number of characters") {
 		t.Errorf("%+v", bad)
+	}
+}
+
+func TestTextWorkbookFormatsConvertAndList(t *testing.T) {
+	directory := t.TempDir()
+	html := filepath.Join(directory, "bank.xls")
+	if err := os.WriteFile(html, []byte("<table><tr><td>name</td><td>amount</td></tr><tr><td>a</td><td>12</td></tr></table><table><tr><td>b</td></tr></table>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sheets := invoke(t, "", "sheets", html)
+	if sheets.code != 0 || sheets.stdout != "0\tTable1\tvisible\n1\tTable2\tvisible\n" {
+		t.Errorf("sheets: %+v", sheets)
+	}
+	csv := invoke(t, "", "convert", html, "-", "--to", "csv", "--eol", "lf")
+	if csv.code != 0 || csv.stdout != "name,amount\na,12\n" {
+		t.Errorf("csv: %+v", csv)
+	}
+	second := invoke(t, "", "convert", html, "-", "--to", "csv", "--eol", "lf", "--sheet", "Table2")
+	if second.code != 0 || second.stdout != "b\n" {
+		t.Errorf("second sheet: %+v", second)
+	}
+	text := invoke(t, "", "convert", html, "-", "--to", "json", "--no-types")
+	if text.code != 0 || !strings.Contains(text.stdout, `"amount":"12"`) && !strings.Contains(text.stdout, `"amount": "12"`) {
+		t.Errorf("no types: %+v", text)
+	}
+	typed := invoke(t, "", "convert", html, "-", "--to", "json")
+	if typed.code != 0 || !strings.Contains(typed.stdout, `12`) || strings.Contains(typed.stdout, `"12"`) {
+		t.Errorf("types: %+v", typed)
+	}
+	xml := filepath.Join(directory, "book.xml")
+	if err := os.WriteFile(xml, []byte(`<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="S"><Table><Row><Cell><Data ss:Type="String">x</Data></Cell></Row></Table></Worksheet></Workbook>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(directory, "out.xlsx")
+	converted := invoke(t, "", "convert", xml, output)
+	if converted.code != 0 {
+		t.Errorf("xml to xlsx: %+v", converted)
+	}
+	if info, err := os.Stat(output); err != nil || info.Size() == 0 {
+		t.Errorf("output: %v", err)
+	}
+	asHTML := invoke(t, "", "convert", xml, filepath.Join(directory, "out.html"))
+	if asHTML.code != 2 || !strings.Contains(asHTML.stderr, "does not write HTML or XML files") {
+		t.Errorf("to html: %+v", asHTML)
+	}
+	asXLS := invoke(t, "", "convert", xml, filepath.Join(directory, "out.xls"))
+	if asXLS.code != 2 || !strings.Contains(asXLS.stderr, "does not write .xls files") {
+		t.Errorf("to xls: %+v", asXLS)
+	}
+	viaFlag := invoke(t, "<table><tr><td>1</td></tr></table>", "convert", "-", "-", "--from", "html", "--to", "csv")
+	if viaFlag.code != 0 || strings.TrimSpace(viaFlag.stdout) != "1" {
+		t.Errorf("--from html: %+v", viaFlag)
+	}
+}
+
+func TestMaxCellsOption(t *testing.T) {
+	directory := t.TempDir()
+	html := filepath.Join(directory, "wide.xls")
+	if err := os.WriteFile(html, []byte("<table><tr><td>a<td>b<td>c<tr><td>d</table>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result := invoke(t, "", "convert", html, "-", "--to", "csv", "--max-cells", "4"); result.code != 0 {
+		t.Errorf("limit 4: %+v", result)
+	}
+	failed := invoke(t, "", "convert", html, "-", "--to", "csv", "--max-cells", "3")
+	if failed.code != 1 || !strings.Contains(failed.stderr, "[LIMIT]") || !strings.Contains(failed.stderr, "MaxCells") {
+		t.Errorf("limit 3: %+v", failed)
+	}
+	bad := invoke(t, "", "convert", html, "-", "--to", "csv", "--max-cells", "-1")
+	if bad.code != 2 {
+		t.Errorf("bad value: %+v", bad)
+	}
+	xlsxOutput := filepath.Join(directory, "o.xlsx")
+	if failed := invoke(t, "", "convert", html, xlsxOutput, "--max-cells", "3"); failed.code != 1 {
+		t.Errorf("to xlsx: %+v", failed)
 	}
 }

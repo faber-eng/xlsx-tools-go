@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.9.0 (2026-12-14)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.19.0. The output of files without the new functions is the same as before.
+
+### Added
+
+- The reader opens three more formats that programs save with an `.xls` name. They are HTML tables, SpreadsheetML 2003 files (Excel "XML Spreadsheet 2003") and tab-separated text (Excel "Unicode Text", SAP exports). `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `XlsxToCSV`, `XlsxToJSON`, `XlsToXlsx` and the command `xlsx-tools` read them. The reader finds the format from the first bytes, not from the file name. `Workbook.Format()` gives `"html"`, `"spreadsheetml"` or `"tsv"`. See [Read HTML tables, SpreadsheetML and tab-separated text](README.md#read-html-tables-spreadsheetml-and-tab-separated-text).
+- HTML: each `<table>` is one sheet, named `Table1`, `Table2` and so on. A table in a cell is its own sheet, and its text is not in the outer cell. The reader knows `colspan`, `rowspan` and `<br>` (a line break in the same cell). It knows the Excel attributes `x:num`, `x:str`, `x:bool` and `x:err`. It knows the CSS properties `mso-number-format` and `vnd.ms-excel.numberformat` in a `style` attribute and in a `<style>` element. It never loads an external file. The hidden last row of an Excel "Web Page" save is not a row.
+- SpreadsheetML: the reader knows `ss:Index`, `ss:Span`, `ss:MergeAcross`, the date system, the number formats of styles with their `ss:Parent` chain, hidden and very hidden sheets, and rich text. It gives the same rows as the same workbook saved as `.xlsx`. A DOCTYPE or an entity declaration causes `CodeBadXML`.
+- Encodings: UTF-8, UTF-16 (with or without a byte order mark, little-endian and big-endian) and windows-1252. Another encoding causes `CodeUnsupported`. An invalid UTF-8 byte becomes U+FFFD, with the same count as Node.js.
+- `ReadOptions.NoTypes`. HTML tables and tab-separated text have no cell types. By default the reader gives numbers, `TRUE` and `FALSE`, and ISO dates. Text such as `007`, a number with more than 11 digits, `1.234,56` and `12%` stays text. With `NoTypes` each cell is text. The command option is `--no-types`.
+- `WithMaxCells(limit)` for `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `ReadRows`, `ReadObjects` and the `Open` field of the conversion options, and the command option `--max-cells`. It limits the cell slots that the workbook gives out. A row has one slot for each column up to its last cell, with the empty cells before it. One counter covers all `Rows` calls of one open workbook and all formats. Past the limit, the reader stops with `CodeLimit`, and the message names `MaxCells`. Without the option, there is no limit. Set it on a server that reads files from users. A file of 180 KB can make 328 million slots. It has one HTML row with 17 cells of `rowspan="65534"` that cover columns 1 to 16,383, and 20,000 short rows. With `WithMaxCells(10_000_000)` the same file stops in less than 1 s.
+- `WithMaxUncompressedBytes` counts the bytes that the reader reads from an HTML, SpreadsheetML or tab-separated file, in all passes.
+- New limits make a hostile file safe. The limits are 256 levels of XML nesting, 16 levels of nested HTML tables and 256 attributes on a cell tag. A tag has 1,048,576 bytes at most. A file has 65,536 SpreadsheetML styles and 4,096 CSS classes at most. `colspan` stops at 1,000 and `rowspan` stops at 65,534. Each buffer of the new readers has a hard limit, and the work is linear in the size of the file.
+- The command `xlsx-tools` reads `.htm`, `.html` and `.xml` files. `--from` takes `html`, `xml` and `spreadsheetml` as other names for a workbook file. `--to html` and `--to xml` cause a usage error.
+- `FuzzTextWorkbook`, a native fuzz test. Its seeds are the npm fixtures and the hostile cases. It ran for 11 minutes with 6 workers and made about 2,450,000 inputs without a failure after the fixes below. The mutant test found a panic in the new code and the quadratic header keys. `TestTextWorkbookMutants` runs mutants with a fixed seed on each test run.
+- `TestTextConformance` compares 205 files with the npm package 0.19.0: the Excel and hand-written fixtures and the hostile cases. It reads each file as a path, as an `io.ReaderAt` and as a stream, in 5 modes. `TestConvertConformance` has 29 new cases with text input.
+
+### Fixed
+
+- `Workbook.Objects` made the keys of a header with many equal names in quadratic time. Each duplicate searched the suffixes `_2`, `_3` and so on from the start. A header row of 16,384 equal cells (a file of 164 KB) took 11 s in the npm package 0.19.0. The Go version had the same code. The reader now remembers the next suffix for each name. The same header takes 20 ms.
+- The XML scanner read the part of a token that was not complete again after each read. A source that returns one byte in each read made the work quadratic. A name of 150,000 bytes took 10.6 s. The scanner now waits for 32 KiB of new bytes before it scans. The same input takes 20 ms.
+- The depth counter of the XML scanner went below zero for an end tag with no start tag. The scanner had no limit for the depth. Now an end tag with no start tag causes `CodeBadXML`, and 257 levels cause `CodeLimit`.
+- The XML scanner made U+FFFD from a numeric reference to a surrogate (`&#xD800;`). It now refuses a lone surrogate with `CodeBadXML`. A high and a low reference together (`&#xD83D;&#xDE00;`) make one character.
+- The `.xlsx` reader kept each sheet name and each relationship attribute without a limit. Now a sheet name has 1,024 bytes at most, and a relationship `Id`, `Type` or `Target` has 4,096 bytes at most. A longer value causes `CodeLimit`.
+- The npm package 0.19.0 fixed a queue in the `.xlsx` reader: a sheet of far-right cells (`<c r="XFD1">`) filled the memory. The Go reader has no queue. It gives each row to your loop at once, and a test with 8,000 rows of 16,384 slots keeps the heap under 6 MB. The time still follows the number of slots (0.3 ms for a row of 16,384 slots). `WithMaxCells` is the hard cap.
+- An empty HTML cell no longer pads the row. Before, `<td colspan="1000"></td>` made 1,000 empty slots, and the reader cut the trailing empty slots after the work, so `WithMaxCells` never counted them. A file of 160 KB with 16 empty cells of `rowspan="65534" colspan="1000"` and 20,000 short rows took 4.4 s and allocated 19.7 GB. A file of 5.5 MB with 20,000 rows of 16 empty cells of `colspan="1000"` took 53 s and allocated 94 GB. Now an empty cell only moves the column. A cell with a value makes the slots. The first file takes 14 ms. The second takes 130 ms. The reader also skips the columns that an earlier `rowspan` covers in blocks of 64.
+- The `x:num`, `x:str`, `x:bool` and `x:err` values of an HTML cell could change before the cell ended, because the next `<td>`, `<th>` or `<tr>` tag overwrote the attribute buffer. The text `<td x:str="AAAA"><td x:str="BBBB"><tr class="CCCCCCC">` gave `BBBB` and `CCCC`. The reader now keeps its own copy of the values.
+- On a 32-bit platform, `ss:Span="4294967295"` made a negative row number and passed the row limit. The reader now caps the integer attributes of SpreadsheetML at 16,777,216 before it makes an `int`. `jsParseInt` caps its result at 2,147,483,647, and the `colspan` and `rowspan` reader cannot overflow when it adds a digit.
+
+### Changed
+
+- The reader reads 65,536 bytes from the head of the file to find the format. Before, it read 512 bytes.
+- An HTML file with a table, a SpreadsheetML file and a tab-separated file no longer cause `CodeUnsupported`. The reader reads them. `CodeUnsupported` stays for these files. An XML file that is not SpreadsheetML. An HTML page with no table. The main page of an Excel web page with frames. UTF-32 text. An unknown encoding. Comma-separated text.
+- The message of the `CodeNotZip` error is now "The file is not a workbook. The reader opens .xlsx files, .xls files (Excel 97-2003), HTML tables, SpreadsheetML 2003 files and tab-separated text." A text file with a comma or a semicolon in its first line now causes `CodeUnsupported` with the hint to use `CSVToXlsx`. Before, it caused `CodeNotZip`.
+- The message for an XML file that is not SpreadsheetML is "The file is an XML file, but not a SpreadsheetML 2003 workbook."
+- An HTML file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted attribute value causes `CodeBadXML`.
+
+### Differences from npm 0.19.0
+
+- Limits for tokens, tags and cell text count UTF-8 bytes. npm counts UTF-16 units. Row text has a limit of 64 MiB in bytes.
+- A year from 0 to 99 in the text of a SpreadsheetML `DateTime` is that year. JavaScript adds 1900.
+- A lone UTF-16 surrogate in tab-separated text becomes U+FFFD. JavaScript keeps it.
+- The messages name the Go options (`MaxCells`, `MaxUncompressedBytes`) and show text with `%q`.
+- The tests use the time zone UTC for dates, so `{}` and `{ dateTimeZone: 'utc' }` of the npm options are one run.
+
 ## 0.8.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.18.1. The output of files without the new functions is the same as before.

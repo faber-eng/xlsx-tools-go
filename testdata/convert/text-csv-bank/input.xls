@@ -1,0 +1,10 @@
+<html><head><meta http-equiv=Content-Type content="text/html; charset=windows-1252"></head><body>
+<table border=0>
+<tr><td>Account</td><td>0012345678901234</td></tr>
+<tr><td>Period</td><td>01/03/2021 - 31/03/2021</td></tr>
+</table>
+<table border=1>
+<tr><th>Date</th><th>Description</th><th>Amount</th><th>Note</th>
+<tr><td>15/03/2021</td><td>Café Paris<br>second line</td><td>1,234.56</td><td>&nbsp;</td>
+<tr><td>16/03/2021<td>Total € 100<td>-5<td>
+</table></body></html>

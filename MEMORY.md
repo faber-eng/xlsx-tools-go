@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [The reader opens HTML, SpreadsheetML and tab-separated text](memory/2026-12-14-text-workbooks.md) — Same rows, limits and error codes as npm 0.19.0. Own tokenizer and XML scanner with a bounded buffer for each token, a byte range for each sheet, one pre-pass, no queue. `WithMaxCells` limits the cell slots. `NoTypes` gives text. Fixes in old code: the quadratic header keys, slow-source token rescans, the XML depth, surrogate and name limits.
 - [The .xls reader reads BIFF8 with positional reads](memory/2026-12-14-xls-reader.md) — Same rows, limits and error codes as npm 0.18.1. It finds the format from the first bytes. It walks each chain of the compound file one time. 1,024 pending rows at most. Each sheet has a byte range. One counter limits the text (`WithMaxTextBytes`, or `WithMaxTextChars` in UTF-16 units for the command). A new sheet drops the gap. Chain tests and a fuzz test guard against hostile files.
 - [Conversions and the command](memory/2026-12-14-conversion-and-cli.md) — Same bytes, limits and error codes as npm 0.17.1. Own CSV and JSON scanners, one row at a time, 64 KiB blocks, a limit for each input buffer. The limit for inflated bytes is an `OpenOption`.
 - [Streaming reader with limits](memory/2026-12-14-streaming-reader.md) — Same rows and error codes as npm 0.15.1. Own zip reader, own XML scanner, a packed shared string table, a limit and an error for each thing in memory.

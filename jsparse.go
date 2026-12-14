@@ -42,6 +42,7 @@ func jsParseInt(text string) (int, bool) {
 	if err != nil {
 		value = math.MaxInt32
 	}
+	value = min(value, math.MaxInt32)
 	if negative {
 		value = -value
 	}

@@ -16,6 +16,8 @@ type openSettings struct {
 	maxText              int64
 	hasMaxText           bool
 	textUnit             textUnit
+	maxCells             int64
+	hasMaxCells          bool
 }
 
 func WithMaxUncompressedBytes(limit int64) OpenOption {
@@ -48,7 +50,15 @@ func WithMaxTextChars(limit int64) OpenOption {
 	}
 }
 
+func WithMaxCells(limit int64) OpenOption {
+	return func(settings *openSettings) {
+		settings.maxCells = limit
+		settings.hasMaxCells = true
+	}
+}
+
 type openLimits struct {
+	cells        *cellBudget
 	inflate      *inflateBudget
 	reads        *readBudget
 	text         *textBudget
@@ -83,6 +93,12 @@ func resolveOpenOptions(options []OpenOption) (openLimits, error) {
 			return limits, errors.New("xlsx: MaxTextBytes and MaxTextChars must be a number of 0 or more")
 		}
 		limits.text = &textBudget{limit: settings.maxText, unit: settings.textUnit}
+	}
+	if settings.hasMaxCells {
+		if settings.maxCells < 0 {
+			return limits, errors.New("xlsx: MaxCells must be a number of cells, 0 or more")
+		}
+		limits.cells = &cellBudget{limit: settings.maxCells}
 	}
 	return limits, nil
 }
@@ -167,4 +183,13 @@ func (b *textBudget) spend(text string) error {
 		return b.exceeded()
 	}
 	return nil
+}
+
+type cellBudget struct {
+	limit int64
+	used  atomic.Int64
+}
+
+func (b *cellBudget) exceeded() error {
+	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d cell slots. This is the MaxCells limit.", b.limit))
 }

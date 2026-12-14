@@ -1,0 +1,12 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "maxCells": 3
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "LIMIT"
+  }
+}

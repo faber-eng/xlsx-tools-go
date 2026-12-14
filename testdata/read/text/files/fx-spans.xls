@@ -1,0 +1,5 @@
+<table>
+<tr><th colspan=2>Group</th><th rowspan=2>Total</th></tr>
+<tr><th>A</th><th>B</th></tr>
+<tr><td>1</td><td>2</td><td>3</td></tr>
+</table>

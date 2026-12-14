@@ -11,7 +11,11 @@ import (
 const (
 	maxXMLTokenBytes  = 1048576
 	maxXMLAttributes  = 1024
+	maxXMLDepth       = 256
+	maxPrefixBytes    = 64
 	xmlBlockBytes     = 65536
+	minXMLBufferBytes = 1024
+	xmlMinFillBytes   = 32768
 	maxEmptyXMLReads  = 100
 	xmlDoctypeMessage = "a DOCTYPE or entity declaration is not allowed"
 )
@@ -45,10 +49,35 @@ type xmlScanner struct {
 	depth      int
 	attributes xmlAttributes
 	scratch    []byte
+	raw        func(destination, source []byte) []byte
+	rawBuffer  []byte
+	origin     int64
+	start      int64
+	finish     int64
+	skipName   []byte
+	skipDepth  int
+	sizeHint   int
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
 	return &xmlScanner{handler: handler, part: part}
+}
+
+func newOffsetXMLScanner(handler xmlHandler, part string, origin int64, raw func(destination, source []byte) []byte) *xmlScanner {
+	return &xmlScanner{handler: handler, part: part, origin: origin, raw: raw}
+}
+
+func (s *xmlScanner) hintSize(size int64) {
+	s.sizeHint = int(min(size, xmlBlockBytes))
+}
+
+func (s *xmlScanner) skipToClose(name string) {
+	s.skipName = []byte(name)
+	s.skipDepth = s.depth - 1
+}
+
+func (s *xmlScanner) tooDeep() error {
+	return readError(CodeLimit, fmt.Sprintf("%s has elements nested more than %d levels deep.", s.part, maxXMLDepth))
 }
 
 func isXMLSpace(code byte) bool {
@@ -68,35 +97,41 @@ func (s *xmlScanner) fail(message string) error {
 }
 
 func (s *xmlScanner) scan(source io.Reader) error {
-	buffer := make([]byte, xmlBlockBytes)
+	initial := xmlBlockBytes
+	if s.sizeHint > 0 {
+		initial = max(s.sizeHint, minXMLBufferBytes)
+	}
+	buffer := make([]byte, initial)
 	filled := 0
 	checkedMark := false
 	emptyReads := 0
 	for {
-		if filled == len(buffer) {
-			larger := make([]byte, len(buffer)*2)
-			copy(larger, buffer[:filled])
-			buffer = larger
-		}
-		count, err := source.Read(buffer[filled:])
-		filled += count
-		atEnd := errors.Is(err, io.EOF)
-		if err != nil && !atEnd {
-			return err
-		}
-		if count == 0 && !atEnd {
-			emptyReads++
-			if emptyReads > maxEmptyXMLReads {
-				return readError(CodeIO, "The zip entry returns no data")
+		fresh := 0
+		atEnd := false
+		for !atEnd && fresh < xmlMinFillBytes {
+			if filled == len(buffer) {
+				larger := make([]byte, len(buffer)*2)
+				copy(larger, buffer[:filled])
+				buffer = larger
 			}
-			continue
-		}
-		emptyReads = 0
-		start := 0
-		if !checkedMark {
-			if filled < 3 && !atEnd {
+			count, err := source.Read(buffer[filled:])
+			filled += count
+			fresh += count
+			atEnd = errors.Is(err, io.EOF)
+			if err != nil && !atEnd {
+				return err
+			}
+			if count == 0 && !atEnd {
+				emptyReads++
+				if emptyReads > maxEmptyXMLReads {
+					return readError(CodeIO, "The zip entry returns no data")
+				}
 				continue
 			}
+			emptyReads = 0
+		}
+		start := 0
+		if !checkedMark {
 			checkedMark = true
 			if filled >= 3 && buffer[0] == 0xef && buffer[1] == 0xbb && buffer[2] == 0xbf {
 				start = 3
@@ -107,6 +142,7 @@ func (s *xmlScanner) scan(source io.Reader) error {
 			return processErr
 		}
 		filled = copy(buffer, buffer[position:filled])
+		s.origin += int64(position)
 		if filled > maxXMLTokenBytes {
 			return s.fail(fmt.Sprintf("a token is longer than %d bytes", maxXMLTokenBytes))
 		}
@@ -127,13 +163,24 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 	length := len(buffer)
 	handler := s.handler
 	for position < length {
+		if s.skipName != nil {
+			next, err := s.skipScan(buffer, position)
+			if err != nil {
+				return next, err
+			}
+			position = next
+			if s.skipName != nil {
+				break
+			}
+			continue
+		}
 		if buffer[position] != '<' {
 			next := bytes.IndexByte(buffer[position:], '<')
 			if next < 0 {
 				break
 			}
 			if handler.wantsText() {
-				decoded, err := s.decode(buffer[position : position+next])
+				decoded, err := s.decode(s.rawText(buffer[position : position+next]))
 				if err != nil {
 					return position, err
 				}
@@ -144,6 +191,7 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 			position += next
 			continue
 		}
+		s.start = s.origin + int64(position)
 		next, err := s.scanMarkup(buffer, position)
 		if err != nil {
 			return position, err
@@ -154,6 +202,108 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 		position = next
 	}
 	return position, nil
+}
+
+func (s *xmlScanner) rawText(text []byte) []byte {
+	if s.raw == nil || !hasHighByte(text) {
+		return text
+	}
+	s.rawBuffer = s.raw(s.rawBuffer[:0], text)
+	return s.rawBuffer
+}
+
+func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
+	length := len(buffer)
+	position := from
+	for {
+		open := bytes.IndexByte(buffer[position:], '<')
+		if open < 0 {
+			return length, nil
+		}
+		open += position
+		if open+1 >= length {
+			return open, nil
+		}
+		switch buffer[open+1] {
+		case '!':
+			if length-open < 9 {
+				return open, nil
+			}
+			closer, skip := ">", 2
+			if bytes.HasPrefix(buffer[open:], []byte("<!--")) {
+				closer, skip = "-->", 4
+			} else if bytes.HasPrefix(buffer[open:], []byte("<![CDATA[")) {
+				closer, skip = "]]>", 9
+			}
+			end := bytes.Index(buffer[open+skip:], []byte(closer))
+			if end < 0 {
+				return open, nil
+			}
+			position = open + skip + end + len(closer)
+		case '?':
+			end := bytes.Index(buffer[open+2:], []byte("?>"))
+			if end < 0 {
+				return open, nil
+			}
+			position = open + 2 + end + 2
+		case '/':
+			end := bytes.IndexByte(buffer[open+2:], '>')
+			if end < 0 {
+				return open, nil
+			}
+			end += open + 2
+			nameStart := open + 2
+			limit := min(end, nameStart+maxPrefixBytes)
+			for index := nameStart; index < limit; index++ {
+				if buffer[index] == ':' {
+					nameStart = index + 1
+					break
+				}
+			}
+			nameEnd := end
+			for nameEnd > nameStart && isXMLSpace(buffer[nameEnd-1]) {
+				nameEnd--
+			}
+			position = end + 1
+			if bytes.Equal(buffer[nameStart:nameEnd], s.skipName) {
+				name := s.skipName
+				s.skipName = nil
+				s.depth = s.skipDepth
+				s.start = s.origin + int64(open)
+				s.finish = s.origin + int64(position)
+				return position, s.handler.close(name)
+			}
+		default:
+			end := endOfStartTag(buffer, open+1)
+			if end < 0 {
+				return open, nil
+			}
+			position = end
+		}
+	}
+}
+
+func endOfStartTag(buffer []byte, from int) int {
+	afterEquals := false
+	for index := from; index < len(buffer); index++ {
+		code := buffer[index]
+		switch {
+		case code == '>':
+			return index + 1
+		case code == '=':
+			afterEquals = true
+		case (code == '"' || code == '\'') && afterEquals:
+			closing := bytes.IndexByte(buffer[index+1:], code)
+			if closing < 0 {
+				return -1
+			}
+			index += 1 + closing
+			afterEquals = false
+		case !isXMLSpace(code):
+			afterEquals = false
+		}
+	}
+	return -1
 }
 
 func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
@@ -167,11 +317,15 @@ func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
 			return -1, nil
 		}
 		end += position + 2
+		if s.depth == 0 {
+			return -1, s.fail("an end tag has no start tag")
+		}
 		nameEnd := end
 		for nameEnd > position+2 && isXMLSpace(buffer[nameEnd-1]) {
 			nameEnd--
 		}
 		s.depth--
+		s.finish = s.origin + int64(end) + 1
 		return end + 1, s.handler.close(localXMLName(buffer[position+2 : nameEnd]))
 	case '?':
 		end := bytes.Index(buffer[position+2:], []byte("?>"))
@@ -203,7 +357,7 @@ func (s *xmlScanner) scanDeclaration(buffer []byte, position int) (int, error) {
 			return -1, nil
 		}
 		if s.handler.wantsText() {
-			if err := s.handler.text(rest[9 : 9+end]); err != nil {
+			if err := s.handler.text(s.rawText(rest[9 : 9+end])); err != nil {
 				return -1, err
 			}
 		}
@@ -242,6 +396,10 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 		code := buffer[index]
 		if code == '>' {
 			s.depth++
+			if s.depth > maxXMLDepth {
+				return -1, s.tooDeep()
+			}
+			s.finish = s.origin + int64(index) + 1
 			return index + 1, s.handler.open(name, attributes)
 		}
 		if code == '/' {
@@ -251,9 +409,14 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			if buffer[index+1] != '>' {
 				return -1, s.fail(fmt.Sprintf("the element %s has a bad end", name))
 			}
+			if s.depth+1 > maxXMLDepth {
+				return -1, s.tooDeep()
+			}
+			s.finish = s.origin + int64(index) + 2
 			if err := s.handler.open(name, attributes); err != nil {
 				return -1, err
 			}
+			s.skipName = nil
 			return index + 2, s.handler.close(name)
 		}
 		nameStart := index
@@ -318,11 +481,18 @@ func (a *xmlAttributes) set(name, value []byte) {
 }
 
 func (s *xmlScanner) decodeAttribute(text []byte) ([]byte, error) {
+	arena := s.attributes.arena
+	start := len(arena)
+	if s.raw != nil && hasHighByte(text) {
+		arena = s.raw(arena, text)
+		text = arena[start:]
+		s.attributes.arena = arena
+		start = len(arena)
+	}
 	if bytes.IndexByte(text, '&') < 0 {
 		return text, nil
 	}
-	start := len(s.attributes.arena)
-	decoded, err := s.appendDecoded(s.attributes.arena, text)
+	decoded, err := s.appendDecoded(arena, text)
 	if err != nil {
 		return nil, err
 	}
@@ -367,14 +537,51 @@ func (s *xmlScanner) appendDecoded(destination, text []byte) ([]byte, error) {
 			destination = append(destination, '\'')
 		default:
 			codePoint, ok := numericReference(reference)
-			if !ok {
-				return destination, s.fail(fmt.Sprintf("the reference &%s; is not allowed. Only 5 named references and numeric references work.", reference))
+			switch {
+			case !ok:
+				return destination, s.refuse(reference)
+			case codePoint >= 0xd800 && codePoint <= 0xdbff:
+				low, next, err := s.lowSurrogateAfter(text, semicolon+1)
+				if err != nil {
+					return destination, err
+				}
+				if low < 0 {
+					return destination, s.refuse(reference)
+				}
+				destination = utf8.AppendRune(destination, 0x10000+(codePoint-0xd800)<<10+(low-0xdc00))
+				semicolon = next
+			case codePoint >= 0xdc00 && codePoint <= 0xdfff:
+				return destination, s.refuse(reference)
+			default:
+				destination = utf8.AppendRune(destination, codePoint)
 			}
-			destination = utf8.AppendRune(destination, codePoint)
 		}
 		last = semicolon + 1
 	}
 	return append(destination, text[last:]...), nil
+}
+
+func (s *xmlScanner) refuse(reference []byte) error {
+	return s.fail(fmt.Sprintf("the reference &%s; is not allowed. A surrogate must be a high and a low reference together, and only 5 named references and numeric references work.", reference))
+}
+
+func (s *xmlScanner) lowSurrogateAfter(text []byte, from int) (rune, int, error) {
+	if from+1 >= len(text) || text[from] != '&' || text[from+1] != '#' {
+		return -1, 0, nil
+	}
+	semicolon := bytes.IndexByte(text[from:], ';')
+	if semicolon < 0 || semicolon > 10 {
+		return -1, 0, nil
+	}
+	semicolon += from
+	codePoint, ok := numericReference(text[from+1 : semicolon])
+	if !ok {
+		return -1, 0, s.refuse(text[from+1 : semicolon])
+	}
+	if codePoint < 0xdc00 || codePoint > 0xdfff {
+		return -1, 0, nil
+	}
+	return codePoint, semicolon, nil
 }
 
 func numericReference(reference []byte) (rune, bool) {

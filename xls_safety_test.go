@@ -103,9 +103,7 @@ func TestDamagedXlsFilesFailWithTheirCodes(t *testing.T) {
 		file := append([]byte{byte(id), byte(id >> 8), 6, 0, 0, 0, 0x10, 0, 0, 0}, make([]byte, 100)...)
 		add("raw biff", file, CodeUnsupported, "Excel 2.x, 3.x or 4.x", bad)
 	}
-	add("html", []byte(`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table><tr><td>1</td></tr></table></body></html>`), CodeUnsupported, "HTML table", bad)
-	add("spreadsheetml", []byte("\xef\xbb\xbf  <?xml version=\"1.0\"?>\n<?mso-application progid=\"Excel.Sheet\"?>\n<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"></Workbook>"), CodeUnsupported, "SpreadsheetML 2003", bad)
-	add("generic xml", []byte(`<?xml version="1.0"?><data><item/></data>`), CodeUnsupported, "HTML or XML file", bad)
+	add("generic xml", []byte(`<?xml version="1.0"?><data><item/></data>`), CodeUnsupported, "not a SpreadsheetML 2003 workbook", bad)
 	add("below 512 bytes", append(append([]byte{}, compoundFileMagic...), make([]byte, 100)...), CodeBadXLS, "too small", bad)
 	add("byte order", patchUint16(base, 28, 0xfeff), CodeBadXLS, "byte order mark", bad)
 	add("sector size", patchUint16(base, 30, 10), CodeBadXLS, "sector size", bad)

@@ -53,6 +53,7 @@ type ReadOptions struct {
 	SerialDates          bool
 	Location             *time.Location
 	BlankRows            bool
+	NoTypes              bool
 	MaxSharedStringBytes int64
 	HeaderRow            int
 }
@@ -121,6 +122,9 @@ func (h *relationshipsHandler) open(name []byte, attributes *xmlAttributes) erro
 	kind, _ := attributes.get("Type")
 	target, _ := attributes.get("Target")
 	mode, _ := attributes.get("TargetMode")
+	if len(id) > maxRelationshipBytes || len(kind) > maxRelationshipBytes || len(target) > maxRelationshipBytes {
+		return readError(CodeLimit, fmt.Sprintf("A relationship has an attribute longer than %d characters", maxRelationshipBytes))
+	}
 	item := relationship{id: string(id), kind: string(kind), target: string(target), external: string(mode) == "External"}
 	if position, exists := h.list.index[item.id]; exists {
 		h.list.items[position] = item
@@ -168,6 +172,9 @@ func (h *workbookHandler) open(name []byte, attributes *xmlAttributes) error {
 			state = SheetState(value)
 		}
 		sheetName, _ := attributes.get("name")
+		if len(sheetName) > maxSheetNameBytes {
+			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameBytes))
+		}
 		id, _ := attributes.get("id")
 		h.sheets = append(h.sheets, workbookSheet{name: string(sheetName), state: state, relationshipID: string(id)})
 	case "workbookPr":
@@ -228,6 +235,9 @@ type Workbook struct {
 	strings           *sharedStringTable
 	styles            *dateStyleFlags
 	text              *textBudget
+	cells             *cellBudget
+	book              textBook
+	textFile          *textFile
 }
 
 func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
@@ -300,17 +310,24 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	if err := limits.checkSourceSize(size); err != nil {
 		return nil, err
 	}
-	head := make([]byte, max(0, min(size, detectBytes)))
+	head := make([]byte, max(0, min(size, encodingSniffBytes)))
 	if err := readAtFull(source, 0, head); err != nil {
 		return nil, err
 	}
-	format, err := detectFormat(head)
+	detected, err := detectSource(head)
 	if err != nil {
 		return nil, err
 	}
-	workbook := &Workbook{format: format, file: file, temporary: temporary, text: limits.text}
-	if format == formatXLS {
+	workbook := &Workbook{format: detected.format, file: file, temporary: temporary, text: limits.text, cells: limits.cells}
+	switch detected.format {
+	case formatXLS:
 		if err := workbook.openXLS(source, size, limits); err != nil {
+			return nil, err
+		}
+		return workbook, nil
+	case formatXLSX:
+	default:
+		if err := workbook.openText(source, size, detected, limits); err != nil {
 			return nil, err
 		}
 		return workbook, nil
@@ -325,6 +342,30 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 		return nil, err
 	}
 	return workbook, nil
+}
+
+func (w *Workbook) openText(source io.ReaderAt, size int64, detected detectedSource, limits openLimits) error {
+	file, err := openTextFile(source, size, detected, limits.reads, &w.closed, detected.format == formatTSV, nil)
+	if err != nil {
+		return err
+	}
+	var book textBook
+	switch detected.format {
+	case formatHTML:
+		book, err = openHTMLBook(file, limits.reads, limits.text, &w.closed)
+	case formatSpreadsheetML:
+		book, err = openSpreadsheetMLBook(file, limits.reads, limits.text, &w.closed)
+	default:
+		book = openTSVBook(file, limits.reads, limits.text, &w.closed)
+	}
+	if err != nil {
+		file.close()
+		return err
+	}
+	w.textFile = file
+	w.book = book
+	w.sheets = book.sheetList()
+	return nil
 }
 
 func (w *Workbook) openXLS(source io.ReaderAt, size int64, limits openLimits) error {
@@ -442,10 +483,15 @@ func (w *Workbook) Close() error {
 		if w.xls != nil {
 			w.xls.release()
 		}
+		if w.textFile != nil {
+			w.closeErr = w.textFile.close()
+		}
 		if w.file == nil {
 			return
 		}
-		w.closeErr = w.file.Close()
+		if err := w.file.Close(); w.closeErr == nil {
+			w.closeErr = err
+		}
 		if w.temporary {
 			if err := os.Remove(w.file.Name()); err != nil && w.closeErr == nil && !errors.Is(err, os.ErrNotExist) {
 				w.closeErr = err
@@ -595,8 +641,46 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 }
 
 func (w *Workbook) readRows(options ReadOptions, yield func(ReadRow, error) bool) error {
+	if w.cells == nil {
+		return w.readFormatRows(options, yield)
+	}
+	var failure error
+	err := w.readFormatRows(options, func(row ReadRow, err error) bool {
+		if err != nil {
+			return yield(row, err)
+		}
+		if w.cells.used.Add(int64(len(row.Values))) > w.cells.limit {
+			failure = w.cells.exceeded()
+			return false
+		}
+		return yield(row, nil)
+	})
+	if err != nil {
+		return err
+	}
+	return failure
+}
+
+func (w *Workbook) readTextRows(options ReadOptions, yield func(ReadRow, error) bool) error {
+	if w.closed.Load() {
+		return readError(CodeClosed, "The workbook is closed")
+	}
+	if _, err := options.sharedStringLimit(); err != nil {
+		return err
+	}
+	index, err := w.resolveSheet(options.Sheet)
+	if err != nil {
+		return err
+	}
+	return w.book.rows(options, index, yield)
+}
+
+func (w *Workbook) readFormatRows(options ReadOptions, yield func(ReadRow, error) bool) error {
 	if w.xls != nil {
 		return w.readXLSRows(options, yield)
+	}
+	if w.book != nil {
+		return w.readTextRows(options, yield)
 	}
 	handler, entry, part, err := w.prepareRows(options, yield)
 	if err != nil {
@@ -716,19 +800,26 @@ func headerText(value Value) string {
 func headerKeys(values []Value) []string {
 	keys := make([]string, 0, len(values))
 	used := make(map[string]struct{}, len(values))
+	var nextSuffix map[string]int
 	for index := range values {
 		key := headerText(values[index])
 		if key == "" {
 			key = string(appendColumnName(nil, index))
 		}
 		if _, taken := used[key]; taken {
+			if nextSuffix == nil {
+				nextSuffix = map[string]int{}
+			}
 			base := key
-			for suffix := 2; ; suffix++ {
+			suffix := max(nextSuffix[base], 2)
+			for {
 				key = fmt.Sprintf("%s_%d", base, suffix)
+				suffix++
 				if _, taken := used[key]; !taken {
 					break
 				}
 			}
+			nextSuffix[base] = suffix
 		}
 		used[key] = struct{}{}
 		keys = append(keys, key)

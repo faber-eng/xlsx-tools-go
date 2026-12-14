@@ -1,0 +1,4 @@
+[
+{"Material":100,"Description":"two\tcolumns\r\nand two lines","Qty":5},
+{"Material":200,"Description":"plain","Qty":"007"}
+]

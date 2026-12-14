@@ -1,0 +1,5 @@
+<table><caption>Report</caption>
+<tfoot><tr><td>foot</td></tr></tfoot>
+<thead><tr><th>head</th></tr></thead>
+<tbody><tr><td>body1</td></tr><tr><td>body2</td></tr></tbody>
+</table>

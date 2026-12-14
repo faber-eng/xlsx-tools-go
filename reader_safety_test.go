@@ -28,7 +28,7 @@ func expectFailure(t *testing.T, file []byte, options ReadOptions, code ReadErro
 }
 
 func TestFileThatIsNotAZip(t *testing.T) {
-	expectFailure(t, []byte("this is plain text, not a zip file at all"), ReadOptions{}, CodeNotZip, "not a zip file")
+	expectFailure(t, []byte("this is plain text with no separator at all"), ReadOptions{}, CodeNotZip, "not a workbook")
 	expectFailure(t, nil, ReadOptions{}, CodeNotZip, "")
 	expectFailure(t, append([]byte("PK"), make([]byte, 100)...), ReadOptions{}, CodeNotZip, "")
 }
