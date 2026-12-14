@@ -171,8 +171,9 @@ func (h *workbookHandler) open(name []byte, attributes *xmlAttributes) error {
 		id, _ := attributes.get("id")
 		h.sheets = append(h.sheets, workbookSheet{name: string(sheetName), state: state, relationshipID: string(id)})
 	case "workbookPr":
-		value, _ := attributes.get("date1904")
-		h.date1904 = string(value) == "1" || string(value) == "true"
+		if value, found := attributes.get("date1904"); found {
+			h.date1904 = string(value) == "1" || string(value) == "true"
+		}
 	}
 	return nil
 }
