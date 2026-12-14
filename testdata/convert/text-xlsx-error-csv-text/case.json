@@ -1,0 +1,10 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {},
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "UNSUPPORTED"
+  }
+}

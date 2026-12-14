@@ -1,0 +1,1 @@
+<table><tr><td>a<script>var s="<table><tr><td>no</td></tr></table>"</script><style>td{x:y}</style><!-- <td>no</td> -->b<textarea><td>no</td></textarea></td></tr></table>

@@ -1,0 +1,13 @@
+{
+  "kind": "xlsxToJson",
+  "input": "input.xls",
+  "options": {
+    "dateTimeZone": "utc",
+    "maxCells": 3
+  },
+  "output": "error",
+  "error": {
+    "name": "XlsxReadError",
+    "code": "LIMIT"
+  }
+}

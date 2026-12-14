@@ -1,0 +1,1 @@
+{"format":"tsv","sheets":[{"name":"Sheet1","index":0,"state":"visible"}],"reads":[{"sheet":0,"mode":"utc","error":"LIMIT"},{"sheet":0,"mode":"notypes","error":"LIMIT"},{"sheet":0,"mode":"serial","error":"LIMIT"},{"sheet":0,"mode":"blank","error":"LIMIT"},{"sheet":0,"mode":"objects","error":"LIMIT"}],"options":{"maxCells":3}}

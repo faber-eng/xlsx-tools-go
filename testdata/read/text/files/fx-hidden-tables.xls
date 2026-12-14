@@ -1,0 +1,5 @@
+<html><head><script>var a = "<table><tr><td>script</td></tr></table>";</script>
+<style>/* <table><tr><td>style</td></tr></table> */</style></head><body>
+<!-- <table><tr><td>comment</td></tr></table> -->
+<textarea><table><tr><td>textarea</td></tr></table></textarea>
+<table><tr><td>real</td></tr></table></body></html>

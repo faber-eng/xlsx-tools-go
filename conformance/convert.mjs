@@ -398,12 +398,39 @@ for (const [kind, prefix] of [['xlsxToCsv', 'xls-csv'], ['xlsxToJson', 'xls-json
 xlsTextCases.push(xlsText('xlsxToJson', 'xls-json', 'arrays', textXls, { rows: 'arrays' }))
 xlsTextCases.push(xlsText('xlsxToJson', 'xls-json', 'arrays-ndjson', sheetjsFile, { rows: 'arrays', format: 'ndjson' }))
 
+const npmTextFixtures = join(npmReadFixtures, 'text')
+const htmlText = Buffer.from('<html><body><table><tr><th>id</th><th>name</th><th>when</th><th>flag</th></tr><tr><td>1</td><td>caf\u00e9, "x"</td><td>2021-03-15</td><td>TRUE</td></tr><tr><td>007</td><td>a<br>b</td><td>15/03/2021</td><td>1,234.5</td></tr></table><table><tr><td>second</td></tr></table></body></html>')
+const smlText = readFileSync(join(npmTextFixtures, 'spreadsheetml-hand.xml'))
+const tsvText = readFileSync(join(npmTextFixtures, 'excel-tab.txt'))
+const utf16Text = readFileSync(join(npmTextFixtures, 'utf16le-bom.xls'))
+const sapText = readFileSync(join(npmTextFixtures, 'sap-export.xls'))
+const bankText = readFileSync(join(npmTextFixtures, 'bank-statement-1252.xls'))
+const textInputs = [['html', htmlText], ['sml', smlText], ['tsv', tsvText], ['utf16', utf16Text], ['sap', sapText], ['bank', bankText]]
+const textFormatCases = []
+for (const [label, input] of textInputs) {
+    textFormatCases.push({ name: `text-${label}-xlsx`, kind: 'xlsToXlsx', input, options: { dateTimeZone: 'utc' } })
+    textFormatCases.push(xlsText('xlsxToCsv', 'text-csv', label, input, {}))
+    textFormatCases.push(xlsText('xlsxToJson', 'text-json', label, input, {}))
+}
+textFormatCases.push({ name: 'text-html-xlsx-no-types', kind: 'xlsToXlsx', input: htmlText, options: { dateTimeZone: 'utc', types: false } })
+textFormatCases.push({ name: 'text-html-xlsx-second-table', kind: 'xlsToXlsx', input: htmlText, options: { sheet: 'Table2' } })
+textFormatCases.push({ name: 'text-sml-xlsx-serial-dates', kind: 'xlsToXlsx', input: smlText, options: { dates: false, dateTimeZone: 'utc' } })
+textFormatCases.push(xlsText('xlsxToCsv', 'text-csv', 'html-no-types', htmlText, { types: false }))
+textFormatCases.push(xlsText('xlsxToJson', 'text-json', 'html-no-types', htmlText, { types: false }))
+textFormatCases.push(xlsText('xlsxToJson', 'text-json', 'html-arrays-second-table', htmlText, { rows: 'arrays', sheet: 'Table2' }))
+textFormatCases.push(xlsText('xlsxToCsv', 'text-csv', 'error-max-cells', htmlText, { maxCells: 3 }))
+textFormatCases.push(xlsText('xlsxToJson', 'text-json', 'error-max-cells', tsvText, { maxCells: 3 }))
+textFormatCases.push({ name: 'text-xlsx-error-max-cells', kind: 'xlsToXlsx', input: smlText, options: { maxCells: 3 } })
+textFormatCases.push({ name: 'text-xlsx-error-frames', kind: 'xlsToXlsx', input: readFileSync(join(npmTextFixtures, 'excel-web', 'excel-web.htm')), options: {} })
+textFormatCases.push({ name: 'text-xlsx-error-csv-text', kind: 'xlsToXlsx', input: Buffer.from('a,b\n1,2\n'), options: {} })
+
 const allCases = []
 for (const entry of csvCases) allCases.push({ kind: 'csvToXlsx', ...entry })
 for (const entry of jsonCases) allCases.push({ kind: 'jsonToXlsx', ...entry })
 for (const entry of textCases) allCases.push(entry)
 for (const entry of xlsToXlsxCases) allCases.push(entry)
 for (const entry of xlsTextCases) allCases.push(entry)
+for (const entry of textFormatCases) allCases.push(entry)
 
 const runners = {
     csvToXlsx: (input, destination, options) => csvToXlsx(input, destination, options),

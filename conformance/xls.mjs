@@ -255,8 +255,8 @@ add('bad-biff5-bof-version.xls', xls([cell.number(0, 0, 1)], { biffVersion: 0x05
 for (const id of [0x0009, 0x0209, 0x0409]) {
     add(`bad-raw-biff-${id.toString(16).padStart(4, '0')}.xls`, Buffer.concat([Buffer.from([id & 0xff, id >> 8, 6, 0, 0, 0, 0x10, 0, 0, 0]), Buffer.alloc(100)]))
 }
-add('bad-html.xls', Buffer.from('<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table><tr><td>1</td></tr></table></body></html>'))
-add('bad-spreadsheetml-bom.xls', Buffer.from('﻿  <?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"></Workbook>'))
+add('ok-html-table.xls', Buffer.from('<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table><tr><td>1</td></tr></table></body></html>'))
+add('ok-spreadsheetml-empty-bom.xls', Buffer.from('﻿  <?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"></Workbook>'))
 add('bad-generic-xml.xls', Buffer.from('<?xml version="1.0"?><data><item/></data>'))
 add('bad-cfb-below-512-bytes.xls', Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(100)]))
 add('bad-cfb-byte-order.xls', patchUint16(base, 28, 0xfeff))

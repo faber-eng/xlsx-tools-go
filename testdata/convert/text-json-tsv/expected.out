@@ -1,0 +1,10 @@
+[
+{"text":1,"CJK ???":-7,"smile ??":123.45,"a & b < c > d":-0.5,"café":"1E-10","line one\r\nline two":"1E+15"},
+{"text":"3/15/2021","CJK ???":"3/15/21 18:00","smile ??":"15/03/2021 13:30","a & b < c > d":"12:00","café":"36:00","line one\r\nline two":44270},
+{"text":true,"CJK ???":false,"smile ??":"#DIV/0!","a & b < c > d":"#N/A","café":null,"line one\r\nline two":null},
+{"text":3,"CJK ???":"abc","smile ??":null,"a & b < c > d":true,"café":"#DIV/0!","line one\r\nline two":"textx"},
+{"text":null,"CJK ???":null,"smile ??":null,"a & b < c > d":"after a gap","café":null,"line one\r\nline two":null},
+{"text":"bold normal","CJK ???":null,"smile ??":null,"a & b < c > d":null,"café":null,"line one\r\nline two":null},
+{"text":"merged","CJK ???":null,"smile ??":null,"a & b < c > d":null,"café":"after merge","line one\r\nline two":null},
+{"text":"commented","CJK ???":null,"smile ??":null,"a & b < c > d":null,"café":null,"line one\r\nline two":null}
+]

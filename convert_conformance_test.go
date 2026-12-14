@@ -94,7 +94,7 @@ func objectColumnsFrom(t *testing.T, options map[string]any) []ObjectColumn {
 }
 
 func readOptionsFrom(options map[string]any) ReadOptions {
-	result := ReadOptions{SerialDates: optionFalse(options, "dates"), BlankRows: optionTrue(options, "blankRows"), HeaderRow: optionInt(options, "headerRow")}
+	result := ReadOptions{SerialDates: optionFalse(options, "dates"), NoTypes: optionFalse(options, "types"), BlankRows: optionTrue(options, "blankRows"), HeaderRow: optionInt(options, "headerRow")}
 	if optionText(options, "dateTimeZone") == "utc" {
 		result.Location = time.UTC
 	}
@@ -117,6 +117,9 @@ func openOptionsFrom(options map[string]any) []OpenOption {
 	}
 	if limit, found := options["maxTextChars"].(float64); found {
 		result = append(result, WithMaxTextChars(int64(limit)))
+	}
+	if limit, found := options["maxCells"].(float64); found {
+		result = append(result, WithMaxCells(int64(limit)))
 	}
 	return result
 }

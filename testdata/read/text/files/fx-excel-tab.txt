@@ -1,0 +1,12 @@
+text	CJK ???	smile ??	a & b < c > d	café	"line one
+line two"				
+1	-7	123.45	-0.5	1E-10	1E+15	1234567	0.1	65535.5	-123456789
+3/15/2021	3/15/21 18:00	15/03/2021 13:30	12:00	36:00	44270.00				
+TRUE	FALSE	#DIV/0!	#N/A						
+3	abc		TRUE	#DIV/0!	textx				
+									
+									
+			after a gap						
+bold normal									
+merged				after merge					
+commented									

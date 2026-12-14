@@ -1,0 +1,1 @@
+<html><body><table><tr><th>id</th><th>name</th><th>when</th><th>flag</th></tr><tr><td>1</td><td>café, "x"</td><td>2021-03-15</td><td>TRUE</td></tr><tr><td>007</td><td>a<br>b</td><td>15/03/2021</td><td>1,234.5</td></tr></table><table><tr><td>second</td></tr></table></body></html>

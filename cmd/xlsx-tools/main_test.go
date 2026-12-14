@@ -214,7 +214,7 @@ func TestAConversionErrorExitsWithOneAndPrintsTheCode(t *testing.T) {
 		t.Error("the output file must not exist")
 	}
 	notZip := filepath.Join(directory, "plain.xlsx")
-	if err := os.WriteFile(notZip, []byte("this is text, not a zip file at all"), 0o600); err != nil {
+	if err := os.WriteFile(notZip, []byte("this is text with no separator at all"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	readError := invoke(t, "", "convert", notZip, filepath.Join(directory, "x.csv"))

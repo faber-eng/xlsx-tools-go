@@ -1,0 +1,11 @@
+<ss:Workbook xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns="urn:schemas-microsoft-com:office:spreadsheet">
+<ss:Styles>
+<ss:Style ss:ID="date"><ss:NumberFormat ss:Format="Short Date"/></ss:Style>
+<ss:Style ss:ID="child" ss:Parent="date"/>
+<ss:Style ss:ID="plain"><ss:NumberFormat ss:Format="0.00"/></ss:Style>
+</ss:Styles>
+<ss:Worksheet ss:Name="Hand"><ss:Table>
+<ss:Row><ss:Cell><ss:Data ss:Type="Number">44270</ss:Data></ss:Cell><ss:Cell ss:StyleID="date"><ss:Data ss:Type="Number">44270</ss:Data></ss:Cell><ss:Cell ss:StyleID="child"><ss:Data ss:Type="Number">44271</ss:Data></ss:Cell><ss:Cell ss:StyleID="plain"><ss:Data ss:Type="Number">44270</ss:Data></ss:Cell></ss:Row>
+<ss:Row ss:Index="3" ss:Span="2"><ss:Cell ss:MergeAcross="1"><ss:Data ss:Type="String">merged</ss:Data></ss:Cell><ss:Cell><ss:Data ss:Type="String">after merge</ss:Data><ss:Comment><ss:Data>comment text</ss:Data></ss:Comment></ss:Cell></ss:Row>
+<ss:Row><ss:Cell><ss:Data ss:Type="String"><![CDATA[a < b & c]]></ss:Data></ss:Cell><ss:Cell><ss:Data ss:Type="String">x<PhoneticText>ignored</PhoneticText>y</ss:Data></ss:Cell></ss:Row>
+</ss:Table></ss:Worksheet></ss:Workbook>
