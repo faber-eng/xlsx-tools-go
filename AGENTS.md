@@ -14,7 +14,7 @@ go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
 ```
 
-Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. The conformance tests use the npm package 0.19.1. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. The conformance tests use the npm package 0.19.2. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 
@@ -66,7 +66,7 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |
 | `xls_fuzz_test.go` | `FuzzXLS`. The seeds are the npm fixtures and the builder cases. A failing input goes to `testdata/fuzz`. |
 | `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |
-| `text_conformance_test.go`, `conformance/text.mjs` | The npm package 0.19.0 makes the expected rows and error codes. The generator has the hostile cases. |
+| `text_conformance_test.go`, `conformance/text.mjs` | The npm package 0.19.2 makes the expected rows and error codes. The generator has the hostile cases. |
 | `text_safety_test.go`, `text_reader_test.go`, `max_cells_test.go`, `xml_scanner_test.go`, `xlsx_hardening_test.go` | Tests of the text readers, the limits, the memory and the XML scanner. |
 
 ## Rules
