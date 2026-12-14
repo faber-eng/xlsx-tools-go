@@ -16,7 +16,7 @@ const (
 	maxSheets           = 4096
 	maxRelationships    = 8192
 	maxListedSheetNames = 50
-	temporaryPattern    = "xlsx-tools-read-*.xlsx"
+	temporaryPattern    = "xlsx-tools-read-*"
 	drainBlockBytes     = 32768
 )
 
@@ -211,6 +211,8 @@ func relationshipsPartOf(part string) string {
 }
 
 type Workbook struct {
+	format            string
+	xls               *xlsBook
 	archive           *zipArchive
 	file              *os.File
 	temporary         bool
@@ -228,7 +230,7 @@ type Workbook struct {
 }
 
 func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
-	budget, err := resolveOpenOptions(options)
+	limits, err := resolveOpenOptions(options)
 	if err != nil {
 		return nil, err
 	}
@@ -244,32 +246,19 @@ func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
 		}
 		return nil, readError(CodeIO, path+" is not a file")
 	}
-	workbook, err := openWorkbookFile(file, info.Size(), false, budget)
-	if err != nil {
-		return nil, err
-	}
-	return workbook, nil
+	return openWorkbookFile(file, info.Size(), false, limits)
 }
 
 func OpenWorkbookReader(source io.ReaderAt, size int64, options ...OpenOption) (*Workbook, error) {
-	budget, err := resolveOpenOptions(options)
+	limits, err := resolveOpenOptions(options)
 	if err != nil {
 		return nil, err
 	}
-	archive, err := openZipArchive(source, size)
-	if err != nil {
-		return nil, err
-	}
-	archive.budget = budget
-	workbook := &Workbook{archive: archive}
-	if err := workbook.load(); err != nil {
-		return nil, err
-	}
-	return workbook, nil
+	return openWorkbookSource(source, size, nil, false, limits)
 }
 
 func OpenWorkbookStream(source io.Reader, options ...OpenOption) (*Workbook, error) {
-	budget, err := resolveOpenOptions(options)
+	limits, err := resolveOpenOptions(options)
 	if err != nil {
 		return nil, err
 	}
@@ -277,12 +266,15 @@ func OpenWorkbookStream(source io.Reader, options ...OpenOption) (*Workbook, err
 	if err != nil {
 		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
 	}
+	if limits.hasMaxSource {
+		source = io.LimitReader(source, limits.maxSource+1)
+	}
 	size, err := io.Copy(file, source)
 	if err != nil {
 		removeTemporary(file)
 		return nil, readErrorCause(CodeIO, "Cannot copy the input stream to a temporary file: "+err.Error(), err)
 	}
-	return openWorkbookFile(file, size, true, budget)
+	return openWorkbookFile(file, size, true, limits)
 }
 
 func removeTemporary(file *os.File) {
@@ -290,14 +282,10 @@ func removeTemporary(file *os.File) {
 	os.Remove(file.Name())
 }
 
-func openWorkbookFile(file *os.File, size int64, temporary bool, budget *inflateBudget) (*Workbook, error) {
-	archive, err := openZipArchive(file, size)
+func openWorkbookFile(file *os.File, size int64, temporary bool, limits openLimits) (*Workbook, error) {
+	workbook, err := openWorkbookSource(file, size, file, temporary, limits)
 	if err == nil {
-		archive.budget = budget
-		workbook := &Workbook{archive: archive, file: file, temporary: temporary}
-		if err = workbook.load(); err == nil {
-			return workbook, nil
-		}
+		return workbook, nil
 	}
 	if temporary {
 		removeTemporary(file)
@@ -305,6 +293,58 @@ func openWorkbookFile(file *os.File, size int64, temporary bool, budget *inflate
 		file.Close()
 	}
 	return nil, err
+}
+
+func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary bool, limits openLimits) (*Workbook, error) {
+	if err := limits.checkSourceSize(size); err != nil {
+		return nil, err
+	}
+	head := make([]byte, max(0, min(size, detectBytes)))
+	if err := readAtFull(source, 0, head); err != nil {
+		return nil, err
+	}
+	format, err := detectFormat(head)
+	if err != nil {
+		return nil, err
+	}
+	workbook := &Workbook{format: format, file: file, temporary: temporary}
+	if format == formatXLS {
+		if err := workbook.openXLS(source, size, limits); err != nil {
+			return nil, err
+		}
+		return workbook, nil
+	}
+	archive, err := openZipArchive(source, size)
+	if err != nil {
+		return nil, err
+	}
+	archive.budget = limits.inflate
+	workbook.archive = archive
+	if err := workbook.load(); err != nil {
+		return nil, err
+	}
+	return workbook, nil
+}
+
+func (w *Workbook) openXLS(source io.ReaderAt, size int64, limits openLimits) error {
+	file, err := openCompoundFile(source, size, &w.closed)
+	if err != nil {
+		return err
+	}
+	if limits.reads != nil && int64(file.workbook.size) > limits.reads.remaining.Load() {
+		return limits.reads.exceeded()
+	}
+	globals, err := file.readGlobals(limits.reads)
+	if err != nil {
+		return err
+	}
+	w.xls = &xlsBook{file: file, globals: globals, budget: limits.reads}
+	w.sheets = globals.sheets
+	return nil
+}
+
+func (w *Workbook) Format() string {
+	return w.format
 }
 
 func (w *Workbook) scanPart(entry zipEntry, handler xmlHandler) error {
@@ -398,6 +438,9 @@ func (w *Workbook) Close() error {
 		w.strings = nil
 		w.styles = nil
 		w.mutex.Unlock()
+		if w.xls != nil {
+			w.xls.release()
+		}
 		if w.file == nil {
 			return
 		}
@@ -550,6 +593,9 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 }
 
 func (w *Workbook) readRows(options ReadOptions, yield func(ReadRow, error) bool) error {
+	if w.xls != nil {
+		return w.readXLSRows(options, yield)
+	}
 	handler, entry, part, err := w.prepareRows(options, yield)
 	if err != nil {
 		return err

@@ -1,0 +1,307 @@
+package xlsx
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+)
+
+const (
+	biff8Version       = 0x0600
+	bofGlobals         = 0x0005
+	sheetKindWorksheet = 0
+)
+
+type xlsGlobals struct {
+	sheets       []SheetInfo
+	sheetOffsets []uint32
+	sheetKinds   []byte
+	date1904     bool
+	dataOffset   int64
+}
+
+type xlsGlobalsData struct {
+	strings    *sharedStringTable
+	dateStyles dateStyleFlags
+}
+
+func biff5Error() *ReadError {
+	return readError(CodeUnsupported, "The file is an Excel 5.0 or 95 workbook (BIFF5). The reader opens only Excel 97-2003 .xls files (BIFF8). Open the file in Excel and save it as .xlsx.")
+}
+
+func startError() *ReadError {
+	return badXLS("The Workbook stream does not start with a workbook BOF record.")
+}
+
+type globalsDepth struct {
+	complete bool
+	depth    int
+}
+
+func (g *globalsDepth) finished() bool {
+	return g.complete
+}
+
+func (g *globalsDepth) enter(streamOffset int64) error {
+	g.depth++
+	if g.depth > biffMaxSubstreamDepth {
+		return badXLS(fmt.Sprintf("The workbook globals have substreams nested more than %d levels deep (byte %d).", biffMaxSubstreamDepth, streamOffset))
+	}
+	return nil
+}
+
+func (g *globalsDepth) leave() {
+	g.depth--
+	if g.depth == 0 {
+		g.complete = true
+	}
+}
+
+type xlsOpenHandler struct {
+	globalsDepth
+	globals xlsGlobals
+	started bool
+}
+
+func (h *xlsOpenHandler) record(id uint16, body []byte, streamOffset int64) error {
+	if !h.started {
+		if id != recBOF {
+			return startError()
+		}
+		if err := h.checkBOF(body, streamOffset); err != nil {
+			return err
+		}
+		h.started = true
+		h.depth = 1
+		return nil
+	}
+	switch {
+	case id == recBOF:
+		return h.enter(streamOffset)
+	case id == recEOF:
+		h.leave()
+	case h.depth == 1:
+		return h.globalRecord(id, body, streamOffset)
+	}
+	return nil
+}
+
+func (h *xlsOpenHandler) checkBOF(body []byte, streamOffset int64) error {
+	if len(body) < 4 {
+		return shortRecord(recBOF, streamOffset)
+	}
+	if binary.LittleEndian.Uint16(body) != biff8Version {
+		return biff5Error()
+	}
+	if binary.LittleEndian.Uint16(body[2:]) != bofGlobals {
+		return startError()
+	}
+	return nil
+}
+
+func (h *xlsOpenHandler) globalRecord(id uint16, body []byte, streamOffset int64) error {
+	switch id {
+	case recFilepass:
+		return readError(CodeEncrypted, "The .xls file is encrypted. The reader does not open files with a password.")
+	case recDatemode:
+		if len(body) < 2 {
+			return shortRecord(id, streamOffset)
+		}
+		h.globals.date1904 = binary.LittleEndian.Uint16(body) == 1
+	case recBoundsht:
+		return h.boundSheet(body, streamOffset)
+	case recFormat, recXF, recSST:
+		if h.globals.dataOffset == -1 {
+			h.globals.dataOffset = streamOffset
+		}
+	}
+	return nil
+}
+
+func (h *xlsOpenHandler) boundSheet(body []byte, streamOffset int64) error {
+	if len(body) < 8 {
+		return shortRecord(recBoundsht, streamOffset)
+	}
+	kind := body[5]
+	if kind != 0 && kind != 1 && kind != 2 {
+		return nil
+	}
+	if len(h.globals.sheets) >= maxSheets {
+		return readError(CodeLimit, fmt.Sprintf("The workbook has more than %d sheets", maxSheets))
+	}
+	count := int(body[6])
+	high := body[7]&1 != 0
+	byteCount := count
+	if high {
+		byteCount = count * 2
+	}
+	if 8+byteCount > len(body) {
+		return shortRecord(recBoundsht, streamOffset)
+	}
+	state := SheetVisible
+	switch body[4] & 3 {
+	case 1:
+		state = SheetHidden
+	case 2:
+		state = SheetVeryHidden
+	}
+	name := appendCharacters(nil, body[8:8+byteCount], high)
+	h.globals.sheetOffsets = append(h.globals.sheetOffsets, binary.LittleEndian.Uint32(body))
+	h.globals.sheetKinds = append(h.globals.sheetKinds, kind)
+	h.globals.sheets = append(h.globals.sheets, SheetInfo{Name: string(name), Index: len(h.globals.sheets), State: state})
+	return nil
+}
+
+type xlsDataHandler struct {
+	globalsDepth
+	maxSharedStringBytes int64
+	strings              *sharedStringTable
+	customFormats        map[uint16]bool
+	xfFormats            []uint16
+	assembler            *unicodeStringAssembler
+	sstOpen              bool
+	formatText           []byte
+}
+
+func newXlsDataHandler(maxSharedStringBytes int64) *xlsDataHandler {
+	handler := &xlsDataHandler{
+		maxSharedStringBytes: maxSharedStringBytes,
+		customFormats:        map[uint16]bool{},
+		xfFormats:            make([]uint16, 0, initialStyleFlagsLength),
+	}
+	handler.depth = 1
+	handler.assembler = newUnicodeStringAssembler(func(text []byte) error {
+		return handler.strings.add(text)
+	}, "The shared string table ends inside a string.")
+	return handler
+}
+
+func (h *xlsDataHandler) record(id uint16, body []byte, streamOffset int64) error {
+	if h.sstOpen && id != recContinue {
+		if err := h.assembler.end(); err != nil {
+			return err
+		}
+		h.sstOpen = false
+	}
+	switch id {
+	case recBOF:
+		return h.enter(streamOffset)
+	case recEOF:
+		h.leave()
+	case recContinue:
+		if h.sstOpen {
+			return h.assembler.continueWith(body)
+		}
+	case recFormat:
+		if h.depth == 1 {
+			return h.format(body, streamOffset)
+		}
+	case recXF:
+		if h.depth == 1 {
+			return h.xf(body, streamOffset)
+		}
+	case recSST:
+		if h.depth != 1 {
+			return nil
+		}
+		if len(body) < 8 {
+			return shortRecord(id, streamOffset)
+		}
+		if h.strings == nil {
+			h.strings = newSharedStringTable(h.maxSharedStringBytes)
+		}
+		h.sstOpen = true
+		return h.assembler.begin(body[8:])
+	}
+	return nil
+}
+
+func (h *xlsDataHandler) format(body []byte, streamOffset int64) error {
+	if len(body) < 2 {
+		return shortRecord(recFormat, streamOffset)
+	}
+	if len(h.customFormats) >= maxCustomNumberFormats {
+		return readError(CodeLimit, fmt.Sprintf("The workbook has more than %d number formats", maxCustomNumberFormats))
+	}
+	var err error
+	h.formatText, err = appendUnicodeString(h.formatText[:0], body[2:], recFormat, streamOffset)
+	if err != nil {
+		return err
+	}
+	h.customFormats[binary.LittleEndian.Uint16(body)] = isDateFormatCode(h.formatText)
+	return nil
+}
+
+func (h *xlsDataHandler) xf(body []byte, streamOffset int64) error {
+	if len(body) < 4 {
+		return shortRecord(recXF, streamOffset)
+	}
+	if len(h.xfFormats) >= maxStyleEntries {
+		return readError(CodeLimit, fmt.Sprintf("The workbook has more than %d cell styles", maxStyleEntries))
+	}
+	h.xfFormats = append(h.xfFormats, binary.LittleEndian.Uint16(body[2:]))
+	return nil
+}
+
+func (h *xlsDataHandler) dateStyleFlags() (dateStyleFlags, error) {
+	flags := dateStyleFlags{flags: make([]byte, 0, len(h.xfFormats))}
+	for _, format := range h.xfFormats {
+		custom, isCustom := h.customFormats[format]
+		if !isCustom {
+			custom = isBuiltinDateFormat(int(format))
+		}
+		if err := flags.add(custom); err != nil {
+			return flags, err
+		}
+	}
+	return flags, nil
+}
+
+func (c *compoundFile) runPass(offset int64, handler biffHandler, budget *readBudget) error {
+	reader := newBiffReader(handler, offset)
+	err := c.readStream(offset, budget, func(chunk []byte) error {
+		if err := reader.write(chunk); err != nil {
+			return err
+		}
+		if handler.finished() {
+			return errStreamDone
+		}
+		return nil
+	})
+	if errors.Is(err, errStreamDone) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := reader.end(); err != nil {
+		return err
+	}
+	return badXLS("The Workbook stream ends before the end of the workbook globals.")
+}
+
+func (c *compoundFile) readGlobals(budget *readBudget) (xlsGlobals, error) {
+	handler := &xlsOpenHandler{globals: xlsGlobals{dataOffset: -1}}
+	if err := c.runPass(0, handler, budget); err != nil {
+		return xlsGlobals{}, err
+	}
+	return handler.globals, nil
+}
+
+func (c *compoundFile) loadGlobalsData(globals xlsGlobals, maxSharedStringBytes int64, budget *readBudget) (*xlsGlobalsData, error) {
+	if globals.dataOffset == -1 {
+		return &xlsGlobalsData{}, nil
+	}
+	handler := newXlsDataHandler(maxSharedStringBytes)
+	if err := c.runPass(globals.dataOffset, handler, budget); err != nil {
+		return nil, err
+	}
+	if handler.strings != nil {
+		handler.strings.finish()
+	}
+	flags, err := handler.dateStyleFlags()
+	if err != nil {
+		return nil, err
+	}
+	return &xlsGlobalsData{strings: handler.strings, dateStyles: flags}, nil
+}

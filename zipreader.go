@@ -27,8 +27,6 @@ const (
 	notZipMessage         = "The file is not a zip file. An .xlsx file is a zip file."
 )
 
-var compoundFileMagic = [8]byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1}
-
 type zipEntry struct {
 	name           string
 	method         uint16
@@ -175,9 +173,6 @@ func openZipArchive(source io.ReaderAt, size int64) (*zipArchive, error) {
 	var head [8]byte
 	if err := readAtFull(source, 0, head[:]); err != nil {
 		return nil, err
-	}
-	if head == compoundFileMagic {
-		return nil, readError(CodeEncrypted, "The file is encrypted or is an .xls file. The reader opens only .xlsx files without a password.")
 	}
 	if head[0] != 'P' || head[1] != 'K' {
 		return nil, readError(CodeNotZip, notZipMessage)

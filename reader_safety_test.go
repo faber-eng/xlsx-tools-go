@@ -33,9 +33,9 @@ func TestFileThatIsNotAZip(t *testing.T) {
 	expectFailure(t, append([]byte("PK"), make([]byte, 100)...), ReadOptions{}, CodeNotZip, "")
 }
 
-func TestXlsAndEncryptedFile(t *testing.T) {
+func TestDamagedCompoundFileHeader(t *testing.T) {
 	header := append([]byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1}, make([]byte, 600)...)
-	expectFailure(t, header, ReadOptions{}, CodeEncrypted, "The file is encrypted or is an .xls file")
+	expectFailure(t, header, ReadOptions{}, CodeBadXLS, "The compound file header is not valid")
 }
 
 func TestMissingFile(t *testing.T) {
@@ -485,5 +485,13 @@ func TestNoGoroutinesRemainAfterReads(t *testing.T) {
 	}
 	if after := runtime.NumGoroutine(); after > before {
 		t.Errorf("goroutines: %d before, %d after", before, after)
+	}
+}
+
+func TestNegativeSourceSizeIsNotAWorkbook(t *testing.T) {
+	_, err := OpenWorkbookReader(bytes.NewReader(nil), -1)
+	var failure *ReadError
+	if !errors.As(err, &failure) || failure.Code != CodeNotZip {
+		t.Errorf("got %v", err)
 	}
 }
