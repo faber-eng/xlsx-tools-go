@@ -64,6 +64,7 @@ func (w *Workbook) readXLSRows(options ReadOptions, yield func(ReadRow, error) b
 		location = time.Local
 	}
 	conversion := rowConversion{
+		textLimit: w.text,
 		strings:   data.strings,
 		date1904:  book.globals.date1904,
 		location:  location,
@@ -74,12 +75,10 @@ func (w *Workbook) readXLSRows(options ReadOptions, yield func(ReadRow, error) b
 		conversion.dateStyles = &data.dateStyles
 	}
 	offset := int64(book.globals.sheetOffsets[index])
-	if offset >= int64(book.file.workbook.size) {
-		return badXLS(fmt.Sprintf("The sheet %q starts at byte %d, outside the Workbook stream.", name, offset))
-	}
+	end := book.globals.sheetEnds[index]
 	handler := newXlsSheetRows(conversion, name)
 	reader := newBiffReader(handler, offset)
-	err = book.file.readStream(offset, book.budget, func(chunk []byte) error {
+	err = book.file.readStream(offset, end, book.budget, func(chunk []byte) error {
 		if err := reader.write(chunk); err != nil {
 			return err
 		}
@@ -93,6 +92,9 @@ func (w *Workbook) readXLSRows(options ReadOptions, yield func(ReadRow, error) b
 		return nil
 	case err != nil:
 		return err
+	}
+	if end < int64(book.file.workbook.size) {
+		return badXLS(fmt.Sprintf("The sheet %q runs past byte %d, where the next sheet starts.", name, end))
 	}
 	if err := reader.end(); err != nil {
 		return err

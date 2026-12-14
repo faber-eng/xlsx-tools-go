@@ -626,9 +626,10 @@ func (c *compoundFile) readMini() ([]byte, error) {
 	return data, nil
 }
 
-func (c *compoundFile) readStream(offset int64, budget *readBudget, deliver func(chunk []byte) error) error {
+func (c *compoundFile) readStream(offset, end int64, budget *readBudget, deliver func(chunk []byte) error) error {
 	stream := c.workbook
-	if offset >= int64(stream.size) {
+	limit := min(end, int64(stream.size))
+	if offset >= limit {
 		return nil
 	}
 	if c.closed != nil && c.closed.Load() {
@@ -639,7 +640,7 @@ func (c *compoundFile) readStream(offset int64, budget *readBudget, deliver func
 		if err != nil {
 			return err
 		}
-		piece := data[offset:]
+		piece := data[offset:limit]
 		if err := budget.spend(len(piece)); err != nil {
 			return err
 		}
@@ -652,7 +653,7 @@ func (c *compoundFile) readStream(offset int64, budget *readBudget, deliver func
 	}
 	maxRunSectors := max(1, readBlockBytes/sectorSize)
 	index := offset / sectorSize
-	remaining := int64(stream.size) - index*sectorSize
+	remaining := limit - index*sectorSize
 	intra := offset - index*sectorSize
 	var block []byte
 	for remaining > 0 {

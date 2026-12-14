@@ -36,7 +36,7 @@ func patternOf(length int) []byte {
 func readWorkbookStream(t testing.TB, file *compoundFile, offset int64) []byte {
 	t.Helper()
 	var result []byte
-	err := file.readStream(offset, nil, func(chunk []byte) error {
+	err := file.readStream(offset, int64(file.workbook.size), nil, func(chunk []byte) error {
 		result = append(result, chunk...)
 		return nil
 	})
@@ -149,7 +149,7 @@ func TestFileSourceKeepsOneHandleAndStopsAfterClose(t *testing.T) {
 		t.Error("bytes differ")
 	}
 	workbook.Close()
-	err = workbook.xls.file.readStream(0, nil, func([]byte) error { return nil })
+	err = workbook.xls.file.readStream(0, int64(workbook.xls.file.workbook.size), nil, func([]byte) error { return nil })
 	var failure *ReadError
 	if !errors.As(err, &failure) || failure.Code != CodeClosed {
 		t.Errorf("read after close: %v", err)

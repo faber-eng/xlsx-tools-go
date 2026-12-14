@@ -1,9 +1,11 @@
 package xlsx
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 const (
@@ -16,6 +18,8 @@ type xlsGlobals struct {
 	sheets       []SheetInfo
 	sheetOffsets []uint32
 	sheetKinds   []byte
+	sheetEnds    []int64
+	globalsEnd   int64
 	date1904     bool
 	dataOffset   int64
 }
@@ -80,6 +84,9 @@ func (h *xlsOpenHandler) record(id uint16, body []byte, streamOffset int64) erro
 		return h.enter(streamOffset)
 	case id == recEOF:
 		h.leave()
+		if h.complete {
+			h.globals.globalsEnd = streamOffset + 4 + int64(len(body))
+		}
 	case h.depth == 1:
 		return h.globalRecord(id, body, streamOffset)
 	}
@@ -259,7 +266,7 @@ func (h *xlsDataHandler) dateStyleFlags() (dateStyleFlags, error) {
 
 func (c *compoundFile) runPass(offset int64, handler biffHandler, budget *readBudget) error {
 	reader := newBiffReader(handler, offset)
-	err := c.readStream(offset, budget, func(chunk []byte) error {
+	err := c.readStream(offset, int64(c.workbook.size), budget, func(chunk []byte) error {
 		if err := reader.write(chunk); err != nil {
 			return err
 		}
@@ -285,7 +292,43 @@ func (c *compoundFile) readGlobals(budget *readBudget) (xlsGlobals, error) {
 	if err := c.runPass(0, handler, budget); err != nil {
 		return xlsGlobals{}, err
 	}
-	return handler.globals, nil
+	globals := handler.globals
+	if err := c.assignSheetRanges(&globals); err != nil {
+		return xlsGlobals{}, err
+	}
+	return globals, nil
+}
+
+func (c *compoundFile) assignSheetRanges(globals *xlsGlobals) error {
+	streamSize := int64(c.workbook.size)
+	count := len(globals.sheets)
+	order := make([]int, count)
+	for index := range count {
+		offset := int64(globals.sheetOffsets[index])
+		if offset >= streamSize {
+			return badXLS(fmt.Sprintf("The sheet %q starts at byte %d, outside the Workbook stream.", globals.sheets[index].Name, offset))
+		}
+		if offset < globals.globalsEnd {
+			return badXLS(fmt.Sprintf("The sheet %q starts at byte %d, inside the workbook globals (they end at byte %d).", globals.sheets[index].Name, offset, globals.globalsEnd))
+		}
+		order[index] = index
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(globals.sheetOffsets[a], globals.sheetOffsets[b])
+	})
+	globals.sheetEnds = make([]int64, count)
+	for position, index := range order {
+		if position+1 == count {
+			globals.sheetEnds[index] = streamSize
+			continue
+		}
+		next := order[position+1]
+		if globals.sheetOffsets[next] == globals.sheetOffsets[index] {
+			return badXLS(fmt.Sprintf("The sheets %q and %q start at the same byte %d of the Workbook stream.", globals.sheets[index].Name, globals.sheets[next].Name, globals.sheetOffsets[index]))
+		}
+		globals.sheetEnds[index] = int64(globals.sheetOffsets[next])
+	}
+	return nil
 }
 
 func (c *compoundFile) loadGlobalsData(globals xlsGlobals, maxSharedStringBytes int64, budget *readBudget) (*xlsGlobalsData, error) {
