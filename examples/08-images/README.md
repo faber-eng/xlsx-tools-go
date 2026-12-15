@@ -19,4 +19,4 @@ Output: `examples/output/08-images.xlsx`
 
 `ImageBytes` takes the bytes. `ImageFile` takes a file path. `ImageReader` takes an `io.Reader`. `ImageDataURI` takes a `data:image/...;base64,` text. The writer reads PNG, JPEG and GIF files. It refuses WebP, BMP, TIFF and SVG.
 
-Previous: [07-numbers-and-dates](../07-numbers-and-dates/README.md). Back to [all examples](../README.md)
+Previous: [07-numbers-and-dates](../07-numbers-and-dates/README.md). Next: [09-charts](../09-charts/README.md). Back to [all examples](../README.md)

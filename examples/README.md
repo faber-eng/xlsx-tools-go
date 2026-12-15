@@ -30,6 +30,7 @@ The examples import the package with `xlsx "github.com/faber-eng/xlsx-tools-go"`
 | [06-multiple-sheets](06-multiple-sheets/README.md) | More than one sheet. Tab order. Split large data into sheets. |
 | [07-numbers-and-dates](07-numbers-and-dates/README.md) | Number, date and true/false columns with Excel formats. |
 | [08-images](08-images/README.md) | Pictures in cells and a logo on the sheet. |
+| [09-charts](09-charts/README.md) | Column, line and pie charts, also on a summary sheet. |
 
 ## The sample data
 
