@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.11.0 (2026-12-15)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.21.0. The output of files without charts is the same as before, byte for byte, also for files with pictures.
+
+### Added
+
+- Charts. `(*Writer).AddChart(cell, chart)` puts a column, bar, line or pie chart with a fixed size on the open sheet. The chart reads the cells of a data sheet, so it needs no extra memory for the rows. See [Charts](README.md#charts).
+- Series data: a column letter (`Values: "B"`, all data rows, resolved when the sheet closes), a range of one column or one row (`Values: "B2:B13"`) or a `WriteObjects` key (`Key: "revenue"`). The name of a series is its header cell, or `Name`.
+- The fields of `Chart`: `Grouping`, `Width`, `Height`, `OffsetX`, `OffsetY`, `DataSheet`, `Categories`, `CategoriesKey`, `Title`, `XAxisTitle`, `YAxisTitle`, `Legend`, `DataLabels` (`LabelsPercent` for pie), `NumberFormat`, `NoGridlines`, `NoMarkers` and `Color` for each series. A series without a color gets the Office palette in order.
+- A chart on a summary sheet can read a data sheet that is already complete. Write the data sheet first. Then call `AddSheet("Summary", xlsx.AtPosition(0))`.
+- The error type `*ChartError` with the codes `CodeBadRange`, `CodeBadSheet`, `CodeBadOption`, `CodeTooManySeries` and `CodeTooManyCharts`. A sheet holds 64 charts, a workbook 4,096, and a chart 255 series.
+- The writer builds every range from numbers that it parsed. No text of a caller goes into a formula element. The writer quotes and escapes sheet names.
+- The file has no cached chart values. Excel, LibreOffice and Google Sheets read the cells. macOS Quick Look and Numbers show an empty chart.
+- Pictures and charts of one sheet share one drawing part. A workbook with charts and no pictures makes no picture store, and `Result.Images` is 0.
+- Example `09-charts`, and the benchmark `bench/charts`. 1,000,000 rows with and without 4 charts take the same time (median of 9 runs: 2.135 s and 2.156 s).
+- 54 conformance cases `chart-*`. They compare each part of the file with the npm package 0.21.0, byte for byte. `TestChartRangeVerdictsMatchNpm` compares the verdicts of the range parser for 29,681 inputs. `FuzzChartRange` ran for 3 minutes with 4.4 million inputs and no failure.
+- `conformance/excel/check-charts.ps1` opens the files in Excel through COM. It checks that Excel opens each file without a recovery step, and it checks the chart type and the number of points. All 10 files of the Go writer pass. The script does not run with `go test`.
+
+### Fixed
+
+- A sheet name could hold a control character, an invalid UTF-8 byte, U+FFFE or U+FFFF. The XML writer removes these characters. Thus two sheets could get the same name, and Excel could not open the file. Also, a chart could point at the wrong sheet. This error is older than charts. `AddSheet` and `Options.SheetName` now refuse such a name with an error. The npm package 0.21.0 has the same fix.
+- The check of the 20,000 entry budget ran only for a workbook with pictures. A workbook with charts and no pictures could get more entries than the reader of this library opens. The writer now checks the budget at each new sheet and fails with a `*WorkbookLimitError` before it writes a file that its own reader refuses.
+
+### Changed
+
+- A workbook without charts does not change. The output is byte for byte the same as in 0.10.0. A test pins the hashes.
+- The anchors of a sheet go to a temporary folder named `xlsx-tools-drawings-*` in `TempDir`, not to the folder of the picture store. The writer removes the folder at the end and on `Abort`.
+- The conformance tests use the npm package 0.21.0. The older cases give the same files as before.
+
+### Differences from the npm package
+
+- A caller sets `Values` or `Key` for a series, not both. An empty string means "not set". A size of 0 means "not set". npm refuses `width: 0`.
+- `NoGridlines` and `NoMarkers` replace `gridlines` and `markers`, so that the zero value is the default.
+- `Categories` and `CategoriesKey` are two fields.
+- `ChartError.Error()` starts with `xlsx: `. The `Message` field has the npm text.
+- The compressed bytes of the parts differ from npm, because the deflate code differs. The parts are the same after the unzip.
+
 ## 0.10.0 (2026-12-15)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.20.1. The output of files without pictures is the same as before, byte for byte.
