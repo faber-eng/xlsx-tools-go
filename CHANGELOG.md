@@ -45,7 +45,7 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.20.1. The outpu
 
 ## 0.9.0 (2026-12-14)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.19.0. The output of files without the new functions is the same as before.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.19.2. The output of files without the new functions is the same as before.
 
 ### Added
 
