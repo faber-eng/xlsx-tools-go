@@ -1,0 +1,315 @@
+package xlsx
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+const (
+	emuPerPixel          = 9525
+	imagePadding         = 2
+	pointsPerPixel       = 0.75
+	defaultColumnPixels  = 64
+	twipsPerPixel        = 15
+	drawingBufferLength  = 64 * 1024
+	lastAnchorColumn     = 16383
+	lastAnchorRow        = 1048575
+	drawingContentType   = "application/vnd.openxmlformats-officedocument.drawing+xml"
+	drawingElement       = `<drawing r:id="rId1"/>`
+	drawingHeader        = xmlDeclaration + `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="` + relationshipNamespace + `">`
+	drawingFooter        = "</xdr:wsDr>"
+	relationshipsOpening = xmlDeclaration + `<Relationships xmlns="` + packageRelationshipNS + `">`
+)
+
+type pixelSize struct {
+	width  int
+	height int
+}
+
+func columnPixels(width float64) int {
+	if width == 0 {
+		return defaultColumnPixels
+	}
+	return int((int64(math.Round(width*256)) + 18) * 7 / 256)
+}
+
+func widthAt(widths []float64, column int) float64 {
+	if column < len(widths) {
+		return widths[column]
+	}
+	return 0
+}
+
+func spanPixels(widths []float64, firstColumn, count int) int {
+	total := 0
+	for offset := 0; offset < count; offset++ {
+		total += columnPixels(widthAt(widths, firstColumn+offset))
+	}
+	return total
+}
+
+func rowPixels(heightPoints float64) int {
+	return int(math.Floor(math.Round(heightPoints*20) / twipsPerPixel))
+}
+
+func requestedSize(naturalWidth, naturalHeight, width, height int) pixelSize {
+	switch {
+	case width != 0 && height != 0:
+		return pixelSize{width, height}
+	case width != 0:
+		return pixelSize{width, max(1, naturalHeight*width/naturalWidth)}
+	case height != 0:
+		return pixelSize{max(1, naturalWidth*height/naturalHeight), height}
+	}
+	return pixelSize{naturalWidth, naturalHeight}
+}
+
+func fitWidth(width, height, boxWidth int) pixelSize {
+	if width <= boxWidth {
+		return pixelSize{width, height}
+	}
+	return pixelSize{boxWidth, max(1, height*boxWidth/width)}
+}
+
+func fitBox(width, height, boxWidth, boxHeight int) pixelSize {
+	if width <= boxWidth && height <= boxHeight {
+		return pixelSize{width, height}
+	}
+	if width*boxHeight > height*boxWidth {
+		return pixelSize{boxWidth, max(1, height*boxWidth/width)}
+	}
+	return pixelSize{max(1, width*boxHeight/height), boxHeight}
+}
+
+type anchorAlign uint8
+
+const (
+	alignStart anchorAlign = iota
+	alignMiddle
+	alignEnd
+)
+
+func alignedOffset(space int, align anchorAlign) int {
+	switch align {
+	case alignStart:
+		return 0
+	case alignEnd:
+		return space
+	}
+	return space / 2
+}
+
+func locateColumn(widths []float64, firstColumn, offset int) (column, columnOffset int) {
+	column = firstColumn
+	remaining := offset
+	pixels := columnPixels(widthAt(widths, column))
+	for remaining >= pixels && column < lastAnchorColumn {
+		remaining -= pixels
+		column++
+		pixels = columnPixels(widthAt(widths, column))
+	}
+	if remaining >= pixels {
+		remaining = max(0, pixels-1)
+	}
+	return column, remaining
+}
+
+func appendAnchorPoint(dst []byte, tag string, column, columnOffset, row, rowOffset int) []byte {
+	dst = append(dst, "<xdr:"...)
+	dst = append(dst, tag...)
+	dst = append(dst, "><xdr:col>"...)
+	dst = strconv.AppendInt(dst, int64(column), 10)
+	dst = append(dst, "</xdr:col><xdr:colOff>"...)
+	dst = strconv.AppendInt(dst, int64(columnOffset)*emuPerPixel, 10)
+	dst = append(dst, "</xdr:colOff><xdr:row>"...)
+	dst = strconv.AppendInt(dst, int64(row), 10)
+	dst = append(dst, "</xdr:row><xdr:rowOff>"...)
+	dst = strconv.AppendInt(dst, int64(rowOffset)*emuPerPixel, 10)
+	dst = append(dst, "</xdr:rowOff></xdr:"...)
+	dst = append(dst, tag...)
+	return append(dst, '>')
+}
+
+func appendPictureXML(dst []byte, id, relationshipID int, alt string, size pixelSize) []byte {
+	dst = append(dst, `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="`...)
+	dst = strconv.AppendInt(dst, int64(id), 10)
+	dst = append(dst, `" name="Picture `...)
+	dst = strconv.AppendInt(dst, int64(id-1), 10)
+	dst = append(dst, '"')
+	if alt != "" {
+		dst = append(dst, ` descr="`...)
+		dst = appendEscapedXML(dst, capAltText(alt))
+		dst = append(dst, '"')
+	}
+	dst = append(dst, `/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId`...)
+	dst = strconv.AppendInt(dst, int64(relationshipID), 10)
+	dst = append(dst, `"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="`...)
+	dst = strconv.AppendInt(dst, int64(size.width)*emuPerPixel, 10)
+	dst = append(dst, `" cy="`...)
+	dst = strconv.AppendInt(dst, int64(size.height)*emuPerPixel, 10)
+	return append(dst, `"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>`...)
+}
+
+func appendCellAnchor(dst []byte, id, relationshipID int, alt string, widths []float64, column, row, x, y int, size pixelSize) []byte {
+	fromColumn, fromOffset := locateColumn(widths, column, x)
+	toColumn, toOffset := locateColumn(widths, column, x+size.width)
+	dst = append(dst, `<xdr:twoCellAnchor editAs="twoCell">`...)
+	dst = appendAnchorPoint(dst, "from", fromColumn, fromOffset, row, y)
+	dst = appendAnchorPoint(dst, "to", toColumn, toOffset, row, y+size.height)
+	dst = appendPictureXML(dst, id, relationshipID, alt, size)
+	return append(dst, `<xdr:clientData/></xdr:twoCellAnchor>`...)
+}
+
+func appendFixedAnchor(dst []byte, id, relationshipID int, alt string, column, row, offsetX, offsetY int, size pixelSize) []byte {
+	dst = append(dst, `<xdr:oneCellAnchor>`...)
+	dst = appendAnchorPoint(dst, "from", min(column, lastAnchorColumn), offsetX, min(row, lastAnchorRow), offsetY)
+	dst = append(dst, `<xdr:ext cx="`...)
+	dst = strconv.AppendInt(dst, int64(size.width)*emuPerPixel, 10)
+	dst = append(dst, `" cy="`...)
+	dst = strconv.AppendInt(dst, int64(size.height)*emuPerPixel, 10)
+	dst = append(dst, `"/>`...)
+	dst = appendPictureXML(dst, id, relationshipID, alt, size)
+	return append(dst, `<xdr:clientData/></xdr:oneCellAnchor>`...)
+}
+
+type drawingSheet struct {
+	store            *imageStore
+	name             string
+	shapeCount       int
+	relationshipIDs  map[int]int
+	relationshipList []int
+	pending          []byte
+	file             *os.File
+	path             string
+}
+
+func newDrawingSheet(store *imageStore, name string) *drawingSheet {
+	return &drawingSheet{store: store, name: name, relationshipIDs: make(map[int]int)}
+}
+
+func (d *drawingSheet) nextShapeID() int {
+	d.shapeCount++
+	return d.shapeCount + 1
+}
+
+func (d *drawingSheet) relationshipID(media int) int {
+	if id, found := d.relationshipIDs[media]; found {
+		return id
+	}
+	id := len(d.relationshipIDs) + 1
+	d.relationshipIDs[media] = id
+	d.relationshipList = append(d.relationshipList, media)
+	return id
+}
+
+func (d *drawingSheet) flushWhenFull() error {
+	if len(d.pending) >= drawingBufferLength {
+		return d.flush()
+	}
+	return nil
+}
+
+func (d *drawingSheet) flush() error {
+	if len(d.pending) == 0 {
+		return nil
+	}
+	if d.file == nil {
+		directory, err := d.store.workDirectory()
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(directory, d.name)
+		file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return fmt.Errorf("xlsx: cannot open the temporary file of the anchors: %w", err)
+		}
+		d.file = file
+		d.path = path
+	}
+	if err := d.store.assertActive(); err != nil {
+		return err
+	}
+	if _, err := d.file.Write(d.pending); err != nil {
+		return err
+	}
+	d.pending = d.pending[:0]
+	return nil
+}
+
+func (d *drawingSheet) writeTo(output io.Writer) error {
+	if d.file == nil {
+		if _, err := io.WriteString(output, drawingHeader); err != nil {
+			return err
+		}
+		if _, err := output.Write(d.pending); err != nil {
+			return err
+		}
+		_, err := io.WriteString(output, drawingFooter)
+		return err
+	}
+	if err := d.flush(); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(output, drawingHeader); err != nil {
+		return err
+	}
+	block := make([]byte, drawingBufferLength)
+	var position int64
+	for {
+		read, err := d.file.ReadAt(block, position)
+		if read > 0 {
+			if _, writeErr := output.Write(block[:read]); writeErr != nil {
+				return writeErr
+			}
+			position += int64(read)
+		}
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(output, drawingFooter)
+	return err
+}
+
+func (d *drawingSheet) close() error {
+	var closeErr, removeErr error
+	if d.file != nil {
+		closeErr = d.file.Close()
+		d.file = nil
+	}
+	if d.path != "" {
+		removeErr = os.Remove(d.path)
+		if errors.Is(removeErr, os.ErrNotExist) {
+			removeErr = nil
+		}
+		d.path = ""
+	}
+	d.pending = nil
+	return errors.Join(closeErr, removeErr)
+}
+
+func sheetRelationshipsXML(drawingNumber int) string {
+	return relationshipsOpening +
+		`<Relationship Id="rId1" Type="` + relationshipNamespace + `/drawing" Target="../drawings/drawing` + strconv.Itoa(drawingNumber) + `.xml"/>` +
+		`</Relationships>`
+}
+
+func (d *drawingSheet) relationshipsXML(mediaName func(media int) string) string {
+	items := make([]byte, 0, len(d.relationshipList)*128)
+	for _, media := range d.relationshipList {
+		items = append(items, `<Relationship Id="rId`...)
+		items = strconv.AppendInt(items, int64(d.relationshipIDs[media]), 10)
+		items = append(items, `" Type="`+relationshipNamespace+`/image" Target="../media/`...)
+		items = append(items, mediaName(media)...)
+		items = append(items, `"/>`...)
+	}
+	return relationshipsOpening + string(items) + `</Relationships>`
+}

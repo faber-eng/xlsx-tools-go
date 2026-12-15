@@ -31,4 +31,4 @@ You can also give typed values to the writer. Use `WriteRows` with `xlsx.Number`
 
 A value that does not match the column type stays text. For example, `n/a` in a number column stays `n/a`. The export does not fail.
 
-Previous: [06-multiple-sheets](../06-multiple-sheets/README.md). Back to [all examples](../README.md)
+Previous: [06-multiple-sheets](../06-multiple-sheets/README.md). Next: [08-images](../08-images/README.md). Back to [all examples](../README.md)

@@ -78,6 +78,7 @@ type gridCell struct {
 	listFormula string
 	listLastRow int
 	omitted     bool
+	image       *placedImage
 }
 
 func emptyCell(style Style) gridCell {
