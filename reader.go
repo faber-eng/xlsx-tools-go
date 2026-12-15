@@ -56,6 +56,7 @@ type ReadOptions struct {
 	NoTypes              bool
 	MaxSharedStringBytes int64
 	HeaderRow            int
+	Formulas             bool
 }
 
 type ReadRow struct {
@@ -573,6 +574,11 @@ func (w *Workbook) loadStyles() (*dateStyleFlags, error) {
 	return w.styles, nil
 }
 
+func (o ReadOptions) withoutFormulas() ReadOptions {
+	o.Formulas = false
+	return o
+}
+
 func (o ReadOptions) sharedStringLimit() (int64, error) {
 	if o.MaxSharedStringBytes < 0 {
 		return 0, errors.New("xlsx: MaxSharedStringBytes must be 0 or more")
@@ -635,6 +641,7 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 		date1904:   w.date1904,
 		location:   location,
 		blankRows:  options.BlankRows,
+		formulas:   options.Formulas,
 		yield:      yield,
 	})
 	return handler, entry, part, nil
@@ -793,6 +800,8 @@ func headerText(value Value) string {
 		return "false"
 	case ValueDate:
 		return value.moment.UTC().Format("2006-01-02T15:04:05.000Z")
+	case ValueFormula:
+		return headerText(value.formula.Result)
 	}
 	return ""
 }

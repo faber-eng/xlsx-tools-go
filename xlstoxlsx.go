@@ -80,7 +80,7 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 		return Result{}, abortDestination(dst, err)
 	}
 	target := newXlsxTarget(dst, writerOptions, overflow)
-	readOptions := options.ReadOptions
+	readOptions := options.ReadOptions.withoutFormulas()
 	readOptions.Sheet = SheetByIndex(index)
 	readOptions.Location = location
 	readOptions.BlankRows = false

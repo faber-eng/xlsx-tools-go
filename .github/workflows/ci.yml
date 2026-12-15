@@ -10,10 +10,17 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Go ${{ matrix.go }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
         go: ['1.26', '1.27']
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -25,8 +32,10 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Vet 32-bit
+        if: runner.os == 'Linux'
         run: GOARCH=386 go vet ./...
       - name: Build 32-bit
+        if: runner.os == 'Linux'
         run: GOARCH=386 go build ./...
       - name: Tidy
         run: go mod tidy -diff

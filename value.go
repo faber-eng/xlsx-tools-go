@@ -10,14 +10,16 @@ const (
 	ValueNumber
 	ValueBoolean
 	ValueDate
+	ValueFormula
 )
 
 type Value struct {
-	kind   ValueKind
-	text   string
-	number float64
-	flag   bool
-	moment time.Time
+	kind    ValueKind
+	flag    bool
+	text    string
+	number  float64
+	moment  time.Time
+	formula *FormulaValue
 }
 
 func Empty() Value {
@@ -66,4 +68,11 @@ func (v Value) AsBool() (bool, bool) {
 
 func (v Value) AsTime() (time.Time, bool) {
 	return v.moment, v.kind == ValueDate
+}
+
+func (v Value) AsFormula() (FormulaValue, bool) {
+	if v.kind != ValueFormula {
+		return FormulaValue{}, false
+	}
+	return *v.formula, true
 }

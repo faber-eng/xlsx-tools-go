@@ -1,0 +1,1 @@
+<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Sheet1"><Table><Row><Cell ss:Formula="=&quot;k&quot;"><Data ss:Type="String">key</Data></Cell></Row><Row><Cell ss:Formula="=R[-1]C"><Data ss:Type="Number">7</Data></Cell></Row></Table></Worksheet></Workbook>

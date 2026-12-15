@@ -9,10 +9,11 @@
     "generate:xls": "node xls.mjs",
     "generate:text": "node text.mjs",
     "generate:image-header": "node image-header.mjs",
-    "generate:chart-range": "node chart-range.mjs"
+    "generate:chart-range": "node chart-range.mjs",
+    "generate:formulas": "node formulas.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.21.1",
+    "@faber-eng/xlsx-tools": "0.22.1",
     "fflate": "^0.8.2"
   }
 }

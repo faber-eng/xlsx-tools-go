@@ -1,0 +1,625 @@
+<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>xlsx-tools</Author>
+  <LastAuthor>Rizqy Eka Putra R</LastAuthor>
+  <Created>2026-12-15T11:10:52Z</Created>
+  <LastSaved>2026-12-15T11:10:56Z</LastSaved>
+  <Version>16.00</Version>
+ </DocumentProperties>
+ <OfficeDocumentSettings xmlns="urn:schemas-microsoft-com:office:office">
+  <AllowPNG/>
+ </OfficeDocumentSettings>
+ <ExcelWorkbook xmlns="urn:schemas-microsoft-com:office:excel">
+  <WindowHeight>14565</WindowHeight>
+  <WindowWidth>28800</WindowWidth>
+  <WindowTopX>32767</WindowTopX>
+  <WindowTopY>32767</WindowTopY>
+  <ActiveSheet>7</ActiveSheet>
+  <ProtectStructure>False</ProtectStructure>
+  <ProtectWindows>False</ProtectWindows>
+ </ExcelWorkbook>
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal">
+   <Alignment ss:Vertical="Bottom"/>
+   <Borders/>
+   <Font ss:FontName="Calibri" x:Family="Swiss" ss:Size="11" ss:Color="#000000"/>
+   <Interior/>
+   <NumberFormat/>
+   <Protection/>
+  </Style>
+  <Style ss:ID="s62">
+   <NumberFormat ss:Format="Short Date"/>
+  </Style>
+ </Styles>
+ <Names>
+  <NamedRange ss:Name="RATE_NAME" ss:RefersTo="=Calc!R1C1"/>
+ </Names>
+ <Worksheet ss:Name="Calc">
+  <Table ss:ExpandedColumnCount="15" ss:ExpandedRowCount="10" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data><NamedCell ss:Name="RATE_NAME"/></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=SUM(R1C1:R10C1)"><Data ss:Type="Number">55</Data></Cell>
+    <Cell ss:Formula="='Other Sheet'!RC[-6]+1"><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=&quot;A1&quot;"><Data ss:Type="String">A1</Data></Cell>
+    <Cell ss:Formula="=#REF!+1"><Data ss:Type="Error">#REF!</Data></Cell>
+    <Cell ss:Formula="=TRUE"><Data ss:Type="Boolean">1</Data></Cell>
+    <Cell ss:Formula="=IFNA(NA(),0)"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:ArrayRange="RC:R[2]C" ss:Formula="=RC[-11]:R[2]C[-11]*2"><Data
+      ss:Type="Number">2</Data></Cell>
+    <Cell ss:ArrayRange="RC"
+     ss:Formula="=SUM(RC[-12]:R[2]C[-12]*RC[-11]:R[2]C[-11])"><Data
+      ss:Type="Number">28</Data></Cell>
+    <Cell ss:ArrayRange="RC:R[1]C[1]"
+     ss:Formula="=MMULT(RC[-13]:R[1]C[-12],RC[-13]:R[1]C[-12])"><Data
+      ss:Type="Number">5</Data></Cell>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=SUM(C[-5])"><Data ss:Type="Number">55</Data></Cell>
+    <Cell ss:Formula="=SUM('Other Sheet'!R[-1]C[-6]:R[1]C[-5])"><Data
+      ss:Type="Number">66</Data></Cell>
+    <Cell ss:Formula="=&quot;SUM(B1)&quot;&amp;R[-1]C[-7]"><Data ss:Type="String">SUM(B1)1</Data></Cell>
+    <Cell ss:Formula="=1/0"><Data ss:Type="Error">#DIV/0!</Data></Cell>
+    <Cell ss:Formula="=R[-1]C[-9]&gt;5"><Data ss:Type="Boolean">0</Data></Cell>
+    <Cell ss:Formula="=DAYS(R[1]C[-1],R[-1]C[-10])"><Data ss:Type="Number">45321</Data></Cell>
+    <Cell><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Index="14"><Data ss:Type="Number">10</Data></Cell>
+    <Cell><Data ss:Type="Number">20</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=SUM(C1)/COUNT(R[-2]C[-5]:R[7]C[-5])"><Data ss:Type="Number">5.5</Data></Cell>
+    <Cell ss:Formula="='Q1 ''24'!R[-2]C[-6]*2"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=INDIRECT(&quot;A&quot;&amp;1)"><Data ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=NA()"><Data ss:Type="Error">#N/A</Data></Cell>
+    <Cell ss:StyleID="s62" ss:Formula="=DATE(2024,1,31)"><Data ss:Type="DateTime">2024-01-31T00:00:00.000</Data></Cell>
+    <Cell ss:Formula="=STDEV.S(R[-2]C[-10]:R[7]C[-10])"><Data ss:Type="Number">3.0276503540974917</Data></Cell>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=SUM(R[16])"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:Formula="='Other Sheet'!R[-3]C[-6]"><Data ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=R[-3]C[-7]&amp;&quot; B2 $C$3 R1C1 Sheet1!A1&quot;"><Data
+      ss:Type="String">1 B2 $C$3 R1C1 Sheet1!A1</Data></Cell>
+    <Cell ss:Formula="=SQRT(-1)"><Data ss:Type="Error">#NUM!</Data></Cell>
+    <Cell ss:Formula="=&quot;&quot;"><Data ss:Type="String"></Data></Cell>
+    <Cell ss:Formula="=NUMBERVALUE(&quot;1.5&quot;,&quot;.&quot;)+CEILING.MATH(R[-3]C[-10])"><Data
+      ss:Type="Number">2.5</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC1+R1C[-1]"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="='Other Sheet'!R[-3]C[-6]"><Data
+      ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=IF(R[-4]C[-7]&gt;0,&quot;R1C1&quot;,&quot;x&quot;)"><Data
+      ss:Type="String">R1C1</Data></Cell>
+    <Cell ss:Formula="=VALUE(&quot;x&quot;)"><Data ss:Type="Error">#VALUE!</Data></Cell>
+    <Cell ss:Formula="=-R[-4]C[-9]%+2^3"><Data ss:Type="Number">7.99</Data></Cell>
+    <Cell ss:Formula="=IFERROR(1/0,0)"><Data ss:Type="Number">0</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="='Other Sheet'!R[-3]C[-6]"><Data
+      ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=LEN(&quot;&quot;&quot;A1&quot;&quot;&quot;)"><Data
+      ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=NoSuchName+1"><Data ss:Type="Error">#NAME?</Data></Cell>
+    <Cell ss:Formula="=RATE_NAME*2"><Data ss:Type="Number">2</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">14</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=SUM('Other Sheet'!R[-6])"><Data
+      ss:Type="Number">69</Data></Cell>
+    <Cell ss:Index="9" ss:Formula="=#REF!+1"><Data ss:Type="Error">#REF!</Data></Cell>
+    <Cell ss:Formula="=SUM(R[-6]C[-9]:R[-4]C[-9] R[-5]C[-9]:R[-3]C[-9])"><Data
+      ss:Type="Number">5</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">16</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=SUM('Other Sheet'!C[-6])"><Data
+      ss:Type="Number">6</Data></Cell>
+    <Cell ss:Index="9" ss:Formula="=SUM(#REF!)"><Data ss:Type="Error">#REF!</Data></Cell>
+    <Cell ss:Formula="=SUM((R[-7]C[-9],R[-5]C[-9],R[-3]C[-9]))"><Data
+      ss:Type="Number">9</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=SUM('Calc:Q1 ''24'!R[-8]C[-6])"><Data
+      ss:Type="Number">7</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">20</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Other Sheet">
+  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="5" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=Calc!RC[-3]+Calc!RC[-2]"><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=SUM(Calc!RC[-4]:R[9]C[-4])"><Data ss:Type="Number">55</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell><Data ss:Type="Number">20</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=Calc!R[-1]C[-3]*R[-1]C[-3]"><Data
+      ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=SUM(Calc!R1C1:R10C1)"><Data ss:Type="Number">55</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell><Data ss:Type="Number">30</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=Calc!R[-1]C[-3]*R[-1]C[-3]"><Data
+      ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="='Q1 ''24'!R[-2]C[-4]"><Data ss:Type="Number">5</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="4" ss:Formula="=Calc!R[-1]C[-3]*R[-1]C[-3]"><Data
+      ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-3]C[-4]&amp;&quot;!&quot;"><Data ss:Type="String">1!</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="4" ss:Formula="=Calc!R[-1]C[-3]*R[-1]C[-3]"><Data
+      ss:Type="Number">0</Data></Cell>
+    <Cell ss:Formula="=SUM(Calc!R[-4]:R[-3])"><Data ss:Type="Error">#REF!</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Q1 '24">
+  <Table ss:ExpandedColumnCount="2" ss:ExpandedRowCount="4" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">6</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="2" ss:Formula="=RC[-1]+1"><Data ss:Type="Number">1</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="2" ss:Formula="=RC[-1]+1"><Data ss:Type="Number">1</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="2" ss:Formula="=RC[-1]+1"><Data ss:Type="Number">1</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Sorted">
+  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="13" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="String">key</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">36</Data></Cell>
+    <Cell ss:Formula="=Calc!R[10]C[-2]+RC[-3]"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">48</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">22</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">33</Data></Cell>
+    <Cell ss:Formula="=Calc!R[10]C[-2]+RC[-3]"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">47</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">20</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">30</Data></Cell>
+    <Cell ss:Formula="=Calc!R[7]C[-2]+RC[-3]"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">46</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">27</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-1]C[-2]+RC[-3]"><Data ss:Type="Number">17</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">45</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">16</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Formula="=Calc!R[1]C[-2]+RC[-3]"><Data ss:Type="Number">22</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">44</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">14</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">21</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-5]C[-2]+RC[-3]"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">43</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Formula="=Calc!R[1]C[-2]+RC[-3]"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">42</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">15</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-3]C[-2]+RC[-3]"><Data ss:Type="Number">17</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">41</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=Calc!RC[-2]+RC[-3]"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">40</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-8]C[-2]+RC[-3]"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">39</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-4]C[-2]+RC[-3]"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">38</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+RC[-2]"><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=Calc!R[-8]C[-2]+RC[-3]"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC1+R2C[-2]"><Data ss:Type="Number">37</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Tbl">
+  <Table ss:ExpandedColumnCount="6" ss:ExpandedRowCount="5" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="String">Item</Data></Cell>
+    <Cell><Data ss:Type="String">Qty</Data></Cell>
+    <Cell><Data ss:Type="String">Price</Data></Cell>
+    <Cell><Data ss:Type="String">Total</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=SUM(#REF!)"><Data ss:Type="Number">75</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">a</Data></Cell>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell><Data ss:Type="Number">2.5</Data></Cell>
+    <Cell ss:Formula="=#REF!*#REF!"><Data ss:Type="Number">2.5</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=SUM(#REF!)*2"><Data ss:Type="Number">20</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">b</Data></Cell>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=#REF!*#REF!"><Data ss:Type="Number">10</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">c</Data></Cell>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell><Data ss:Type="Number">7.5</Data></Cell>
+    <Cell ss:Formula="=#REF!*#REF!"><Data ss:Type="Number">22.5</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">d</Data></Cell>
+    <Cell><Data ss:Type="Number">4</Data></Cell>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=#REF!*#REF!"><Data ss:Type="Number">40</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Moved">
+  <Table ss:ExpandedColumnCount="6" ss:ExpandedRowCount="12" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">13</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">26</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">12-13</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">27</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">11-12</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">25</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">22</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">10-11</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">23</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">20</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">9-10</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">21</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">8-9</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">19</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">16</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">7-8</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">17</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">14</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">6-7</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">15</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">5-6</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">13</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">4-5</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">11</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">3-4</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">9</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">2-3</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">7</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-3]&amp;&quot;-&quot;&amp;RC[-2]"><Data ss:Type="String">1-2</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=RC[-3]+1"><Data ss:Type="Number">5</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Split">
+  <Table ss:ExpandedColumnCount="8" ss:ExpandedRowCount="12" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">24</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=R[6]C[-6]+1"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">36</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">4</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">14</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=R[6]C[-6]+1"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC[-7]"><Data ss:Type="Number">3</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">5</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">17</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">22</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=R[6]C[-6]+1"><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">612</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="2" ss:Formula="=RC[-1]+100"><Data ss:Type="Number">100</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">100</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">14</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">20</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">26</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">714</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">7</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">16</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">816</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">8</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String"></Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">9</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">18</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String"></Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">10</Data></Cell>
+    <Cell ss:Formula="=RC1+RC[-1]"><Data ss:Type="Number">20</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String"></Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">11</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">24</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">1224</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">12</Data></Cell>
+    <Cell ss:Formula="=RC[-1]+1"><Data ss:Type="Number">13</Data></Cell>
+    <Cell ss:Formula="=RC[-1]*2"><Data ss:Type="Number">26</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=RC[-6]&amp;RC[-5]"><Data ss:Type="String">1326</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="DataTable">
+  <Table ss:ExpandedColumnCount="3" ss:ExpandedRowCount="4" x:FullColumns="1"
+   x:FullRows="1" ss:DefaultRowHeight="15">
+   <Row>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell ss:Index="3" ss:Formula="=R[2]C[-2]"><Data ss:Type="Number">6</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell><Data ss:Type="Number">3</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Formula="=R[-2]C*R[-1]C"><Data ss:Type="Number">6</Data></Cell>
+    <Cell><Data ss:Type="Number">2</Data></Cell>
+    <Cell><Data ss:Type="Number">6</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="2"><Data ss:Type="Number">3</Data></Cell>
+    <Cell><Data ss:Type="Number">9</Data></Cell>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <PageSetup>
+    <Header x:Margin="0.3"/>
+    <Footer x:Margin="0.3"/>
+    <PageMargins x:Bottom="0.75" x:Left="0.7" x:Right="0.7" x:Top="0.75"/>
+   </PageSetup>
+   <Selected/>
+   <ProtectObjects>False</ProtectObjects>
+   <ProtectScenarios>False</ProtectScenarios>
+  </WorksheetOptions>
+  <DataTable xmlns="urn:schemas-microsoft-com:office:excel">
+   <Range>R2C3:R4C3</Range>
+   <ColumnInputCell>R1C1:R1C1</ColumnInputCell>
+  </DataTable>
+ </Worksheet>
+</Workbook>

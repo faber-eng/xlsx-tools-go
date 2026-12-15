@@ -823,11 +823,20 @@ func appendFormulaCell(xml []byte, cell *gridCell) []byte {
 		valueTag = `" t="b">`
 	case kindText:
 		valueTag = `" t="str">`
+		if cell.array != nil && cell.array.errorResult {
+			valueTag = `" t="e">`
+		}
 	default:
 		valueTag = `">`
 	}
 	xml = append(xml, valueTag...)
-	xml = append(xml, "<f>"...)
+	if cell.array != nil && cell.array.rangeText != "" {
+		xml = append(xml, `<f t="array" ref="`...)
+		xml = append(xml, cell.array.rangeText...)
+		xml = append(xml, `">`...)
+	} else {
+		xml = append(xml, "<f>"...)
+	}
 	xml = appendEscapedXML(xml, cell.formula)
 	xml = append(xml, "</f>"...)
 	switch {

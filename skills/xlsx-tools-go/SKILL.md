@@ -19,6 +19,7 @@ The library writes a styled `.xlsx` file in parts. Memory stays flat for any num
 | An .xlsx file to CSV or JSON | `XlsxToCSV`, `XlsxToJSON` |
 | An old .xls file to .xlsx | `XlsToXlsx` |
 | Read rows from a file | `ReadRows`, `ReadObjects`, `OpenWorkbook` |
+| Read the formula text of an .xlsx file | `ReadOptions{Formulas: true}` |
 | A picture in a cell or a logo on a sheet | `Cell.Image`, `AddImage` |
 | A column, bar, line or pie chart | `AddChart` |
 
@@ -199,7 +200,7 @@ func writeObjects(writer *xlsx.Writer, items []map[string]any) error {
 ```
 
 - Without columns, the keys of the first object are the columns, in alphabetical order.
-- Use `xlsx.Formula("B2*2").WithResult(xlsx.Number(2400))` and `xlsx.Link(url).WithText(xlsx.Text("Example"))` for formulas and links. A text such as `=1+1` stays data. A map or a slice becomes JSON text.
+- Use `xlsx.Formula("B2*2").WithResult(xlsx.Number(2400))` (add `.WithArray("C2:C4")` for an array formula) and `xlsx.Link(url).WithText(xlsx.Text("Example"))` for formulas and links. A text such as `=1+1` stays data. A map or a slice becomes JSON text.
 - `WriteObjectSeq` takes an `iter.Seq[map[string]any]`. `WriteSeq` takes an `iter.Seq[xlsx.Row]`.
 
 ## More than one sheet and the row limit
@@ -324,11 +325,33 @@ func describeReadError(err error) error {
 - Use `for row, err := range`. Do not collect all rows into one slice, because memory then grows with the file.
 - The reader finds the format from the first bytes, not from the file name. `workbook.Format()` is `"xlsx"`, `"xls"`, `"html"`, `"spreadsheetml"` or `"tsv"`.
 - A `ReadRow` has `Number` (the Excel row number, from 1) and `Values` (index 0 is column A, no trailing empty cells). A `ReadObject` has `Get(key)`, `Map()`, `Keys` and `Values`. Do not change `Keys`.
-- A formula cell gives its saved result. A date gives a `time.Time`. Set `ReadOptions.SerialDates` to get the number. Set `ReadOptions.Location` for the time zone.
+- A formula cell gives its saved result. With `ReadOptions{Formulas: true}`, an .xlsx or SpreadsheetML formula cell gives a `ValueFormula` value. See below. A date gives a `time.Time`. Set `ReadOptions.SerialDates` to get the number. Set `ReadOptions.Location` for the time zone.
 - **Always set the limits for files from users.** Without an option, there is no limit. The options are `WithMaxSourceBytes`, `WithMaxUncompressedBytes`, `WithMaxTextBytes` (or `WithMaxTextChars`) and `WithMaxCells`. They apply to a whole workbook, and they are the last arguments of `ReadRows`, `ReadObjects` and `OpenWorkbook`.
 - A read error is `*xlsx.ReadError`. Use `errors.As`. The field `Code` is one of `CodeNotZip`, `CodeBadZip`, `CodeBadXLS`, `CodeEncrypted`, `CodeMissingPart`, `CodeBadXML`, `CodeBadValue`, `CodeLimit`, `CodeUnsupported`, `CodeUnknownSheet`, `CodeClosed` and `CodeIO`.
 - `.xls` files are BIFF8 only. A sheet has 65,536 rows and 256 columns at most. A password file causes `CodeEncrypted`. Excel 5.0 and 95 files cause `CodeUnsupported`.
 - Comma-separated text causes `CodeUnsupported`. Use `CSVToXlsx` for it.
+
+### Read formulas
+
+```go
+for row, err := range xlsx.ReadRows("in.xlsx", xlsx.ReadOptions{Formulas: true}) {
+	if err != nil {
+		return err
+	}
+	for column, value := range row.Values {
+		if formula, ok := value.AsFormula(); ok {
+			fmt.Println(row.Number, column, formula.Formula, formula.Result.Kind(), formula.Array)
+		}
+	}
+}
+```
+
+- `AsFormula` gives a `FormulaValue` with `Formula` (A1 text, no leading `=`), `Result` (a `Value`) and `Array` (the range of an array formula, or an empty text). Other cells do not change.
+- The reader makes the text of each shared formula for its own cell. A cell of a data table gives its result. `.xls`, HTML and tab-separated text give plain values.
+- A formula has 8,192 characters at most (32,768 in SpreadsheetML). The reader keeps 65,536 shared masters and 32 MiB of shared formula data at most. Past a limit, it stops with `CodeLimit`. A bad shared formula or a bad array range causes `CodeBadValue`.
+- Write the values again with `Cell{Value: value}`. The writer writes a live formula with its result. It writes a shared formula as a plain formula in each cell. An array formula must be in the top left cell of its range. Ranges cannot overlap, and no formula can be inside a range.
+- A formula from a file that you do not trust is live when you write it again. Check `Formula` first, or write `Result` as a plain value.
+- `XlsxToCSV`, `XlsxToJSON`, `XlsToXlsx` and the command never read formulas.
 
 ## Convert files
 
