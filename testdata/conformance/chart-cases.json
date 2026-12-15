@@ -5236,6 +5236,138 @@
   "code": "BAD_RANGE"
  },
  {
+  "name": "chart-error-ambiguous-column-a",
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Data"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2,
+      "c": 3
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "a"
+     },
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2,
+      "c": 3
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "c"
+     },
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Sum",
+    "position": 0
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "column",
+     "series": [
+      {
+       "key": "a"
+      }
+     ],
+     "dataSheet": "Data"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE",
+  "checkMessage": true
+ },
+ {
+  "name": "chart-error-ambiguous-column-c",
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Data"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2,
+      "c": 3
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "a"
+     },
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2,
+      "c": 3
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "c"
+     },
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Sum",
+    "position": 0
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "column",
+     "series": [
+      {
+       "key": "c"
+      }
+     ],
+     "dataSheet": "Data"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE",
+  "checkMessage": true
+ },
+ {
   "name": "chart-error-unknown-data-sheet",
   "steps": [
    {

@@ -120,6 +120,16 @@ export function chartCases() {
         sheet('Sum', { position: 0 }),
         chart({ cell: 'B2', dataSheet: 'Data', series: [{ key: 'b' }] }),
     ], 'BAD_RANGE')
+    const ambiguousColumn = key => refuse(`error-ambiguous-column-${key}`, [
+        sheet('Data'),
+        { call: 'objects', objects: [{ a: 1, b: 2, c: 3 }], objectColumns: [{ key: 'a' }, { key: 'b' }] },
+        { call: 'objects', objects: [{ a: 1, b: 2, c: 3 }], objectColumns: [{ key: 'c' }, { key: 'b' }] },
+        sheet('Sum', { position: 0 }),
+        chart({ cell: 'B2', dataSheet: 'Data', series: [{ key }] }),
+    ], 'BAD_RANGE')
+    ambiguousColumn('a')
+    ambiguousColumn('c')
+    for (const testCase of cases) if (testCase.name.startsWith('chart-error-ambiguous-column-')) testCase.checkMessage = true
     refuse('error-unknown-data-sheet', [data(), chart({ dataSheet: 'Later' })], 'BAD_SHEET')
     refuse('error-too-many-series', [data(), chart({ series: Array.from({ length: 256 }, () => ({ values: 'B' })) })], 'TOO_MANY_SERIES')
     refuse('error-pie-two-series', [data(), chart({ type: 'pie', series: [{ values: 'B' }, { values: 'C' }] })], 'TOO_MANY_SERIES')

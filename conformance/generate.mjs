@@ -219,6 +219,7 @@ for (const testCase of cases) {
             const real = error?.cause ?? error
             if (real.name !== 'ChartError' || real.code !== testCase.code) throw new Error(`${testCase.name}: expected ChartError ${testCase.code}, got ${real.name} ${real.code}: ${real.message}`)
         }
+        if (testCase.checkMessage) writeFileSync(join(directory, 'message.txt'), (error?.cause ?? error).message)
         writeFileSync(join(directory, 'error.txt'), `${name}\n`)
     }
     console.log(testCase.name)

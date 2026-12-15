@@ -23,11 +23,15 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.21.0. The outpu
 - A sheet name could hold a control character, an invalid UTF-8 byte, U+FFFE or U+FFFF. The XML writer removes these characters. Thus two sheets could get the same name, and Excel could not open the file. Also, a chart could point at the wrong sheet. This error is older than charts. `AddSheet` and `Options.SheetName` now refuse such a name with an error. The npm package 0.21.0 has the same fix.
 - The check of the 20,000 entry budget ran only for a workbook with pictures. A workbook with charts and no pictures could get more entries than the reader of this library opens. The writer now checks the budget at each new sheet and fails with a `*WorkbookLimitError` before it writes a file that its own reader refuses.
 
+- Two different keys in one column gave a chart that read the wrong column without an error. An example is `WriteObjects(rows, a, b)` and then `WriteObjects(rows, c, b)`, with a chart on key `a` and a chart on key `c`. Both keys pointed at column A. The writer now keeps the first key of each column. When a column gets a different key, both keys are ambiguous, and `AddChart` fails with `CodeBadRange`. Use a column letter.
+- The limit for the stored keys of closed sheets counted characters, not memory. Each stored key now costs its length in UTF-16 units plus 32, against the same limit of 1,048,576. With 1,048,576 one-character keys over 64 sheets, the writer stored 524,288 keys and used 53 MB of heap. It now stores 31,775 keys and uses 25 MB.
+- A short key, a sheet name, a title or a series name that came from a long caller string kept the whole long string alive. The writer now copies these texts. A test with a 200 MB parent string keeps the heap under 32 MB. It was 224 MB.
+
 ### Changed
 
 - A workbook without charts does not change. The output is byte for byte the same as in 0.10.0. A test pins the hashes.
 - The anchors of a sheet go to a temporary folder named `xlsx-tools-drawings-*` in `TempDir`, not to the folder of the picture store. The writer removes the folder at the end and on `Abort`.
-- The conformance tests use the npm package 0.21.0. The older cases give the same files as before.
+- The conformance tests use the npm package 0.21.0. The older cases give the same files as before. Two new cases, `chart-error-ambiguous-column-a` and `chart-error-ambiguous-column-c`, compare the error code and the error message with the npm package 0.21.1. The test changes the npm name `writeObjects` to `WriteObjects` first. The fixtures of all other cases did not change.
 
 ### Differences from the npm package
 

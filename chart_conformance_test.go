@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -85,6 +86,10 @@ func checkChartError(testCase conformanceCase, err error) error {
 	}
 	if string(chartErr.Code) != testCase.Code {
 		return fmt.Errorf("want code %s, got %s: %s", testCase.Code, chartErr.Code, chartErr.Message)
+	}
+	expected, readErr := os.ReadFile(filepath.Join("testdata", "conformance", testCase.Name, "message.txt"))
+	if readErr == nil && chartErr.Message != strings.ReplaceAll(string(expected), "writeObjects", "WriteObjects") {
+		return fmt.Errorf("want message %q, got %q", expected, chartErr.Message)
 	}
 	return nil
 }
