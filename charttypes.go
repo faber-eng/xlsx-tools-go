@@ -105,6 +105,7 @@ const (
 	maxChartText       = 255
 	maxReferenceLength = 40
 	maxStoredKeyUnits  = 1048576
+	storedKeyOverhead  = 32
 	maxKeyMessageUnits = 64
 	excelColumnCount   = 16384
 	chartColorLength   = 6
@@ -271,7 +272,7 @@ func chartText(value, name string) (string, error) {
 	if utf16Length(value) > maxChartText {
 		return "", badOption(fmt.Sprintf("%s has more than %d characters", name, maxChartText))
 	}
-	return value, nil
+	return strings.Clone(value), nil
 }
 
 func wholeNumber(value int, name string, minimum, fallback int) (int, error) {

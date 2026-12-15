@@ -1,11 +1,15 @@
 package xlsx
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const ambiguousColumn = -1
 
 type sheetKeys struct {
 	columns    map[string]int
+	owners     map[int]string
 	incomplete bool
 }
 
@@ -37,22 +41,38 @@ func (w *Writer) recordKeys(columns []ObjectColumn) {
 	stored := &w.openKeys
 	if stored.columns == nil {
 		stored.columns = make(map[string]int)
+		stored.owners = make(map[int]string)
 	}
 	for index := range columns {
 		key := columns[index].Key
-		first, found := stored.columns[key]
-		if !found {
-			cost := utf16Length(key) + 1
-			if w.storedKeyUnits+cost > maxStoredKeyUnits {
-				stored.incomplete = true
-				continue
-			}
-			w.storedKeyUnits += cost
-			stored.columns[key] = index
+		placed, isPlaced := stored.columns[key]
+		holder, isHeld := stored.owners[index]
+		conflict := isHeld && holder != key
+		if conflict {
+			stored.columns[holder] = ambiguousColumn
+		}
+		if isPlaced && placed != index {
+			stored.columns[key] = ambiguousColumn
+		}
+		if isPlaced && isHeld {
 			continue
 		}
-		if first != index {
-			stored.columns[key] = ambiguousColumn
+		cost := utf16Length(key) + storedKeyOverhead
+		if w.storedKeyUnits+cost > maxStoredKeyUnits {
+			stored.incomplete = true
+			continue
+		}
+		w.storedKeyUnits += cost
+		copied := strings.Clone(key)
+		if !isPlaced {
+			if conflict {
+				stored.columns[copied] = ambiguousColumn
+			} else {
+				stored.columns[copied] = index
+			}
+		}
+		if !isHeld {
+			stored.owners[index] = copied
 		}
 	}
 }
@@ -82,6 +102,7 @@ func (w *Writer) closeKeys() {
 		if w.closedKeys == nil {
 			w.closedKeys = make(map[string]sheetKeys)
 		}
+		w.openKeys.owners = nil
 		w.closedKeys[name] = w.openKeys
 	}
 	w.openKeys = sheetKeys{}

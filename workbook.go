@@ -385,7 +385,7 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 
 func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) error {
 	w.createdSheets++
-	record := &sheetRecord{name: name, sheetID: w.createdSheets}
+	record := &sheetRecord{name: strings.Clone(name), sheetID: w.createdSheets}
 	w.tabs = append(w.tabs, nil)
 	copy(w.tabs[position+1:], w.tabs[position:])
 	w.tabs[position] = record
