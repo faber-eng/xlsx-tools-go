@@ -102,6 +102,8 @@ export function imageCases() {
         { call: 'addImage', fixture: 'square-20x20.png', cell: 'a2', offsetX: 5000, offsetY: 5000, width: 10, height: 12 },
         { call: 'addImage', fixture: 'square-20x20.png', cell: 'AAA1', width: 65535, height: 1 },
     ], { columnWidths: [10] })
+    add('addimage-clamp-65535', [{ call: 'addImage', fixture: 'strip-1x65535.png', cell: 'A1', width: 65535 }])
+    add('cell-clamp-65535', [rows(imageRow(img('strip-1x65535.png', { width: 65535 }), 'x'))])
     add('addimage-edges-default-widths', [
         { call: 'addImage', fixture: 'square-20x20.png', cell: 'B3', offsetX: 5000, offsetY: 5000 },
         { call: 'addImage', fixture: 'square-20x20.png', cell: 'XFD1', offsetX: 300, offsetY: 3 },

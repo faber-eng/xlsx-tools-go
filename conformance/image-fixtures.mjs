@@ -69,6 +69,7 @@ export function buildFixtures() {
         'square-30x30.png': colorPng(30, 30, 1),
         'photo-40x20.png': colorPng(40, 20, 1),
         'tall-10x300.png': colorPng(10, 300, 5),
+        'strip-1x65535.png': colorPng(1, 65535, 7),
         'tiny-4x4.png': colorPng(4, 4, 1),
         'tiny-5x5.png': colorPng(5, 5, 1),
         'tiny-5x5-b.png': colorPng(5, 5, 2),

@@ -2,7 +2,7 @@
 
 ## 0.10.0 (2026-12-15)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.20.0. The output of files without pictures is the same as before, byte for byte.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.20.1. The output of files without pictures is the same as before, byte for byte.
 
 ### Added
 
@@ -20,16 +20,16 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.20.0. The outpu
 - The writer fails with a `*WorkbookLimitError` before the output passes 4,294,967,295 bytes, and when one zip entry passes this size. This limit holds for all workbooks, as in the npm package. A reader without Zip64 can then open each file.
 - Example `08-images`, and the benchmark `bench/images`. 1,000,000 rows with 10,000 different thumbnails take 4.1 s and 95 MB of peak memory. The same rows without pictures take 1.4 s and 87 MB.
 - `FuzzImageHeader` with the seeds of the builders and of the npm corpus. It ran for 5 minutes with 6.2 million inputs and no failure. `TestHeaderVerdictsMatchNpm` compares 6,215 inputs with the verdicts of the npm package.
-- 60 conformance cases `image-*`. They compare each part of the file with the npm package 0.20.0, byte for byte.
+- 62 conformance cases `image-*`. They compare each part of the file with the npm package 0.20.1, byte for byte.
 - Security fixes from the review of this version:
   - `ImageFile` never trusts the size from `Stat`. It reads through a reader with a limit of `MaxImageBytes` plus 1 byte, and it fails when the file passes the limit. A pipe, `/dev/zero` or a file that grows can no longer use unbounded memory.
   - The writer never writes to an `ImageBytes` value. The cache of the bytes sources is in the store of each writer, with at most `MaxImageFiles` entries. Writers in different goroutines can share one logo with no data race and no panic.
   - The package compiles for `GOARCH=386`. The limit constants are `int64`, and the pixel math uses `int64` products. The CI runs `go vet` and `go build` for `GOARCH=386`.
-  - The writer limits each side of a picture to 65,535 pixels after it finds the requested size, also for a size that the caller gives. A picture can no longer have an extent past the DrawingML maximum. The npm package 0.20.1 has the same rule, so the files stay the same.
+  - The writer limits each side of a picture to 65,535 pixels after it finds the requested size, also for a size that the caller gives. A picture can no longer have an extent past the DrawingML maximum. The npm package 0.20.1 has the same rule. Two new conformance cases cover it.
 
 ### Changed
 
-- The conformance tests use the npm package 0.20.0. The older cases give the same files as before.
+- The conformance tests use the npm package 0.20.1. The older cases give the same files as before.
 - `Options` has new fields, and `Result` has two new fields. Code that makes these values with positional fields must use field names.
 - A workbook that passes 4 GiB, or has more than 4,096 sheets, now fails with a `*WorkbookLimitError`. Before, the writer wrote a Zip64 file.
 - An `<img>` in the HTML of `WriteChunk`, `WriteHeader`, `WriteHTML` and `WriteRows` input now makes a picture when its `src` is a `data:` URI or `ResolveImage` gives a source. Before, the writer ignored it. `Convert` and the conversions of CSV and JSON write no pictures.

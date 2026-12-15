@@ -1405,6 +1405,41 @@
   ]
  },
  {
+  "name": "image-addimage-clamp-65535",
+  "steps": [
+   {
+    "call": "addImage",
+    "fixture": "strip-1x65535.png",
+    "cell": "A1",
+    "width": 65535
+   }
+  ]
+ },
+ {
+  "name": "image-cell-clamp-65535",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "x"
+       },
+       {
+        "value": "",
+        "image": {
+         "fixture": "strip-1x65535.png",
+         "width": 65535
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
   "name": "image-addimage-edges-default-widths",
   "steps": [
    {

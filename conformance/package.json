@@ -11,7 +11,7 @@
     "generate:image-header": "node image-header.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.20.0",
+    "@faber-eng/xlsx-tools": "0.20.1",
     "fflate": "^0.8.2"
   }
 }
