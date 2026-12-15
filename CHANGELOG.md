@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.12.0 (2026-12-16)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.22.0. Without the new option, the reader gives the same rows as before, and it is as fast as before.
+
+### Added
+
+- Read formulas. `ReadOptions.Formulas` makes `Rows`, `Objects`, `ReadRows` and `ReadObjects` give a value of the new kind `ValueFormula` for each formula cell. `Value.AsFormula()` gives a `FormulaValue` with `Formula` (A1 text, no leading `=`), `Result` (the saved value, or an empty value) and `Array` (the range of an array formula). See [Read formulas](README.md#read-formulas).
+- `.xlsx` gives plain, shared and array formulas. The reader makes the text of each shared dependant for its own cell. A cell of a data table gives its result. SpreadsheetML 2003 gives `ss:Formula`, converted from R1C1 to A1, and `ss:ArrayRange`. `.xls`, HTML and tab-separated text accept the option and give plain values.
+- `FormulaValue` has the exported fields `Formula`, `Result` and `Array`, and the builders `WithResult`, `WithArray` and `Value()`.
+- `Cell.Value` and the values of `WriteObjects` accept a formula value. The writer writes a live formula with its result. With `Array`, it writes an array formula (`t="array"` and the range). A read and a write of the same values keep the formulas. A shared formula becomes a plain formula in each cell. A formula value with an error text as result makes an error cell (`t="e"`). A text result stays text, also with `DetectNumbers`.
+- Limits: a formula has 8,192 characters in `.xlsx` (also after the shift of a shared dependant) and 32,768 in SpreadsheetML. A sheet has 65,536 shared masters and 32 MiB of shared formula data. The reader counts 320 bytes for each master. Formula text counts against `WithMaxTextBytes` or `WithMaxTextChars` and against the text limit of one row. A bad shared or array reference causes `CodeBadValue`. A limit causes `CodeLimit`.
+- Array rules for the writer and for both readers. The formula is in the top left cell of the range. The range has 1,048,576 cells at most. Ranges do not overlap. No formula is inside a range. The writer gives an error. The readers give `CodeBadValue`.
+- 88 conformance files in `testdata/formulas` and 16 writer cases `formula-value-*`. They compare with the npm package 0.22.0. `TestFormulasMatchTheTextOfExcel` compares the formulas of two files that Excel saved with the text that Excel reports.
+- Unit tests of the tokenizer, the shift, the R1C1 converter, the readers and the writer. Heap tests that check the live heap after a collection. `FuzzFormula` and `TestFormulaMutants`. `FuzzFormula` ran for 10 minutes: 1,660,694 inputs with 12 workers and no failure.
+- `BenchmarkReadFormulas100k` and `BenchmarkReadFormulasOff100k`.
+
+### Changed
+
+- The conformance tests use the npm package 0.22.0. All older fixtures did not change after the regeneration.
+- `FormulaValue` had no fields that you could read. It now has `Formula`, `Result` and `Array`.
+- `XlsxToCSV`, `XlsxToJSON`, `XlsToXlsx` and the command never read formulas. They ignore `ReadOptions.Formulas`, so they write the saved results as before.
+- The reader keeps the text capture of an enclosing `<t>` or `<v>` when an inner `<v>`, `<t>` or `<f>` element closes. The npm package 0.22.0 has the same change.
+- `BenchmarkRead100k` (no formulas): 235.3 ms before and 230.9 ms after the change (median of 6 runs). The allocations did not change.
+
+### Differences from the npm package
+
+- The option is the field `ReadOptions.Formulas`. A formula cell is a `Value` of the kind `ValueFormula`, and `AsFormula` gives the fields.
+- The reader gives each row to your loop at once. It has no queue, so the npm pause at 4,194,304 characters of text has no use. The limit of one row is 64 MiB of text bytes, as before. The shifted text of a dependant counts for it.
+- The tokenizer works on UTF-8 bytes. The limits count UTF-16 units, as npm does.
+- A formula without a saved result has an empty `Result`, not `null`.
+- Errors of the writer start with `xlsx: `.
+
 ## 0.11.0 (2026-12-15)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.21.1. The output of files without charts is the same as before, byte for byte, also for files with pictures.
