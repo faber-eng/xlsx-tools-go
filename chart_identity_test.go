@@ -9,6 +9,19 @@ import (
 	"testing"
 )
 
+const identityLargePNG = "89504e470d0a1a0a0000000d49484452000000280000001e0802000000d1bfcb8a0000002849444154789ceccd310100000c02a0355f7563e80105b82f118bc562b1582c168bc562f1709c0100f8c6fa4bbea513c30000000049454e44ae426082"
+
+const identitySmallPNG = "89504e470d0a1a0a0000000d49484452000000140000000a08020000003b37e9b10000001349444154789c62a8a7008c6a1ed54c50336000b84829b8c3f364090000000049454e44ae426082"
+
+func identityPNG(t *testing.T, encoded string) []byte {
+	t.Helper()
+	data, err := hex.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 func identityHash(t *testing.T, write func(w *Writer) error) string {
 	t.Helper()
 	var output bytes.Buffer
@@ -44,8 +57,8 @@ func identityHash(t *testing.T, write func(w *Writer) error) string {
 }
 
 func TestWorkbooksWithoutChartsKeepTheirBytes(t *testing.T) {
-	png := buildPNG(40, 30)
-	small := buildPNG(20, 10)
+	png := identityPNG(t, identityLargePNG)
+	small := identityPNG(t, identitySmallPNG)
 	cases := []struct {
 		name string
 		hash string
