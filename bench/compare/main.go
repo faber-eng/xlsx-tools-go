@@ -35,6 +35,8 @@ func main() {
 		os.Exit(runAll(os.Args[2:]))
 	case "verify":
 		os.Exit(verify(os.Args[2:]))
+	case "make-plain", "make-shared":
+		os.Exit(makeInput(os.Args[1:]))
 	}
 	if len(os.Args) < 3 {
 		usage()
@@ -54,6 +56,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "usage: compare LIB OP [ROWS]")
 	fmt.Fprintln(os.Stderr, "       compare run [ROWS]")
 	fmt.Fprintln(os.Stderr, "       compare verify FILE ROWS")
+	fmt.Fprintln(os.Stderr, "       compare make-plain ROWS")
+	fmt.Fprintln(os.Stderr, "       compare make-shared ROWS")
 	fmt.Fprintln(os.Stderr, "LIB: ours, excelize, excelize-getrows, tealeg")
 	fmt.Fprintln(os.Stderr, "OP: write, write-styled, read-plain, read-shared, csv")
 	os.Exit(2)

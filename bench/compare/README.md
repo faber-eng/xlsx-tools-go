@@ -30,27 +30,21 @@ The data is the same as in `bench/compare/all.js` of the npm package. A run is c
 - The memory is the peak working set of the process. On Windows it comes from `GetProcessMemoryInfo`. On Linux it comes from `VmHWM`.
 - `run` does each case 3 times and prints the median.
 - A run that is longer than 10 minutes stops. The table shows the timeout.
-- The read cases use the files that the npm script `bench/compare/read.js` makes.
+- The read cases use the files that `compare make-plain` and `compare make-shared` make. The npm script `bench/compare/read.js` makes files with the same rows.
 
 ## Commands
 
-Make the input files. Go to the npm package and run:
-
-```sh
-npm run build
-node bench/compare/read.js make-plain 1000000
-node bench/compare/read.js make-shared 1000000
-```
-
-The files go to the temporary folder of the system. To use a different folder, set `COMPARE_DIR` for both programs.
-
-Build and run the full set. The computer must do no other work.
+Build, make the input files and run the full set. The computer must do no other work.
 
 ```sh
 cd bench/compare
 go build -o compare.exe .
+./compare.exe make-plain 1000000
+./compare.exe make-shared 1000000
 ./compare.exe run 1000000
 ```
+
+`make-plain` writes inline strings with the writer of xlsx-tools-go. `make-shared` writes a shared string table with a small streaming writer in `make.go`. The files go to the temporary folder of the system. To use a different folder, set `COMPARE_DIR`.
 
 Run one case:
 
