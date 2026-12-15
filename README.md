@@ -194,9 +194,40 @@ if err := writer.WriteObjects(objects, columns...); err != nil {
 - Use `xlsx.Formula` and `xlsx.Link` to make formula cells and link cells. No other value makes a formula or a link. A text such as `=1+1`, and a map with the key `formula`, stay data. A map or a slice becomes JSON text. This stops formula injection from data of users.
 - A `nil` value gives an empty cell. A `time.Time` gives a date. An integer past 2^53 becomes text, so that it keeps all digits. The writer uses a `xlsx.Value` as it is.
 
+### Pictures
+
+The writer puts PNG, JPEG and GIF pictures on a sheet. A picture floats over the sheet. The writer anchors it to a cell, so it moves and changes size with the cell.
+
+```go
+png, err := os.ReadFile("thumbnail.png")
+if err != nil {
+	return err
+}
+thumbnail := xlsx.ImageBytes(png)
+rows := []xlsx.Row{{Cells: []xlsx.Cell{
+	{Value: xlsx.Text("Pen")},
+	{Image: xlsx.Image(thumbnail).WithSize(48, 0).WithAlt("A blue pen")},
+}}}
+if err := writer.WriteRows(rows); err != nil {
+	return err
+}
+```
+
+- **Sources.** `ImageBytes(data)`, `ImageFile(path)`, `ImageReader(reader)` and `ImageDataURI("data:image/png;base64,...")` make an `ImageSource`. The bytes decide the type. The writer reads only the header of a picture. It never decodes the pixels.
+- **In a cell.** Set `Cell.Image` to `Image(source)`. Add `.WithSize(width, height)` in CSS pixels (96 DPI) and `.WithAlt(text)`. A size of 0 means "not set". With no size, the picture has its natural size. With one size, the other side follows the shape of the picture. A picture that is too wide for its column, or too high for `MaxRowHeight`, becomes smaller and keeps its shape. The writer never makes a picture bigger. A row becomes higher for a tall picture. `text-align` and `vertical-align` of the cell place the picture in the cell.
+- **In objects.** `WriteObjects` takes an `xlsx.Image(source)` value in a map.
+- **On the sheet.** `writer.AddImage(source, "C3", xlsx.WithImageSize(120, 40), xlsx.WithImageOffset(4, 6), xlsx.WithImageAlt("Logo"))` puts a picture with a fixed size at a cell of the open sheet, for example a logo. The row heights do not change. The offset stays inside the cell.
+- **In HTML.** An `<img>` in a `<td>` or `<th>` makes a picture. The writer reads `src`, `width`, `height` and `alt`. It decodes only `data:` URIs. The option `ResolveImage` gives the source for any other `src`. Without it, the writer skips the picture, and the text of the cell stays. The writer never opens a file and never uses the network for an HTML `src`. It calls `ResolveImage` one time for each different `src`.
+- **A bad picture.** The writer skips a bad, unsupported or too big picture. The cell text stays. When the cell has no text, the `alt` text becomes the cell text. `Result.SkippedImages` counts the skipped pictures. With `OnImageError: xlsx.ImageErrorStop`, the writer stops with an `*ImageError` instead. A limit of the whole workbook (`MaxImages`, `MaxImageFiles`, `MaxImageTotalBytes`, the zip entry limit) always stops the export.
+- **Equal pictures.** The writer keeps each different picture one time in the file. It finds equal pictures with SHA-256.
+- **Memory.** The writer keeps no picture bytes in memory. It writes each different picture one time to a temporary file in `TempDir`, with mode `0600`. It also writes the anchors of a sheet to a second temporary file. It removes both files when the export ends, on `Abort` and on an error. The media parts of the file use deflate level 1.
+- **Conversions.** `Convert`, the CSV and JSON conversions and `XlsToXlsx` write no pictures. The reader reads the rows of a file with pictures and ignores the pictures.
+
+The error `*ImageError` has `Code`, `Message` and `Err`. The codes are `CodeBadImage`, `CodeUnsupportedImage`, `CodeImageTooLarge`, `CodeImageSource`, `CodeTooManyImages`, `CodeTooManyImageFiles`, `CodeImageTotalTooLarge` and `CodeTooManyEntries`. The first four are about one picture. `IsSingleImage()` tells which.
+
 ## Examples
 
-The [`examples`](examples/README.md) folder has 7 programs. They use the same data as the examples of the npm package.
+The [`examples`](examples/README.md) folder has 8 programs. They use the same data as the examples of the npm package.
 
 ```sh
 go run ./examples/01-flat-table
@@ -240,6 +271,7 @@ go test -run '^$' -bench Export -benchmem
 | `WriteRows(rows []Row)` | Writes data rows without HTML. |
 | `WriteSeq(rows iter.Seq[Row])` | Writes data rows from an iterator. |
 | `AddSheet(name string, options ...SheetOption)` | Completes the open sheet and starts a new sheet. Before the first row, it gives a name to the first sheet. |
+| `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
 | `Close() (Result, error)` | Completes the file. Call it one time, after the last row. |
 | `Abort(cause error) error` | Stops the export. Removes the partial file of `CreateFile`. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. |
 | `RowCount() int` | The number of rows in the open sheet, with the header rows. |
@@ -260,6 +292,13 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value, and for date text with an offset such as `Z`. Use `time.UTC` to keep UTC times. |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
+| `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
+| `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
+| `MaxImageBytes` | 16 MiB | The maximum size of one picture. The writer skips a bigger picture. The maximum value is 4,000,000,000. |
+| `MaxImages` | `100000` | The maximum number of pictures that the writer tries to place, with the skipped pictures. More pictures stop the export. |
+| `MaxImageFiles` | `10000` | The maximum number of different pictures. The maximum value is 60,000. More stop the export. |
+| `MaxImageTotalBytes` | 1 GiB | The maximum total size of the different pictures. The maximum value is 4,000,000,000. More stop the export. |
+| `OnImageError` | `ImageErrorSkip` | `ImageErrorSkip` skips a bad picture. `ImageErrorStop` stops the export with an `*ImageError`. |
 
 ### More than one sheet
 
@@ -901,6 +940,7 @@ Row height:
 - **255 characters in a number format.** A longer format causes an error.
 - **1,048,576 merged cells in each sheet.** Merged cells use 12 bytes each, until the sheet is complete. More merged cells cause an error. Use fewer `colspan` and `rowspan` cells, or start a new sheet with `AddSheet`.
 - **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error. A dropdown list from `ListFormula` has the formula limit.
+- **Pictures:** PNG, JPEG and GIF only. A picture has 16 MiB at most. The different pictures have 1 GiB at most. A workbook has 10,000 different pictures and 100,000 pictures at most. All limits are options. A workbook has at most 20,000 zip entries and 4,096 sheets, because the reader of this library refuses a bigger file. The output has 4,294,967,295 bytes at most. A zip entry has the same limit. More causes a `*WorkbookLimitError` with the code `LIMIT`.
 - **The reader gives cell values only.** It gives no styles, formulas, images or charts. See [Read files](#read-files) for the reader limits.
 - **The reader opens `.xlsx` files, Excel 97-2003 `.xls` files (BIFF8) without a password, HTML tables, SpreadsheetML 2003 files and tab-separated text.** Excel 5.0 and 95 files, Excel 2.x to 4.x files and password files cause an error. An `.xls` sheet has 65,536 rows and 256 columns. The text readers have the limits in [Read HTML tables, SpreadsheetML and tab-separated text](#read-html-tables-spreadsheetml-and-tab-separated-text).
 - **No writer for `.xls`.** The library writes `.xlsx` files only.
@@ -914,6 +954,8 @@ Memory stays flat for any number of rows when you obey these rules:
 3. Keep the number of different styles low. The writer keeps each different style in memory until the end of the file.
 4. Call `Abort` when something fails. It removes the partial file. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
 5. Use one writer from one goroutine. The writer does not have a lock.
+
+Pictures do not use memory for their bytes. A different picture uses about 100 bytes in memory (offset, size, type, hash). The table has 10,000 entries at most. The writer also remembers each different HTML `src`, file path and data URI. This table has 4 MiB of text at most.
 
 Merged cells and different styles are the parts of memory that grow. A merged cell uses 12 bytes, and a sheet has 1,048,576 at most, so merged cells use 12.6 MB at most. A dropdown list stays in memory until the end of the sheet: one entry for each column, 255 characters at most. A formula or a link stays in memory only while the writer writes its row. A link does not use a `<hyperlinks>` element, because this element would keep all links until the end of the sheet. `Convert` keeps all rows of the HTML in memory.
 

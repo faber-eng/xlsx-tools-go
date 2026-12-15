@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.10.0 (2026-12-15)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.20.0. The output of files without pictures is the same as before, byte for byte.
+
+### Added
+
+- Pictures. The writer puts PNG, JPEG and GIF pictures on a sheet as floating DrawingML pictures that the writer anchors to a cell. They move and change size with the cell. See [Pictures](README.md#pictures).
+- `Cell.Image` takes `Image(source)`, with `.WithSize(width, height)` and `.WithAlt(text)`. `WriteObjects` takes the same value in a map. A source comes from `ImageBytes`, `ImageFile`, `ImageReader` or `ImageDataURI`. A row gets higher for a tall picture. A picture that is too wide or too high becomes smaller and keeps its shape.
+- `(*Writer).AddImage(source, cell, options...)` puts a picture with a fixed size on the open sheet, for example a logo. The options are `WithImageSize`, `WithImageOffset` and `WithImageAlt`. The row heights do not change.
+- HTML: an `<img>` in a `<td>` or `<th>` makes a picture. The writer decodes only `data:` URIs. The new option `ResolveImage` gives the source for other `src` values. The writer never opens a file and never uses the network for an HTML `src`.
+- The options `TempDir`, `MaxImageBytes` (16 MiB), `MaxImages` (100,000), `MaxImageFiles` (10,000), `MaxImageTotalBytes` (1 GiB) and `OnImageError` (`ImageErrorSkip` or `ImageErrorStop`).
+- `Result.Images` and `Result.SkippedImages`.
+- The error types `*ImageError`, with the codes `CodeBadImage`, `CodeUnsupportedImage`, `CodeImageTooLarge`, `CodeImageSource`, `CodeTooManyImages`, `CodeTooManyImageFiles`, `CodeImageTotalTooLarge` and `CodeTooManyEntries`, and `*WorkbookLimitError` with the code `LIMIT`.
+- The writer skips a bad single picture by default. The cell text stays, or the `alt` text becomes the cell text. With `ImageErrorStop`, the writer stops the export. A limit of the workbook always stops the export.
+- The writer reads only the header of a picture, with a streaming parser that never decodes pixels. It checks the PNG header checksum and the JPEG frame header. It refuses WebP, BMP, TIFF and SVG with a message that tells what to do.
+- The writer keeps no picture bytes in memory. It writes each different picture one time to a temporary file with mode `0600`, in a private folder of `TempDir`. It removes the file at the end, on `Abort` and on each error. It finds equal pictures with SHA-256. The anchors of a sheet go to a second temporary file. The media parts and the drawing use deflate level 1. A test writes 200,000 rows with 20,000 pictures, and the heap changes by less than 4 MB.
+- The writer fails before it makes a file with more than 20,000 zip entries, or a file with more than 4,096 sheets. The reader of this library refuses such files.
+- The writer fails with a `*WorkbookLimitError` before the output passes 4,294,967,295 bytes, and when one zip entry passes this size. This limit holds for all workbooks, as in the npm package. A reader without Zip64 can then open each file.
+- Example `08-images`, and the benchmark `bench/images`. 1,000,000 rows with 10,000 different thumbnails take 4.1 s and 95 MB of peak memory. The same rows without pictures take 1.4 s and 87 MB.
+- `FuzzImageHeader` with the seeds of the builders and of the npm corpus. It ran for 5 minutes with 6.2 million inputs and no failure. `TestHeaderVerdictsMatchNpm` compares 6,215 inputs with the verdicts of the npm package.
+- 60 conformance cases `image-*`. They compare each part of the file with the npm package 0.20.0, byte for byte.
+
+### Changed
+
+- The conformance tests use the npm package 0.20.0. The older cases give the same files as before.
+- `Options` has new fields, and `Result` has two new fields. Code that makes these values with positional fields must use field names.
+- A workbook that passes 4 GiB, or has more than 4,096 sheets, now fails with a `*WorkbookLimitError`. Before, the writer wrote a Zip64 file.
+- An `<img>` in the HTML of `WriteChunk`, `WriteHeader`, `WriteHTML` and `WriteRows` input now makes a picture when its `src` is a `data:` URI or `ResolveImage` gives a source. Before, the writer ignored it. `Convert` and the conversions of CSV and JSON write no pictures.
+
+### Differences from the npm package
+
+- A size of 0 means "not set". A negative size gives an error.
+- `ImageFile` always reads a file. Use `ImageDataURI` for a data URI.
+- `ResolveImage` returns an error. `nil, nil` skips the picture.
+- `ImageError.Error()` starts with `xlsx: `. The `Message` field has the npm text.
+- `Result.Images` and `Result.SkippedImages` are `0`, not missing, when the writer got no picture.
+- The compressed bytes of the media parts differ from npm, because the deflate code differs. The parts are the same after the unzip.
+
 ## 0.9.0 (2026-12-14)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.19.0. The output of files without the new functions is the same as before.

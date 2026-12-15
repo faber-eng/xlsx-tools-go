@@ -12,9 +12,11 @@ go mod tidy
 go test -run '^$' -bench Export -benchmem
 go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
+go test -run '^$' -fuzz FuzzImageHeader -fuzztime 5m
+go run ./bench/images
 ```
 
-Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. The conformance tests use the npm package 0.19.2. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. Run `npm run generate` after a change of the writer files or of the image cases (`conformance/image-cases.mjs`, `conformance/image-fixtures.mjs`). Run `npm run generate:image-header` after a change of the image header parser. The conformance tests use the npm package 0.20.0. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 
@@ -61,11 +63,19 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 | `jsonscanner.go`, `jsonvalue.go`, `jsontoxlsx.go` | The JSON object scanner, the parser that writes nested values as `JSON.stringify` does, and `JSONToXlsx`. |
 | `xlsxtotext.go`, `valuetext.go`, `textoutput.go` | `ToCSV`, `ToJSON`, the text of values, the 64 KiB output buffer and `LazyFile`. |
 | `target.go` | The .xlsx side of a conversion: the lazy writer and `SheetOverflow`. |
+| `imageheader.go` | The streaming parser of PNG, JPEG and GIF headers. It never decodes pixels. The messages are the table of `src/image-header.ts` of the npm package. |
+| `imagetypes.go` | `ImageSource`, `Image`, `ImageValue`, `ImageError`, `WorkbookLimitError` and the image options. |
+| `imagestore.go` | The temporary spool, SHA-256 dedupe, the limits, the caches of sources, the data URI decoder. `cancel` stops all writes before `Abort` closes the files. |
+| `imagecells.go` | Resolves the pictures of a row before the layout. `AddImage`. The cell reference parser. The HTML `width` and `height` rules. |
+| `drawing.go` | The pixel math, the anchor XML, the anchor spool of a sheet and the relationship parts. |
+| `workbookimages.go` | The part of `workbook` for pictures: row height, anchors, drawing and media entries, the zip byte counter, the entry limit and the compressor levels. |
 | `cmd/xlsx-tools` | The `xlsx-tools` command. |
 | `bench/read`, `bench/convert` | Read a file or convert it, and print the time and the peak memory. |
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |
 | `xls_fuzz_test.go` | `FuzzXLS`. The seeds are the npm fixtures and the builder cases. A failing input goes to `testdata/fuzz`. |
 | `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |
+| `image_header_test.go`, `image_test.go`, `image_security_test.go`, `image_memory_test.go`, `image_conformance_test.go` | Tests of the pictures. `FuzzImageHeader` has the seeds of the builders and of the npm corpus. `TestHeaderVerdictsMatchNpm` reads `testdata/conformance/image-header-corpus.json` (npm verdicts for 6,215 inputs). The 60 cases `image-*` of `TestConformance` compare the parts byte for byte, with the fixtures in `testdata/conformance/_fixtures` and the counts in `_results`. |
+| `bench/images` | 1,000,000 rows with 10,000 different thumbnails, and the same rows without pictures. It prints the time and the peak memory. |
 | `text_conformance_test.go`, `conformance/text.mjs` | The npm package 0.19.2 makes the expected rows and error codes. The generator has the hostile cases. |
 | `text_safety_test.go`, `text_reader_test.go`, `max_cells_test.go`, `xml_scanner_test.go`, `xlsx_hardening_test.go` | Tests of the text readers, the limits, the memory and the XML scanner. |
 
@@ -73,7 +83,7 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 
 1. **No comments in Go code.** Also no doc comments. Write the reason in `memory/` and add a line to `MEMORY.md`.
 2. **Keep the output the same as the npm package.** `TestConformance`, `TestReaderConformance` and `TestConvertConformance` must pass. Do not edit `testdata/conformance/<case>/` by hand. See `memory/2026-12-06-byte-exact-with-npm.md`.
-3. **Memory must stay flat.** Do not keep rows after the writer writes them. Do not keep a `Row` from the HTML parser after the call. The reader keeps one row. Each thing that the reader keeps for the whole sheet has a measured size, a hard limit and an error. Read `memory/2026-12-14-streaming-reader.md` before you add one. Do not read a whole zip entry into memory. A conversion reads the input in blocks of 64 KiB, writes one row at a time, and waits for `Write` before it reads more. Each buffer for input has a limit and an error. Read `memory/2026-12-14-conversion-and-cli.md` before you add one. The .xls reader does not load the file. Read `memory/2026-12-14-xls-reader.md` before you change it. Walk each chain of the compound file one time. Give each chain a visited bitset. A damaged file must end in a `*ReadError` in linear time. The text readers (HTML, SpreadsheetML, tab-separated text) read a byte range in blocks of 64 KiB. Read `memory/2026-12-14-text-workbooks.md` before you change them. A hostile file must cost memory and time that follow its size, not its structure. Never scan the last character of a growing string in a loop, and never search from each `&` or `:` to the end of a text.
+3. **Memory must stay flat.** Do not keep rows after the writer writes them. Do not keep a `Row` from the HTML parser after the call. The reader keeps one row. Each thing that the reader keeps for the whole sheet has a measured size, a hard limit and an error. Read `memory/2026-12-14-streaming-reader.md` before you add one. Do not read a whole zip entry into memory. A conversion reads the input in blocks of 64 KiB, writes one row at a time, and waits for `Write` before it reads more. Each buffer for input has a limit and an error. Read `memory/2026-12-14-conversion-and-cli.md` before you add one. The .xls reader does not load the file. Read `memory/2026-12-14-xls-reader.md` before you change it. Walk each chain of the compound file one time. Give each chain a visited bitset. A damaged file must end in a `*ReadError` in linear time. The writer keeps no picture bytes in memory. Read `memory/2026-12-15-images.md` before you change the pictures. Every file handle closes on every path, and `imageStore.cancel` runs before each close. The text readers (HTML, SpreadsheetML, tab-separated text) read a byte range in blocks of 64 KiB. Read `memory/2026-12-14-text-workbooks.md` before you change them. A hostile file must cost memory and time that follow its size, not its structure. Never scan the last character of a growing string in a loop, and never search from each `&` or `:` to the end of a text.
 4. **Use plain `for` loops** in code that runs for each row or each cell. Do not make a new map or slice for each cell.
 5. **Return each error.** Wrap it with `%w` when the context helps. Do not panic. Do not ignore an error.
 6. **No package-level variables that change.** You can use read-only tables and compiled regular expressions.
