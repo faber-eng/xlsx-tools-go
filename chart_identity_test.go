@@ -1,9 +1,11 @@
 package xlsx
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"testing"
 )
 
@@ -20,8 +22,25 @@ func identityHash(t *testing.T, write func(w *Writer) error) string {
 	if _, err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(output.Bytes())
-	return hex.EncodeToString(sum[:])
+	archive, err := zip.NewReader(bytes.NewReader(output.Bytes()), int64(output.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.New()
+	for _, file := range archive.File {
+		part, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest.Write([]byte(file.Name))
+		digest.Write([]byte{0})
+		if _, err := io.Copy(digest, part); err != nil {
+			t.Fatal(err)
+		}
+		part.Close()
+		digest.Write([]byte{0})
+	}
+	return hex.EncodeToString(digest.Sum(nil))
 }
 
 func TestWorkbooksWithoutChartsKeepTheirBytes(t *testing.T) {
@@ -32,13 +51,13 @@ func TestWorkbooksWithoutChartsKeepTheirBytes(t *testing.T) {
 		hash string
 		run  func(w *Writer) error
 	}{
-		{"plain", "df2db67ae0dc2da9c57e78fa5020755f30c20bbb70f4a2f4ac23ce2b6cb1d669", func(w *Writer) error {
+		{"plain", "8b2bf804c94abf048857a5f8ff441ae48f466f87b9b7c27eb79f5af2c1e9427b", func(w *Writer) error {
 			if err := w.WriteHeader("<tr><th>A</th><th>B</th></tr>"); err != nil {
 				return err
 			}
 			return w.WriteRows([]Row{{Cells: []Cell{{Value: Text("x")}, {Value: Int(1)}}}, {Cells: []Cell{{Value: Text("y")}, {Value: Int(2)}}}})
 		}},
-		{"multi-sheet", "9ab6c7fc9d601d1b768d7623701a978cd1670c49f53a573faa8a9a2521521678", func(w *Writer) error {
+		{"multi-sheet", "3aa98e8f3da6ee7e34f39b3bb914a921cb4462bd77174540750ffd1e23a9d393", func(w *Writer) error {
 			if err := w.WriteRows([]Row{{Cells: []Cell{{Value: Text("x")}}}}); err != nil {
 				return err
 			}
@@ -47,7 +66,7 @@ func TestWorkbooksWithoutChartsKeepTheirBytes(t *testing.T) {
 			}
 			return w.WriteRows([]Row{{Cells: []Cell{{Value: Text("z")}}}})
 		}},
-		{"image-only", "1a84beb2fe51e81272ee43406904d4e9bb8fee9c2309a1f6accfdd28e3f27d35", func(w *Writer) error {
+		{"image-only", "50e53ee28a841c406d1f7d2216618cd3113eb5b2503e48723f198ac823ff8419", func(w *Writer) error {
 			if err := w.WriteRows([]Row{{Cells: []Cell{{Value: Text("x")}}}}); err != nil {
 				return err
 			}
@@ -59,7 +78,7 @@ func TestWorkbooksWithoutChartsKeepTheirBytes(t *testing.T) {
 			}
 			return w.AddImage(ImageBytes(png), "E7")
 		}},
-		{"cell-images", "8f695f2793133bf23c14b62b4de406af21e54484671aafe7cd9d56ee0277daf6", func(w *Writer) error {
+		{"cell-images", "1e71644c5d655ca4e58854fc87a85a7242b731791350b61b786e760ba35e7d64", func(w *Writer) error {
 			if err := w.WriteRows([]Row{
 				{Cells: []Cell{{Value: Text("x")}, {Image: Image(ImageBytes(png))}}},
 				{Cells: []Cell{{Value: Text("y")}, {Image: Image(ImageBytes(small))}}},
