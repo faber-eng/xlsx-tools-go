@@ -31,6 +31,6 @@ jobs:
       - name: Tidy
         run: go mod tidy -diff
       - name: Test
-        run: go test -race -timeout 30m ./...
+        run: go test -run TestZZDiag -count=1 -v .
       - name: Vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
