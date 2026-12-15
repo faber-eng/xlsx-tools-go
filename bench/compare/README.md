@@ -38,10 +38,10 @@ Build, make the input files and run the full set. The computer must do no other 
 
 ```sh
 cd bench/compare
-go build -o compare.exe .
-./compare.exe make-plain 1000000
-./compare.exe make-shared 1000000
-./compare.exe run 1000000
+go build .
+./compare make-plain 1000000
+./compare make-shared 1000000
+./compare run 1000000
 ```
 
 `make-plain` writes inline strings with the writer of xlsx-tools-go. `make-shared` writes a shared string table with a small streaming writer in `make.go`. The files go to the temporary folder of the system. To use a different folder, set `COMPARE_DIR`.
@@ -49,15 +49,15 @@ go build -o compare.exe .
 Run one case:
 
 ```sh
-./compare.exe excelize write-styled 1000000
+./compare excelize write-styled 1000000
 ```
 
 Check a written file with the two readers:
 
 ```sh
-./compare.exe verify FILE 1000001
+./compare verify FILE 1000001
 ```
 
 A `run` deletes the files that it writes. Set `COMPARE_KEEP=1` to keep them.
 
-For a quick test, make the input files with 10000 rows and run `./compare.exe run 10000`.
+For a quick test, make the input files with 10000 rows and run `./compare run 10000`.
