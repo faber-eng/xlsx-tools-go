@@ -250,13 +250,13 @@ func TestBytesSourceIsHashedOnce(t *testing.T) {
 	source := ImageBytes(buildPNG(5, 5))
 	writer, _ := NewWriter(io.Discard, Options{TempDir: t.TempDir()})
 	mustWriteRows(t, writer, plainImageRow(source))
-	owned := source.(*bytesSource)
-	if owned.owner == nil || owned.owner.count() != 1 {
+	store := writer.workbook.images
+	if store == nil || store.count() != 1 {
 		t.Fatal("the source is not cached")
 	}
 	mustWriteRows(t, writer, plainImageRow(source), plainImageRow(source))
-	if owned.owner.count() != 1 || owned.owner.attempts != 3 {
-		t.Fatalf("count %d attempts %d", owned.owner.count(), owned.owner.attempts)
+	if store.count() != 1 || store.attempts != 3 {
+		t.Fatalf("count %d attempts %d", store.count(), store.attempts)
 	}
 	if _, err := writer.Close(); err != nil {
 		t.Fatal(err)

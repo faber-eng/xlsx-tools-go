@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"weak"
 )
 
 const (
 	imageBlockSize        = 64 * 1024
-	smallImageFileBytes   = 1024 * 1024
 	maxCachedKeyLength    = 65536
 	maxCachedKeyTotal     = 4 * 1024 * 1024
 	dataURIHeadLimit      = 512
@@ -46,6 +46,7 @@ type imageStore struct {
 	media             []mediaEntry
 	digests           map[[sha256.Size]byte]int
 	pathCache         map[string]int
+	bytesCache        map[weak.Pointer[bytesSource]]int
 	uriCache          map[string]int
 	cachedKeyLength   int
 	htmlSources       map[string]int
@@ -63,6 +64,7 @@ func newImageStore(options resolvedImageOptions, checkEntries func(mediaCount in
 		checkEntries: checkEntries,
 		digests:      make(map[[sha256.Size]byte]int),
 		pathCache:    make(map[string]int),
+		bytesCache:   make(map[weak.Pointer[bytesSource]]int),
 		uriCache:     make(map[string]int),
 		htmlSources:  make(map[string]int),
 		hasher:       sha256.New(),
@@ -134,9 +136,8 @@ func (s *imageStore) rememberHTMLSource(src string, media int) {
 func (s *imageStore) cached(source ImageSource) (int, bool) {
 	switch value := source.(type) {
 	case *bytesSource:
-		if value.owner == s {
-			return value.media, true
-		}
+		media, found := s.bytesCache[weak.Make(value)]
+		return media, found
 	case *fileSource:
 		media, found := s.pathCache[value.path]
 		return media, found
@@ -150,8 +151,9 @@ func (s *imageStore) cached(source ImageSource) (int, bool) {
 func (s *imageStore) remember(source ImageSource, media int) {
 	switch value := source.(type) {
 	case *bytesSource:
-		value.owner = s
-		value.media = media
+		if len(s.bytesCache) < s.options.maxImageFiles {
+			s.bytesCache[weak.Make(value)] = media
+		}
 	case *fileSource:
 		s.rememberString(s.pathCache, value.path, media)
 	case *dataURISource:
@@ -355,21 +357,19 @@ func (s *imageStore) readFile(path string, ingestion *ingest, where string) (fai
 		return s.fileFailure(err, path, where)
 	}
 	size := info.Size()
-	if size <= smallImageFileBytes {
-		data, err := io.ReadAll(file)
-		if err != nil {
-			return s.fileFailure(err, path, where)
-		}
-		return s.fileResult(ingestion.push(data), path, where)
-	}
 	if size > s.options.maxImageBytes {
 		return newImageError(CodeImageTooLarge, fmt.Sprintf("%s: the file is %d bytes. The limit is %d bytes (maxImageBytes).", where, size, s.options.maxImageBytes), nil)
 	}
+	return s.readBounded(file, ingestion, path, where)
+}
+
+func (s *imageStore) readBounded(reader io.Reader, ingestion *ingest, path, where string) error {
 	if s.block == nil {
 		s.block = make([]byte, imageBlockSize)
 	}
+	limited := io.LimitReader(reader, s.options.maxImageBytes+1)
 	for {
-		read, readErr := file.Read(s.block)
+		read, readErr := limited.Read(s.block)
 		if read > 0 {
 			if err := ingestion.push(s.block[:read]); err != nil {
 				return s.fileResult(err, path, where)

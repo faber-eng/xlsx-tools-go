@@ -7,6 +7,7 @@ This file tells AI coding agents how to work in this repository. The README docu
 ```sh
 go test -race ./...
 go vet ./...
+GOARCH=386 go vet ./...
 gofmt -l .
 go mod tidy
 go test -run '^$' -bench Export -benchmem
@@ -74,7 +75,7 @@ Run the first four commands before each commit. Go to `conformance` and run `npm
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |
 | `xls_fuzz_test.go` | `FuzzXLS`. The seeds are the npm fixtures and the builder cases. A failing input goes to `testdata/fuzz`. |
 | `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |
-| `image_header_test.go`, `image_test.go`, `image_security_test.go`, `image_memory_test.go`, `image_conformance_test.go` | Tests of the pictures. `FuzzImageHeader` has the seeds of the builders and of the npm corpus. `TestHeaderVerdictsMatchNpm` reads `testdata/conformance/image-header-corpus.json` (npm verdicts for 6,215 inputs). The 60 cases `image-*` of `TestConformance` compare the parts byte for byte, with the fixtures in `testdata/conformance/_fixtures` and the counts in `_results`. |
+| `image_header_test.go`, `image_test.go`, `image_security_test.go`, `image_review_test.go`, `image_memory_test.go`, `image_conformance_test.go` | Tests of the pictures. `FuzzImageHeader` has the seeds of the builders and of the npm corpus. `TestHeaderVerdictsMatchNpm` reads `testdata/conformance/image-header-corpus.json` (npm verdicts for 6,215 inputs). The 60 cases `image-*` of `TestConformance` compare the parts byte for byte, with the fixtures in `testdata/conformance/_fixtures` and the counts in `_results`. |
 | `bench/images` | 1,000,000 rows with 10,000 different thumbnails, and the same rows without pictures. It prints the time and the peak memory. |
 | `text_conformance_test.go`, `conformance/text.mjs` | The npm package 0.19.2 makes the expected rows and error codes. The generator has the hostile cases. |
 | `text_safety_test.go`, `text_reader_test.go`, `max_cells_test.go`, `xml_scanner_test.go`, `xlsx_hardening_test.go` | Tests of the text readers, the limits, the memory and the XML scanner. |

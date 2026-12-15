@@ -20,14 +20,14 @@ const (
 )
 
 const (
-	workbookLimitCode         = "LIMIT"
-	maxImageFilesOption       = 60000
-	maxImageTotalBytesLimit   = 4000000000
-	defaultMaxImageBytes      = 16 * 1024 * 1024
-	defaultMaxImages          = 100000
-	defaultMaxImageFiles      = 10000
-	defaultMaxImageTotalBytes = 1024 * 1024 * 1024
-	maxAltLength              = 255
+	workbookLimitCode               = "LIMIT"
+	maxImageFilesOption             = 60000
+	maxImageTotalBytesLimit   int64 = 4000000000
+	defaultMaxImageBytes            = 16 * 1024 * 1024
+	defaultMaxImages                = 100000
+	defaultMaxImageFiles            = 10000
+	defaultMaxImageTotalBytes       = 1024 * 1024 * 1024
+	maxAltLength                    = 255
 )
 
 type ImageError struct {
@@ -81,9 +81,7 @@ type ImageSource interface {
 }
 
 type bytesSource struct {
-	data  []byte
-	owner *imageStore
-	media int
+	data []byte
 }
 
 type fileSource struct {

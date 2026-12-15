@@ -57,33 +57,42 @@ func rowPixels(heightPoints float64) int {
 	return int(math.Floor(math.Round(heightPoints*20) / twipsPerPixel))
 }
 
+func scaledSide(natural, other, otherNatural int) int {
+	return int(min(max(1, int64(natural)*int64(other)/int64(otherNatural)), maxImageSide))
+}
+
+func clampSide(side int) int {
+	return min(side, maxImageSide)
+}
+
 func requestedSize(naturalWidth, naturalHeight, width, height int) pixelSize {
 	switch {
 	case width != 0 && height != 0:
-		return pixelSize{width, height}
 	case width != 0:
-		return pixelSize{width, max(1, naturalHeight*width/naturalWidth)}
+		height = scaledSide(naturalHeight, width, naturalWidth)
 	case height != 0:
-		return pixelSize{max(1, naturalWidth*height/naturalHeight), height}
+		width = scaledSide(naturalWidth, height, naturalHeight)
+	default:
+		width, height = naturalWidth, naturalHeight
 	}
-	return pixelSize{naturalWidth, naturalHeight}
+	return pixelSize{clampSide(width), clampSide(height)}
 }
 
 func fitWidth(width, height, boxWidth int) pixelSize {
 	if width <= boxWidth {
 		return pixelSize{width, height}
 	}
-	return pixelSize{boxWidth, max(1, height*boxWidth/width)}
+	return pixelSize{boxWidth, scaledSide(height, boxWidth, width)}
 }
 
 func fitBox(width, height, boxWidth, boxHeight int) pixelSize {
 	if width <= boxWidth && height <= boxHeight {
 		return pixelSize{width, height}
 	}
-	if width*boxHeight > height*boxWidth {
-		return pixelSize{boxWidth, max(1, height*boxWidth/width)}
+	if int64(width)*int64(boxHeight) > int64(height)*int64(boxWidth) {
+		return pixelSize{boxWidth, scaledSide(height, boxWidth, width)}
 	}
-	return pixelSize{max(1, width*boxHeight/height), boxHeight}
+	return pixelSize{scaledSide(width, boxHeight, height), boxHeight}
 }
 
 type anchorAlign uint8

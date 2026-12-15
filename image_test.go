@@ -188,7 +188,7 @@ func TestMaxImageBytesSkipsBigImageFromEverySource(t *testing.T) {
 
 func TestMaxImageBytesChecksTheSizeOfALargeFileBeforeReading(t *testing.T) {
 	content := noisePNG(700, 700, 1)
-	if len(content) <= smallImageFileBytes {
+	if len(content) <= 1024*1024 {
 		t.Fatalf("the test file is too small: %d", len(content))
 	}
 	file := writeFile(t, t.TempDir(), "large.png", content)
