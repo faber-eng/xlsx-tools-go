@@ -7,10 +7,11 @@
     "generate:read": "node read.mjs",
     "generate:convert": "node convert.mjs",
     "generate:xls": "node xls.mjs",
-    "generate:text": "node text.mjs"
+    "generate:text": "node text.mjs",
+    "generate:image-header": "node image-header.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.19.2",
+    "@faber-eng/xlsx-tools": "0.20.0",
     "fflate": "^0.8.2"
   }
 }

@@ -3,10 +3,79 @@ import { dirname, join } from 'node:path'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
-import { convertToBuffer, createXlsxWriter, formula, link } from '@faber-eng/xlsx-tools'
+import { Readable } from 'node:stream'
+import { convertToBuffer, createXlsxWriter, formula, image, link } from '@faber-eng/xlsx-tools'
+import { buildFixtures } from './image-fixtures.mjs'
+import { imageCases } from './image-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
-const cases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
+const fixtureRoot = join(root, '_fixtures')
+const resultRoot = join(root, '_results')
+const baseCases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
+const extraCases = imageCases()
+const cases = [...baseCases, ...extraCases]
+const fixtures = buildFixtures()
+
+rmSync(fixtureRoot, { recursive: true, force: true })
+rmSync(resultRoot, { recursive: true, force: true })
+mkdirSync(fixtureRoot, { recursive: true })
+mkdirSync(resultRoot, { recursive: true })
+for (const [name, bytes] of Object.entries(fixtures)) writeFileSync(join(fixtureRoot, name), bytes)
+writeFileSync(join(root, 'image-cases.json'), JSON.stringify(extraCases, null, 1) + '\n')
+
+function fixturePath(name) {
+    return join(fixtureRoot, name)
+}
+
+function dataUri(name, type = 'image/png') {
+    return `data:${type};base64,${fixtures[name].toString('base64')}`
+}
+
+function imageSource(spec) {
+    const bytes = fixtures[spec.fixture] ?? Buffer.alloc(0)
+    switch (spec.via) {
+        case 'file': return fixturePath(spec.fixture)
+        case 'dataUri': return dataUri(spec.fixture)
+        case 'reader': return Readable.from([bytes.subarray(0, 10), bytes.subarray(10)])
+        default: return bytes
+    }
+}
+
+function toImage(spec) {
+    return { source: imageSource(spec), width: spec.width, height: spec.height, alt: spec.alt }
+}
+
+function expandHtml(html) {
+    return html.replace(/\{\{(uri|path):([^}|]+)(?:\|([^}]+))?\}\}/g, (match, kind, name, type) => {
+        if (kind === 'uri') return dataUri(name, type)
+        return fixturePath(name).replace(/\\/g, '/')
+    })
+}
+
+function resolverFrom(map) {
+    if (map === undefined) return undefined
+    return src => {
+        const entry = map[src]
+        if (entry === undefined || entry === null) return undefined
+        if (entry.throw !== undefined) throw new Error(entry.throw)
+        if (entry.uriOf !== undefined) return dataUri(entry.uriOf)
+        if (entry.file !== undefined) return fixturePath(entry.file)
+        return fixtures[entry.fixture]
+    }
+}
+
+function toOptions(options = {}) {
+    const result = { ...options }
+    if (options.resolveImage !== undefined) result.resolveImage = resolverFrom(options.resolveImage)
+    if (options.columnWidthsFill !== undefined) {
+        const { times, value, last } = options.columnWidthsFill
+        const widths = new Array(times).fill(value)
+        widths[times - 1] = last
+        result.columnWidths = widths
+        delete result.columnWidthsFill
+    }
+    return result
+}
 
 function toValue(value) {
     if (value !== null && typeof value === 'object' && 'date' in value) return new Date(value.date)
@@ -22,6 +91,7 @@ function toCell(cell) {
     if (cell.list !== undefined) result.list = cell.list
     if (cell.listFormula !== undefined) result.listFormula = cell.listFormula
     if (cell.listLastRow !== undefined) result.listLastRow = cell.listLastRow
+    if (cell.image !== undefined) result.image = toImage(cell.image)
     return result
 }
 
@@ -29,6 +99,10 @@ function toObjectValue(value) {
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
         if ('$formula' in value) return formula(value.$formula, toValue(value.result))
         if ('$link' in value) return link(value.$link, toValue(value.text))
+        if ('$image' in value) {
+            const spec = value.$image
+            return image(imageSource(spec), { width: spec.width, height: spec.height, alt: spec.alt })
+        }
         if (Object.keys(value).length === 1 && 'date' in value) return new Date(value.date)
     }
     return value
@@ -48,6 +122,7 @@ function toRows(rows) {
     const result = []
     for (const row of rows) {
         const cells = []
+        for (let pad = 0; pad < (row.padding ?? 0); pad++) cells.push({ value: null })
         for (const cell of row.cells) cells.push(toCell(cell))
         result.push({ cells, header: row.header })
     }
@@ -66,7 +141,7 @@ function collector() {
 }
 
 function toHtml(step) {
-    if (step.htmlRepeat === undefined) return step.html
+    if (step.htmlRepeat === undefined) return step.html === undefined ? undefined : expandHtml(step.html)
     const { before, repeat, times, after } = step.htmlRepeat
     return before + repeat.repeat(times) + after
 }
@@ -76,6 +151,9 @@ async function runStep(writer, step) {
     if (step.call === 'chunk') return writer.writeChunk(toHtml(step))
     if (step.call === 'objects') return writer.writeObjects(toObjects(step.objects), step.objectColumns)
     if (step.call === 'rows') return writer.writeRows(toRows(step.rows))
+    if (step.call === 'addImage') {
+        return writer.addImage(imageSource(step), { cell: step.cell, width: step.width, height: step.height, offsetX: step.offsetX, offsetY: step.offsetY, alt: step.alt })
+    }
     if (step.call === 'addSheet') return writer.addSheet(step.name, {
         position: step.position,
         expectedRows: step.expectedRows,
@@ -89,7 +167,7 @@ async function runStep(writer, step) {
 }
 
 async function runCase(testCase) {
-    const options = testCase.options ?? {}
+    const options = toOptions(testCase.options)
     const steps = testCase.steps
     if (steps.length === 1 && steps[0].call === 'convert') {
         return convertToBuffer(steps[0].html, options)
@@ -97,8 +175,11 @@ async function runCase(testCase) {
     const output = collector()
     const writer = createXlsxWriter(output.stream, options)
     for (const step of steps) await runStep(writer, step)
-    await writer.end()
+    const result = await writer.end()
     await new Promise(resolve => output.stream.end(resolve))
+    if (result.images !== undefined) {
+        writeFileSync(join(resultRoot, `${testCase.name}.json`), JSON.stringify({ images: result.images, skippedImages: result.skippedImages }) + '\n')
+    }
     return output.bytes()
 }
 
