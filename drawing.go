@@ -20,6 +20,8 @@ const (
 	lastAnchorColumn     = 16383
 	lastAnchorRow        = 1048575
 	drawingContentType   = "application/vnd.openxmlformats-officedocument.drawing+xml"
+	chartContentType     = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+	chartNamespace       = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 	drawingElement       = `<drawing r:id="rId1"/>`
 	drawingHeader        = xmlDeclaration + `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="` + relationshipNamespace + `">`
 	drawingFooter        = "</xdr:wsDr>"
@@ -174,31 +176,63 @@ func appendCellAnchor(dst []byte, id, relationshipID int, alt string, widths []f
 	return append(dst, `<xdr:clientData/></xdr:twoCellAnchor>`...)
 }
 
-func appendFixedAnchor(dst []byte, id, relationshipID int, alt string, column, row, offsetX, offsetY int, size pixelSize) []byte {
+func appendOneCellAnchorStart(dst []byte, column, row, offsetX, offsetY int, size pixelSize) []byte {
 	dst = append(dst, `<xdr:oneCellAnchor>`...)
 	dst = appendAnchorPoint(dst, "from", min(column, lastAnchorColumn), offsetX, min(row, lastAnchorRow), offsetY)
 	dst = append(dst, `<xdr:ext cx="`...)
 	dst = strconv.AppendInt(dst, int64(size.width)*emuPerPixel, 10)
 	dst = append(dst, `" cy="`...)
 	dst = strconv.AppendInt(dst, int64(size.height)*emuPerPixel, 10)
-	dst = append(dst, `"/>`...)
+	return append(dst, `"/>`...)
+}
+
+func appendFixedAnchor(dst []byte, id, relationshipID int, alt string, column, row, offsetX, offsetY int, size pixelSize) []byte {
+	dst = appendOneCellAnchorStart(dst, column, row, offsetX, offsetY, size)
 	dst = appendPictureXML(dst, id, relationshipID, alt, size)
 	return append(dst, `<xdr:clientData/></xdr:oneCellAnchor>`...)
 }
 
-type drawingSheet struct {
-	store            *imageStore
-	name             string
-	shapeCount       int
-	relationshipIDs  map[int]int
-	relationshipList []int
-	pending          []byte
-	file             *os.File
-	path             string
+func appendChartAnchor(dst []byte, id, relationshipID int, column, row, offsetX, offsetY int, size pixelSize) []byte {
+	dst = appendOneCellAnchorStart(dst, column, row, offsetX, offsetY, size)
+	dst = append(dst, `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="`...)
+	dst = strconv.AppendInt(dst, int64(id), 10)
+	dst = append(dst, `" name="Chart `...)
+	dst = strconv.AppendInt(dst, int64(id-1), 10)
+	dst = append(dst, `"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="`...)
+	dst = strconv.AppendInt(dst, int64(size.width)*emuPerPixel, 10)
+	dst = append(dst, `" cy="`...)
+	dst = strconv.AppendInt(dst, int64(size.height)*emuPerPixel, 10)
+	dst = append(dst, `"/></xdr:xfrm><a:graphic><a:graphicData uri="`+chartNamespace+`"><c:chart xmlns:c="`+chartNamespace+`" r:id="rId`...)
+	dst = strconv.AppendInt(dst, int64(relationshipID), 10)
+	return append(dst, `"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`...)
 }
 
-func newDrawingSheet(store *imageStore, name string) *drawingSheet {
-	return &drawingSheet{store: store, name: name, relationshipIDs: make(map[int]int)}
+type relationshipKind uint8
+
+const (
+	imageRelationship relationshipKind = iota
+	chartRelationship
+)
+
+type drawingRelationship struct {
+	kind   relationshipKind
+	target int
+}
+
+type drawingSheet struct {
+	workDirectory func() (string, error)
+	assertActive  func() error
+	name          string
+	shapeCount    int
+	relationships []drawingRelationship
+	imageIDs      map[int]int
+	pending       []byte
+	file          *os.File
+	path          string
+}
+
+func newDrawingSheet(workDirectory func() (string, error), assertActive func() error, name string) *drawingSheet {
+	return &drawingSheet{workDirectory: workDirectory, assertActive: assertActive, name: name, imageIDs: make(map[int]int)}
 }
 
 func (d *drawingSheet) nextShapeID() int {
@@ -207,13 +241,18 @@ func (d *drawingSheet) nextShapeID() int {
 }
 
 func (d *drawingSheet) relationshipID(media int) int {
-	if id, found := d.relationshipIDs[media]; found {
+	if id, found := d.imageIDs[media]; found {
 		return id
 	}
-	id := len(d.relationshipIDs) + 1
-	d.relationshipIDs[media] = id
-	d.relationshipList = append(d.relationshipList, media)
+	d.relationships = append(d.relationships, drawingRelationship{kind: imageRelationship, target: media})
+	id := len(d.relationships)
+	d.imageIDs[media] = id
 	return id
+}
+
+func (d *drawingSheet) chartRelationshipID(chart int) int {
+	d.relationships = append(d.relationships, drawingRelationship{kind: chartRelationship, target: chart})
+	return len(d.relationships)
 }
 
 func (d *drawingSheet) flushWhenFull() error {
@@ -228,7 +267,7 @@ func (d *drawingSheet) flush() error {
 		return nil
 	}
 	if d.file == nil {
-		directory, err := d.store.workDirectory()
+		directory, err := d.workDirectory()
 		if err != nil {
 			return err
 		}
@@ -240,7 +279,7 @@ func (d *drawingSheet) flush() error {
 		d.file = file
 		d.path = path
 	}
-	if err := d.store.assertActive(); err != nil {
+	if err := d.assertActive(); err != nil {
 		return err
 	}
 	if _, err := d.file.Write(d.pending); err != nil {
@@ -312,12 +351,18 @@ func sheetRelationshipsXML(drawingNumber int) string {
 }
 
 func (d *drawingSheet) relationshipsXML(mediaName func(media int) string) string {
-	items := make([]byte, 0, len(d.relationshipList)*128)
-	for _, media := range d.relationshipList {
+	items := make([]byte, 0, len(d.relationships)*128)
+	for index, relationship := range d.relationships {
 		items = append(items, `<Relationship Id="rId`...)
-		items = strconv.AppendInt(items, int64(d.relationshipIDs[media]), 10)
-		items = append(items, `" Type="`+relationshipNamespace+`/image" Target="../media/`...)
-		items = append(items, mediaName(media)...)
+		items = strconv.AppendInt(items, int64(index+1), 10)
+		if relationship.kind == imageRelationship {
+			items = append(items, `" Type="`+relationshipNamespace+`/image" Target="../media/`...)
+			items = append(items, mediaName(relationship.target)...)
+		} else {
+			items = append(items, `" Type="`+relationshipNamespace+`/chart" Target="../charts/chart`...)
+			items = strconv.AppendInt(items, int64(relationship.target), 10)
+			items = append(items, ".xml"...)
+		}
 		items = append(items, `"/>`...)
 	}
 	return relationshipsOpening + string(items) + `</Relationships>`

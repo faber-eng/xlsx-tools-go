@@ -199,18 +199,18 @@ type cellPosition struct {
 	row    int
 }
 
-func parseCellReference(reference string) (cellPosition, error) {
+func scanCellReference(reference string) (position cellPosition, valid, inside bool) {
 	letters := 0
 	for letters < len(reference) && letters < 4 && isASCIILetter(reference[letters]) {
 		letters++
 	}
 	digits := reference[min(letters, len(reference)):]
-	valid := letters >= 1 && letters <= 3 && len(digits) >= 1 && len(digits) <= 7 && digits[0] != '0'
+	valid = letters >= 1 && letters <= 3 && len(digits) >= 1 && len(digits) <= 7 && digits[0] != '0'
 	for index := 0; valid && index < len(digits); index++ {
 		valid = digits[index] >= '0' && digits[index] <= '9'
 	}
 	if !valid {
-		return cellPosition{}, fmt.Errorf("xlsx: the image cell %q is not a cell reference such as A1", reference)
+		return cellPosition{}, false, false
 	}
 	column := 0
 	for index := 0; index < letters; index++ {
@@ -221,9 +221,20 @@ func parseCellReference(reference string) (cellPosition, error) {
 		row = row*10 + int(digits[index]-'0')
 	}
 	if column > maxColumns || row > MaxRows {
+		return cellPosition{}, true, false
+	}
+	return cellPosition{column: column - 1, row: row - 1}, true, true
+}
+
+func parseCellReference(reference string) (cellPosition, error) {
+	position, valid, inside := scanCellReference(reference)
+	if !valid {
+		return cellPosition{}, fmt.Errorf("xlsx: the image cell %q is not a cell reference such as A1", reference)
+	}
+	if !inside {
 		return cellPosition{}, fmt.Errorf("xlsx: the image cell %q is outside the sheet. The last cell is XFD%d", reference, MaxRows)
 	}
-	return cellPosition{column: column - 1, row: row - 1}, nil
+	return position, nil
 }
 
 func isASCIILetter(character byte) bool {

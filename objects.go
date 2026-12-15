@@ -65,6 +65,7 @@ func (w *Writer) WriteObjectSeq(objects iter.Seq[map[string]any], columns ...Obj
 	}
 	if len(columns) > 0 {
 		w.objectColumns = slices.Clone(columns)
+		w.recordKeys(w.objectColumns)
 		if err := w.writeObjectHeader(); err != nil {
 			return err
 		}
@@ -76,6 +77,7 @@ func (w *Writer) WriteObjectSeq(objects iter.Seq[map[string]any], columns ...Obj
 				return nil
 			}
 			w.objectColumns = columnsFromKeys(object)
+			w.recordKeys(w.objectColumns)
 			if err := w.writeObjectHeader(); err != nil {
 				return err
 			}
