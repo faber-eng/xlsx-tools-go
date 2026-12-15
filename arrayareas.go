@@ -73,36 +73,100 @@ func arrayRangeProblem(bounds arrayBounds, row, column int) string {
 	if bounds.firstRow != row || bounds.firstColumn != column {
 		return "must start at the cell of the formula. Excel needs the formula in the top left cell of the range."
 	}
-	if (bounds.lastColumn-bounds.firstColumn+1)*(bounds.lastRow-bounds.firstRow+1) > maxArrayCells {
+	if int64(bounds.lastColumn-bounds.firstColumn+1)*int64(bounds.lastRow-bounds.firstRow+1) > maxArrayCells {
 		return "has more than 1048576 cells"
 	}
 	return ""
 }
 
+const arrayTreeLeaves = 16384
+
 type arrayAreas struct {
-	lastRows []int32
+	highest []int32
+	pending []int32
 }
 
 func (a *arrayAreas) formulaProblem(row, column int) string {
-	if a.lastRows == nil || column >= maxSheetColumns || int(a.lastRows[column]) <= row {
+	if a.highest == nil || column >= maxSheetColumns || a.highest[1] <= int32(row) {
+		return ""
+	}
+	if a.pointValue(column) <= int32(row) {
 		return ""
 	}
 	return "is inside the range of an array formula. Only the top left cell of an array range can have a formula."
 }
 
 func (a *arrayAreas) claim(bounds arrayBounds) string {
-	if a.lastRows == nil {
-		a.lastRows = make([]int32, maxSheetColumns)
+	if a.highest == nil {
+		a.highest = make([]int32, 2*arrayTreeLeaves)
+		a.pending = make([]int32, 2*arrayTreeLeaves)
 	}
-	row := bounds.firstRow
-	for column := bounds.firstColumn; column <= bounds.lastColumn; column++ {
-		if int(a.lastRows[column]) > row {
-			return "overlaps the range of another array formula"
+	if a.rangeMax(1, 0, arrayTreeLeaves-1, bounds.firstColumn, bounds.lastColumn) > int32(bounds.firstRow) {
+		return "overlaps the range of another array formula"
+	}
+	a.assign(1, 0, arrayTreeLeaves-1, bounds.firstColumn, bounds.lastColumn, int32(bounds.lastRow+1))
+	return ""
+}
+
+func (a *arrayAreas) pointValue(column int) int32 {
+	node := 1
+	low := 0
+	high := arrayTreeLeaves - 1
+	for low < high {
+		a.push(node)
+		middle := (low + high) / 2
+		if column <= middle {
+			node = node * 2
+			high = middle
+		} else {
+			node = node*2 + 1
+			low = middle + 1
 		}
 	}
-	end := int32(bounds.lastRow + 1)
-	for column := bounds.firstColumn; column <= bounds.lastColumn; column++ {
-		a.lastRows[column] = end
+	return a.highest[node]
+}
+
+func (a *arrayAreas) push(node int) {
+	value := a.pending[node]
+	if value == 0 {
+		return
 	}
-	return ""
+	for _, child := range [2]int{node * 2, node*2 + 1} {
+		a.highest[child] = value
+		a.pending[child] = value
+	}
+	a.pending[node] = 0
+}
+
+func (a *arrayAreas) rangeMax(node, low, high, from, to int) int32 {
+	if from <= low && high <= to {
+		return a.highest[node]
+	}
+	a.push(node)
+	middle := (low + high) / 2
+	var result int32
+	if from <= middle {
+		result = a.rangeMax(node*2, low, middle, from, to)
+	}
+	if to > middle {
+		result = max(result, a.rangeMax(node*2+1, middle+1, high, from, to))
+	}
+	return result
+}
+
+func (a *arrayAreas) assign(node, low, high, from, to int, value int32) {
+	if from <= low && high <= to {
+		a.highest[node] = value
+		a.pending[node] = value
+		return
+	}
+	a.push(node)
+	middle := (low + high) / 2
+	if from <= middle {
+		a.assign(node*2, low, middle, from, to, value)
+	}
+	if to > middle {
+		a.assign(node*2+1, middle+1, high, from, to, value)
+	}
+	a.highest[node] = max(a.highest[node*2], a.highest[node*2+1])
 }

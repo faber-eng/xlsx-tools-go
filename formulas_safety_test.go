@@ -274,7 +274,7 @@ func twoByteMasters(characters int) string {
 }
 
 func TestHeapWith65536MastersOfTwoByteTextJustUnderTheByteLimit(t *testing.T) {
-	run := readWithHeapSamples(t, twoByteMasters(60), 10000)
+	run := readWithHeapSamples(t, twoByteMasters(54), 10000)
 	if run.err != nil || run.rows != 65536 || maxOf(run.samples) > 44 {
 		t.Fatalf("rows %d error %v samples %v", run.rows, run.err, run.samples)
 	}

@@ -16,6 +16,7 @@ go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
 go test -run '^$' -fuzz FuzzImageHeader -fuzztime 5m
 go test -run '^$' -fuzz FuzzChartRange -fuzztime 3m
 go test -run '^$' -fuzz FuzzFormula -fuzztime 10m
+go test -run '^$' -fuzz FuzzWriterFormulaRoundTrip -fuzztime 5m
 go run ./bench/images
 go run ./bench/charts
 ```
@@ -60,7 +61,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `xmlscanner.go` | A small pull scanner for XML. It has no DTD and no custom entities. It limits the depth to 256 and refuses a lone surrogate reference. It reports the byte offsets of a tag and decodes raw text for windows-1252. It skips a `Table` element with a quote-aware search. |
 | `sheetrows.go` | Builds rows from the sheet XML. |
 | `formularefs.go` | The formula tokenizer (`compileFormula`), the shift of a shared formula (`appendShifted`), the R1C1 converters (`r1c1ToA1`, `r1c1RangeToA1`) and the limits. It works on bytes, and it never panics. |
-| `arrayareas.go` | The array range parser and the array rules of the writer and the readers. One `[]int32` of 16,384 numbers holds the state of one sheet. |
+| `arrayareas.go` | The array range parser and the array rules of the writer and the readers. A segment tree over the 16,384 columns holds the state of one sheet. |
 | `sheetformulas.go` | The `.xlsx` side of `ReadOptions.Formulas`: plain, shared and array formulas, the table of shared masters (65,536 entries, 32 MiB, 320 bytes each) and its eviction lists. It runs only for a read with `Formulas`. |
 | `smlformulas.go` | The SpreadsheetML side: `ss:Formula` and `ss:ArrayRange`. |
 | `sharedstrings.go`, `readstyles.go`, `readvalues.go` | The shared string table, the date styles, and date, number and escape rules. |
@@ -97,7 +98,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `formulas_conformance_test.go`, `conformance/formulas.mjs` | `TestFormulaConformance` compares the formula values of the files in `testdata/formulas/files` with the npm package 0.22.0. The files include the Excel fixtures and the hostile cases. |
 | `formulas_read_test.go`, `formularefs_test.go`, `formulas_parity_test.go`, `formulas_write_test.go` | Unit tests of the tokenizer, the readers, the text of Excel and the writer. |
 | `formulas_safety_test.go` | The limits, and the heap tests. They check the live heap after a garbage collection, not a peak. |
-| `formulas_fuzz_test.go` | `FuzzFormula` and `TestFormulaMutants`. |
+| `formulas_fuzz_test.go`, `formulas_writer_fuzz_test.go` | `FuzzFormula`, `TestFormulaMutants` and `FuzzWriterFormulaRoundTrip`. |
 | `text_safety_test.go`, `text_reader_test.go`, `max_cells_test.go`, `xml_scanner_test.go`, `xlsx_hardening_test.go` | Tests of the text readers, the limits, the memory and the XML scanner. |
 
 ## Rules

@@ -72,7 +72,11 @@ func (h *smlRowsHandler) formulaText() (string, bool, error) {
 	if len(text) > maxR1C1FormulaChars && utf16Length(text) > maxR1C1FormulaChars {
 		return "", false, formulaTooLong("Cell "+h.cellName(), maxR1C1FormulaChars)
 	}
-	return r1c1ToA1(text, h.rowNumber, h.cellColumn+1), true, nil
+	converted, ok := r1c1ToA1Limited(text, h.rowNumber, h.cellColumn+1, 3*maxR1C1FormulaChars)
+	if !ok || (len(converted) > maxR1C1FormulaChars && utf16Length(converted) > maxR1C1FormulaChars) {
+		return "", false, formulaTooLong("Cell "+h.cellName(), maxR1C1FormulaChars)
+	}
+	return converted, true, nil
 }
 
 func (h *smlRowsHandler) arrayRange() (string, error) {

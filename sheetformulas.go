@@ -82,17 +82,17 @@ func parseSharedIndex(text string) int {
 	if len(text) == 0 || len(text) > 10 {
 		return -1
 	}
-	value := 0
+	var value int64
 	for index := 0; index < len(text); index++ {
 		if !isDigit(text[index]) {
 			return -1
 		}
-		value = value*10 + int(text[index]-'0')
+		value = value*10 + int64(text[index]-'0')
 	}
 	if value > maxSharedIndex {
 		return -1
 	}
-	return value
+	return int(value)
 }
 
 func lastRowOfRange(text string) int {

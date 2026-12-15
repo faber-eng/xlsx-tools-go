@@ -91,7 +91,7 @@ xlsx('x-shared-no-ref', '<row r="1"><c r="B1"><f t="shared" si="3">A1</f><v>1</v
 xlsx('x-shared-bad-ref-lives-on', '<row r="1"><c r="B1"><f t="shared" ref="nonsense" si="3">A1</f><v>1</v></c></row><row r="900"><c r="B900"><f t="shared" si="3"/><v>2</v></c></row>')
 xlsx('x-shared-after-range-error', '<row r="1"><c r="B1"><f t="shared" ref="B1:B2" si="0">A1</f><v>1</v></c></row><row r="3"><c r="B3"><f t="shared" si="0"/><v>2</v></c></row>')
 xlsx('x-shared-before-master-error', '<row r="1"><c r="B1"><f t="shared" si="3"/><v>1</v></c></row><row r="2"><c r="B2"><f t="shared" ref="B2:B3" si="3">A2</f><v>2</v></c></row>')
-for (const [label, index] of [['letter', 'x'], ['negative', '-1'], ['exponent', '1e3'], ['long', '12345678901234567890'], ['over-max', '2147483648'], ['empty', '']]) {
+for (const [label, index] of [['letter', 'x'], ['negative', '-1'], ['exponent', '1e3'], ['long', '12345678901234567890'], ['over-max', '2147483648'], ['over-uint32', '4294967296'], ['over-ten-digits', '99999999999'], ['empty', '']]) {
     xlsx(`x-shared-bad-index-${label}-error`, `<row r="1"><c r="B1"><f t="shared" si="${index}">A1</f><v>1</v></c></row>`)
 }
 xlsx('x-shared-missing-index-error', '<row r="1"><c r="B1"><f t="shared">A1</f><v>1</v></c></row>')
@@ -133,6 +133,12 @@ xlsx('x-array-inside-plain-error', '<row r="1"><c r="C1"><f t="array" ref="C1:C3
 xlsx('x-array-inside-shared-error', '<row r="1"><c r="C1"><f t="array" ref="C1:D1">1</f><v>1</v></c><c r="D1"><f t="shared" si="0">1</f><v>1</v></c></row>')
 xlsx('x-array-after-range-ok', '<row r="1"><c r="C1"><f t="array" ref="C1:C2">1</f><v>1</v></c></row><row r="2"><c r="C2"><v>3</v></c></row><row r="3"><c r="C3"><f>1+1</f><v>2</v></c></row>')
 xlsx('x-array-same-row-adjacent', '<row r="1"><c r="A1"><f t="array" ref="A1:B1">1</f><v>1</v></c><c r="C1"><f t="array" ref="C1:D2">1</f><v>2</v></c></row><row r="2"><c r="A2"><f t="array" ref="A2">1</f><v>3</v></c></row>')
+xlsx('x-array-cap-over-uint32-error', '<row r="1"><c r="A1"><f t="array" ref="A1:XFD262144">1</f><v>1</v></c></row>')
+xlsx('x-array-cap-exact', '<row r="1"><c r="A1"><f t="array" ref="A1:XFD64">1</f><v>1</v></c></row>')
+xlsx('x-array-wide-rows', '<row r="1"><c r="A1"><f t="array" ref="A1:XFD2">1</f><v>1</v></c></row><row r="3"><c r="A3"><f t="array" ref="A3:C3">1</f><v>1</v></c><c r="D3"><f t="array" ref="D3:E3">1</f><v>1</v></c></row>')
+xlsx('x-array-wide-overlap-error', '<row r="1"><c r="B1"><f t="array" ref="B1:XFD2">1</f><v>1</v></c></row><row r="2"><c r="A2"><f t="array" ref="A2:B2">1</f><v>1</v></c></row>')
+xlsx('x-off-inline-text-nesting', '<row r="1"><c r="A1" t="inlineStr"><is><t>ab<v>1</v>cd</t></is></c></row>')
+xlsx('x-off-value-nesting', '<row r="1"><c r="A1" t="str"><v>ab<is><t>x</t></is>cd</v></c></row>')
 
 xlsx('x-datatable', '<row r="1"><c r="B1"><f t="dataTable" ref="B1:B2" dt2D="0" dtr="0" r1="A1"/><v>7</v></c></row><row r="2"><c r="B2"><v>8</v></c></row>')
 

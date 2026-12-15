@@ -97,7 +97,7 @@ func TestCompileReferenceTable(t *testing.T) {
 	if got := compileFormula("SUM(A1:B2)").bytes(); got != 20+2*24+320 {
 		t.Errorf("bytes = %d", got)
 	}
-	if got := compileFormula(strings.Repeat("€", 10)).bytes(); got != 20+320 {
+	if got := compileFormula(strings.Repeat("€", 10)).bytes(); got != 30+320 {
 		t.Errorf("two-byte bytes = %d", got)
 	}
 	if got := compileFormula(strings.Repeat("😀", 10)).bytes(); got != 40+320 {

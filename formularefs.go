@@ -2,6 +2,7 @@ package xlsx
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 )
@@ -342,7 +343,7 @@ func compileFormula(text string) compiledFormula {
 }
 
 func (c compiledFormula) bytes() int64 {
-	return int64(c.textUnits)*2 + int64(len(c.references)/referenceStride)*sharedReferenceCost + sharedMasterEntryCost
+	return max(int64(len(c.text)), int64(c.textUnits)*2) + int64(len(c.references)/referenceStride)*sharedReferenceCost + sharedMasterEntryCost
 }
 
 func shiftPart(kind, column, row, flags, rowOffset, columnOffset int) (int, int, bool) {
@@ -511,6 +512,11 @@ func resolveRelative(kind, column, row, flags, baseRow, baseColumn int) (int, in
 }
 
 func r1c1ToA1(text string, row, column int) string {
+	converted, _ := r1c1ToA1Limited(text, row, column, math.MaxInt)
+	return converted
+}
+
+func r1c1ToA1Limited(text string, row, column, maxBytes int) (string, bool) {
 	output := make([]byte, 0, len(text)+len(text)/2+16)
 	length := len(text)
 	last := 0
@@ -578,9 +584,12 @@ func r1c1ToA1(text string, row, column int) string {
 		}
 		last = end
 		index = end
+		if len(output) > maxBytes {
+			return "", false
+		}
 	}
 	output = append(output, text[last:]...)
-	return string(output)
+	return string(output), true
 }
 
 func r1c1RangeToA1(rangeText string, row, column int) (string, bool) {
