@@ -1,0 +1,1874 @@
+{
+    "Calc":  [
+                 {
+                     "address":  "B1",
+                     "kind":  "formula",
+                     "formula":  "=A1*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  2
+                 },
+                 {
+                     "address":  "C1",
+                     "kind":  "formula",
+                     "formula":  "=$A1+B$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  3
+                 },
+                 {
+                     "address":  "D1",
+                     "kind":  "formula",
+                     "formula":  "=$A1+C$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  4
+                 },
+                 {
+                     "address":  "E1",
+                     "kind":  "formula",
+                     "formula":  "=$A1+D$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  5
+                 },
+                 {
+                     "address":  "F1",
+                     "kind":  "formula",
+                     "formula":  "=SUM($A$1:$A$10)",
+                     "formulaR1C1":  "=SUM(R1C1:R10C1)",
+                     "array":  null,
+                     "value":  55
+                 },
+                 {
+                     "address":  "G1",
+                     "kind":  "formula",
+                     "formula":  "=\u0027Other Sheet\u0027!A1+1",
+                     "formulaR1C1":  "=\u0027Other Sheet\u0027!RC[-6]+1",
+                     "array":  null,
+                     "value":  2
+                 },
+                 {
+                     "address":  "H1",
+                     "kind":  "formula",
+                     "formula":  "=\"A1\"",
+                     "formulaR1C1":  "=\"A1\"",
+                     "array":  null,
+                     "value":  "A1"
+                 },
+                 {
+                     "address":  "I1",
+                     "kind":  "formula",
+                     "formula":  "=#REF!+1",
+                     "formulaR1C1":  "=#REF!+1",
+                     "array":  null,
+                     "value":  "#REF!"
+                 },
+                 {
+                     "address":  "J1",
+                     "kind":  "formula",
+                     "formula":  "=TRUE",
+                     "formulaR1C1":  "=TRUE",
+                     "array":  null,
+                     "value":  true
+                 },
+                 {
+                     "address":  "K1",
+                     "kind":  "formula",
+                     "formula":  "=IFNA(NA(),0)",
+                     "formulaR1C1":  "=IFNA(NA(),0)",
+                     "array":  null,
+                     "value":  0
+                 },
+                 {
+                     "address":  "L1",
+                     "kind":  "formula",
+                     "formula":  "=A1:A3*2",
+                     "formulaR1C1":  "=RC[-11]:R[2]C[-11]*2",
+                     "array":  "L1:L3",
+                     "value":  2
+                 },
+                 {
+                     "address":  "M1",
+                     "kind":  "formula",
+                     "formula":  "=SUM(A1:A3*B1:B3)",
+                     "formulaR1C1":  "=SUM(RC[-12]:R[2]C[-12]*RC[-11]:R[2]C[-11])",
+                     "array":  "M1",
+                     "value":  28
+                 },
+                 {
+                     "address":  "N1",
+                     "kind":  "formula",
+                     "formula":  "=MMULT(A1:B2,A1:B2)",
+                     "formulaR1C1":  "=MMULT(RC[-13]:R[1]C[-12],RC[-13]:R[1]C[-12])",
+                     "array":  "N1:O2",
+                     "value":  5
+                 },
+                 {
+                     "address":  "B2",
+                     "kind":  "formula",
+                     "formula":  "=A2*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  4
+                 },
+                 {
+                     "address":  "C2",
+                     "kind":  "formula",
+                     "formula":  "=$A2+B$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  4
+                 },
+                 {
+                     "address":  "D2",
+                     "kind":  "formula",
+                     "formula":  "=$A2+C$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  5
+                 },
+                 {
+                     "address":  "E2",
+                     "kind":  "formula",
+                     "formula":  "=$A2+D$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  6
+                 },
+                 {
+                     "address":  "F2",
+                     "kind":  "formula",
+                     "formula":  "=SUM(A:A)",
+                     "formulaR1C1":  "=SUM(C[-5])",
+                     "array":  null,
+                     "value":  55
+                 },
+                 {
+                     "address":  "G2",
+                     "kind":  "formula",
+                     "formula":  "=SUM(\u0027Other Sheet\u0027!A1:B3)",
+                     "formulaR1C1":  "=SUM(\u0027Other Sheet\u0027!R[-1]C[-6]:R[1]C[-5])",
+                     "array":  null,
+                     "value":  66
+                 },
+                 {
+                     "address":  "H2",
+                     "kind":  "formula",
+                     "formula":  "=\"SUM(B1)\"\u0026A1",
+                     "formulaR1C1":  "=\"SUM(B1)\"\u0026R[-1]C[-7]",
+                     "array":  null,
+                     "value":  "SUM(B1)1"
+                 },
+                 {
+                     "address":  "I2",
+                     "kind":  "formula",
+                     "formula":  "=1/0",
+                     "formulaR1C1":  "=1/0",
+                     "array":  null,
+                     "value":  "#DIV/0!"
+                 },
+                 {
+                     "address":  "J2",
+                     "kind":  "formula",
+                     "formula":  "=A1\u003e5",
+                     "formulaR1C1":  "=R[-1]C[-9]\u003e5",
+                     "array":  null,
+                     "value":  false
+                 },
+                 {
+                     "address":  "K2",
+                     "kind":  "formula",
+                     "formula":  "=DAYS(J3,A1)",
+                     "formulaR1C1":  "=DAYS(R[1]C[-1],R[-1]C[-10])",
+                     "array":  null,
+                     "value":  45321
+                 },
+                 {
+                     "address":  "B3",
+                     "kind":  "formula",
+                     "formula":  "=A3*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  6
+                 },
+                 {
+                     "address":  "C3",
+                     "kind":  "formula",
+                     "formula":  "=$A3+B$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  5
+                 },
+                 {
+                     "address":  "D3",
+                     "kind":  "formula",
+                     "formula":  "=$A3+C$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  6
+                 },
+                 {
+                     "address":  "E3",
+                     "kind":  "formula",
+                     "formula":  "=$A3+D$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  7
+                 },
+                 {
+                     "address":  "F3",
+                     "kind":  "formula",
+                     "formula":  "=SUM($A:$A)/COUNT(A1:A10)",
+                     "formulaR1C1":  "=SUM(C1)/COUNT(R[-2]C[-5]:R[7]C[-5])",
+                     "array":  null,
+                     "value":  5.5
+                 },
+                 {
+                     "address":  "G3",
+                     "kind":  "formula",
+                     "formula":  "=\u0027Q1 \u0027\u002724\u0027!A1*2",
+                     "formulaR1C1":  "=\u0027Q1 \u0027\u002724\u0027!R[-2]C[-6]*2",
+                     "array":  null,
+                     "value":  10
+                 },
+                 {
+                     "address":  "H3",
+                     "kind":  "formula",
+                     "formula":  "=INDIRECT(\"A\"\u00261)",
+                     "formulaR1C1":  "=INDIRECT(\"A\"\u00261)",
+                     "array":  null,
+                     "value":  1
+                 },
+                 {
+                     "address":  "I3",
+                     "kind":  "formula",
+                     "formula":  "=NA()",
+                     "formulaR1C1":  "=NA()",
+                     "array":  null,
+                     "value":  "#N/A"
+                 },
+                 {
+                     "address":  "J3",
+                     "kind":  "formula",
+                     "formula":  "=DATE(2024,1,31)",
+                     "formulaR1C1":  "=DATE(2024,1,31)",
+                     "array":  null,
+                     "value":  45322
+                 },
+                 {
+                     "address":  "K3",
+                     "kind":  "formula",
+                     "formula":  "=STDEV.S(A1:A10)",
+                     "formulaR1C1":  "=STDEV.S(R[-2]C[-10]:R[7]C[-10])",
+                     "array":  null,
+                     "value":  3.0276503540974917
+                 },
+                 {
+                     "address":  "B4",
+                     "kind":  "formula",
+                     "formula":  "=A4*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  8
+                 },
+                 {
+                     "address":  "C4",
+                     "kind":  "formula",
+                     "formula":  "=$A4+B$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  6
+                 },
+                 {
+                     "address":  "D4",
+                     "kind":  "formula",
+                     "formula":  "=$A4+C$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  7
+                 },
+                 {
+                     "address":  "E4",
+                     "kind":  "formula",
+                     "formula":  "=$A4+D$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  8
+                 },
+                 {
+                     "address":  "F4",
+                     "kind":  "formula",
+                     "formula":  "=SUM(20:20)",
+                     "formulaR1C1":  "=SUM(R[16])",
+                     "array":  null,
+                     "value":  0
+                 },
+                 {
+                     "address":  "G4",
+                     "kind":  "formula",
+                     "formula":  "=\u0027Other Sheet\u0027!A1",
+                     "formulaR1C1":  "=\u0027Other Sheet\u0027!R[-3]C[-6]",
+                     "array":  null,
+                     "value":  1
+                 },
+                 {
+                     "address":  "H4",
+                     "kind":  "formula",
+                     "formula":  "=A1\u0026\" B2 $C$3 R1C1 Sheet1!A1\"",
+                     "formulaR1C1":  "=R[-3]C[-7]\u0026\" B2 $C$3 R1C1 Sheet1!A1\"",
+                     "array":  null,
+                     "value":  "1 B2 $C$3 R1C1 Sheet1!A1"
+                 },
+                 {
+                     "address":  "I4",
+                     "kind":  "formula",
+                     "formula":  "=SQRT(-1)",
+                     "formulaR1C1":  "=SQRT(-1)",
+                     "array":  null,
+                     "value":  "#NUM!"
+                 },
+                 {
+                     "address":  "J4",
+                     "kind":  "formula",
+                     "formula":  "=\"\"",
+                     "formulaR1C1":  "=\"\"",
+                     "array":  null,
+                     "value":  ""
+                 },
+                 {
+                     "address":  "K4",
+                     "kind":  "formula",
+                     "formula":  "=NUMBERVALUE(\"1.5\",\".\")+CEILING.MATH(A1)",
+                     "formulaR1C1":  "=NUMBERVALUE(\"1.5\",\".\")+CEILING.MATH(R[-3]C[-10])",
+                     "array":  null,
+                     "value":  2.5
+                 },
+                 {
+                     "address":  "B5",
+                     "kind":  "formula",
+                     "formula":  "=A5*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  10
+                 },
+                 {
+                     "address":  "C5",
+                     "kind":  "formula",
+                     "formula":  "=$A5+B$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  7
+                 },
+                 {
+                     "address":  "D5",
+                     "kind":  "formula",
+                     "formula":  "=$A5+C$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  8
+                 },
+                 {
+                     "address":  "E5",
+                     "kind":  "formula",
+                     "formula":  "=$A5+D$1",
+                     "formulaR1C1":  "=RC1+R1C[-1]",
+                     "array":  null,
+                     "value":  9
+                 },
+                 {
+                     "address":  "G5",
+                     "kind":  "formula",
+                     "formula":  "=\u0027Other Sheet\u0027!A2",
+                     "formulaR1C1":  "=\u0027Other Sheet\u0027!R[-3]C[-6]",
+                     "array":  null,
+                     "value":  2
+                 },
+                 {
+                     "address":  "H5",
+                     "kind":  "formula",
+                     "formula":  "=IF(A1\u003e0,\"R1C1\",\"x\")",
+                     "formulaR1C1":  "=IF(R[-4]C[-7]\u003e0,\"R1C1\",\"x\")",
+                     "array":  null,
+                     "value":  "R1C1"
+                 },
+                 {
+                     "address":  "I5",
+                     "kind":  "formula",
+                     "formula":  "=VALUE(\"x\")",
+                     "formulaR1C1":  "=VALUE(\"x\")",
+                     "array":  null,
+                     "value":  "#VALUE!"
+                 },
+                 {
+                     "address":  "J5",
+                     "kind":  "formula",
+                     "formula":  "=-A1%+2^3",
+                     "formulaR1C1":  "=-R[-4]C[-9]%+2^3",
+                     "array":  null,
+                     "value":  7.99
+                 },
+                 {
+                     "address":  "K5",
+                     "kind":  "formula",
+                     "formula":  "=IFERROR(1/0,0)",
+                     "formulaR1C1":  "=IFERROR(1/0,0)",
+                     "array":  null,
+                     "value":  0
+                 },
+                 {
+                     "address":  "B6",
+                     "kind":  "formula",
+                     "formula":  "=A6*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  12
+                 },
+                 {
+                     "address":  "G6",
+                     "kind":  "formula",
+                     "formula":  "=\u0027Other Sheet\u0027!A3",
+                     "formulaR1C1":  "=\u0027Other Sheet\u0027!R[-3]C[-6]",
+                     "array":  null,
+                     "value":  3
+                 },
+                 {
+                     "address":  "H6",
+                     "kind":  "formula",
+                     "formula":  "=LEN(\"\"\"A1\"\"\")",
+                     "formulaR1C1":  "=LEN(\"\"\"A1\"\"\")",
+                     "array":  null,
+                     "value":  4
+                 },
+                 {
+                     "address":  "I6",
+                     "kind":  "formula",
+                     "formula":  "=NoSuchName+1",
+                     "formulaR1C1":  "=NoSuchName+1",
+                     "array":  null,
+                     "value":  "#NAME?"
+                 },
+                 {
+                     "address":  "J6",
+                     "kind":  "formula",
+                     "formula":  "=RATE_NAME*2",
+                     "formulaR1C1":  "=RATE_NAME*2",
+                     "array":  null,
+                     "value":  2
+                 },
+                 {
+                     "address":  "B7",
+                     "kind":  "formula",
+                     "formula":  "=A7*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  14
+                 },
+                 {
+                     "address":  "G7",
+                     "kind":  "formula",
+                     "formula":  "=SUM(\u0027Other Sheet\u0027!1:1)",
+                     "formulaR1C1":  "=SUM(\u0027Other Sheet\u0027!R[-6])",
+                     "array":  null,
+                     "value":  69
+                 },
+                 {
+                     "address":  "I7",
+                     "kind":  "formula",
+                     "formula":  "=#REF!A1+1",
+                     "formulaR1C1":  "=#REF!R[-6]C[-8]+1",
+                     "array":  null,
+                     "value":  "#REF!"
+                 },
+                 {
+                     "address":  "J7",
+                     "kind":  "formula",
+                     "formula":  "=SUM(A1:A3 A2:A4)",
+                     "formulaR1C1":  "=SUM(R[-6]C[-9]:R[-4]C[-9] R[-5]C[-9]:R[-3]C[-9])",
+                     "array":  null,
+                     "value":  5
+                 },
+                 {
+                     "address":  "B8",
+                     "kind":  "formula",
+                     "formula":  "=A8*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  16
+                 },
+                 {
+                     "address":  "G8",
+                     "kind":  "formula",
+                     "formula":  "=SUM(\u0027Other Sheet\u0027!A:A)",
+                     "formulaR1C1":  "=SUM(\u0027Other Sheet\u0027!C[-6])",
+                     "array":  null,
+                     "value":  6
+                 },
+                 {
+                     "address":  "I8",
+                     "kind":  "formula",
+                     "formula":  "=SUM(#REF!A1:B2)",
+                     "formulaR1C1":  "=SUM(#REF!R[-7]C[-8]:R[-6]C[-7])",
+                     "array":  null,
+                     "value":  "#REF!"
+                 },
+                 {
+                     "address":  "J8",
+                     "kind":  "formula",
+                     "formula":  "=SUM((A1,A3,A5))",
+                     "formulaR1C1":  "=SUM((R[-7]C[-9],R[-5]C[-9],R[-3]C[-9]))",
+                     "array":  null,
+                     "value":  9
+                 },
+                 {
+                     "address":  "B9",
+                     "kind":  "formula",
+                     "formula":  "=A9*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  18
+                 },
+                 {
+                     "address":  "G9",
+                     "kind":  "formula",
+                     "formula":  "=SUM(\u0027Calc:Q1 \u0027\u002724\u0027!A1)",
+                     "formulaR1C1":  "=SUM(\u0027Calc:Q1 \u0027\u002724\u0027!R[-8]C[-6])",
+                     "array":  null,
+                     "value":  7
+                 },
+                 {
+                     "address":  "B10",
+                     "kind":  "formula",
+                     "formula":  "=A10*2",
+                     "formulaR1C1":  "=RC[-1]*2",
+                     "array":  null,
+                     "value":  20
+                 }
+             ],
+    "Other Sheet":  [
+                        {
+                            "address":  "D1",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A1+Calc!B1",
+                            "formulaR1C1":  "=Calc!RC[-3]+Calc!RC[-2]",
+                            "array":  null,
+                            "value":  3
+                        },
+                        {
+                            "address":  "E1",
+                            "kind":  "formula",
+                            "formula":  "=SUM(Calc!A1:A10)",
+                            "formulaR1C1":  "=SUM(Calc!RC[-4]:R[9]C[-4])",
+                            "array":  null,
+                            "value":  55
+                        },
+                        {
+                            "address":  "D2",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A1*A1",
+                            "formulaR1C1":  "=Calc!R[-1]C[-3]*R[-1]C[-3]",
+                            "array":  null,
+                            "value":  1
+                        },
+                        {
+                            "address":  "E2",
+                            "kind":  "formula",
+                            "formula":  "=SUM(Calc!$A$1:$A$10)",
+                            "formulaR1C1":  "=SUM(Calc!R1C1:R10C1)",
+                            "array":  null,
+                            "value":  55
+                        },
+                        {
+                            "address":  "D3",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A2*A2",
+                            "formulaR1C1":  "=Calc!R[-1]C[-3]*R[-1]C[-3]",
+                            "array":  null,
+                            "value":  4
+                        },
+                        {
+                            "address":  "E3",
+                            "kind":  "formula",
+                            "formula":  "=\u0027Q1 \u0027\u002724\u0027!A1",
+                            "formulaR1C1":  "=\u0027Q1 \u0027\u002724\u0027!R[-2]C[-4]",
+                            "array":  null,
+                            "value":  5
+                        },
+                        {
+                            "address":  "D4",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A3*A3",
+                            "formulaR1C1":  "=Calc!R[-1]C[-3]*R[-1]C[-3]",
+                            "array":  null,
+                            "value":  9
+                        },
+                        {
+                            "address":  "E4",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A1\u0026\"!\"",
+                            "formulaR1C1":  "=Calc!R[-3]C[-4]\u0026\"!\"",
+                            "array":  null,
+                            "value":  "1!"
+                        },
+                        {
+                            "address":  "D5",
+                            "kind":  "formula",
+                            "formula":  "=Calc!A4*A4",
+                            "formulaR1C1":  "=Calc!R[-1]C[-3]*R[-1]C[-3]",
+                            "array":  null,
+                            "value":  0
+                        },
+                        {
+                            "address":  "E5",
+                            "kind":  "formula",
+                            "formula":  "=SUM(Calc!1:2)",
+                            "formulaR1C1":  "=SUM(Calc!R[-4]:R[-3])",
+                            "array":  null,
+                            "value":  "#REF!"
+                        }
+                    ],
+    "Q1 \u002724":  [
+                        {
+                            "address":  "B1",
+                            "kind":  "formula",
+                            "formula":  "=A1+1",
+                            "formulaR1C1":  "=RC[-1]+1",
+                            "array":  null,
+                            "value":  6
+                        },
+                        {
+                            "address":  "B2",
+                            "kind":  "formula",
+                            "formula":  "=A2+1",
+                            "formulaR1C1":  "=RC[-1]+1",
+                            "array":  null,
+                            "value":  1
+                        },
+                        {
+                            "address":  "B3",
+                            "kind":  "formula",
+                            "formula":  "=A3+1",
+                            "formulaR1C1":  "=RC[-1]+1",
+                            "array":  null,
+                            "value":  1
+                        },
+                        {
+                            "address":  "B4",
+                            "kind":  "formula",
+                            "formula":  "=A4+1",
+                            "formulaR1C1":  "=RC[-1]+1",
+                            "array":  null,
+                            "value":  1
+                        }
+                    ],
+    "Sorted":  [
+                   {
+                       "address":  "B2",
+                       "kind":  "formula",
+                       "formula":  "=A2*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  24
+                   },
+                   {
+                       "address":  "C2",
+                       "kind":  "formula",
+                       "formula":  "=B2+A2",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  36
+                   },
+                   {
+                       "address":  "D2",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B12+A2",
+                       "formulaR1C1":  "=Calc!R[10]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  12
+                   },
+                   {
+                       "address":  "E2",
+                       "kind":  "formula",
+                       "formula":  "=$A2+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  48
+                   },
+                   {
+                       "address":  "B3",
+                       "kind":  "formula",
+                       "formula":  "=A3*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  22
+                   },
+                   {
+                       "address":  "C3",
+                       "kind":  "formula",
+                       "formula":  "=B3+A3",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  33
+                   },
+                   {
+                       "address":  "D3",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B13+A3",
+                       "formulaR1C1":  "=Calc!R[10]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  11
+                   },
+                   {
+                       "address":  "E3",
+                       "kind":  "formula",
+                       "formula":  "=$A3+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  47
+                   },
+                   {
+                       "address":  "B4",
+                       "kind":  "formula",
+                       "formula":  "=A4*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  20
+                   },
+                   {
+                       "address":  "C4",
+                       "kind":  "formula",
+                       "formula":  "=B4+A4",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  30
+                   },
+                   {
+                       "address":  "D4",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B11+A4",
+                       "formulaR1C1":  "=Calc!R[7]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  10
+                   },
+                   {
+                       "address":  "E4",
+                       "kind":  "formula",
+                       "formula":  "=$A4+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  46
+                   },
+                   {
+                       "address":  "B5",
+                       "kind":  "formula",
+                       "formula":  "=A5*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  18
+                   },
+                   {
+                       "address":  "C5",
+                       "kind":  "formula",
+                       "formula":  "=B5+A5",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  27
+                   },
+                   {
+                       "address":  "D5",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B4+A5",
+                       "formulaR1C1":  "=Calc!R[-1]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  17
+                   },
+                   {
+                       "address":  "E5",
+                       "kind":  "formula",
+                       "formula":  "=$A5+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  45
+                   },
+                   {
+                       "address":  "B6",
+                       "kind":  "formula",
+                       "formula":  "=A6*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  16
+                   },
+                   {
+                       "address":  "C6",
+                       "kind":  "formula",
+                       "formula":  "=B6+A6",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  24
+                   },
+                   {
+                       "address":  "D6",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B7+A6",
+                       "formulaR1C1":  "=Calc!R[1]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  22
+                   },
+                   {
+                       "address":  "E6",
+                       "kind":  "formula",
+                       "formula":  "=$A6+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  44
+                   },
+                   {
+                       "address":  "B7",
+                       "kind":  "formula",
+                       "formula":  "=A7*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  14
+                   },
+                   {
+                       "address":  "C7",
+                       "kind":  "formula",
+                       "formula":  "=B7+A7",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  21
+                   },
+                   {
+                       "address":  "D7",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B2+A7",
+                       "formulaR1C1":  "=Calc!R[-5]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  11
+                   },
+                   {
+                       "address":  "E7",
+                       "kind":  "formula",
+                       "formula":  "=$A7+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  43
+                   },
+                   {
+                       "address":  "B8",
+                       "kind":  "formula",
+                       "formula":  "=A8*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  12
+                   },
+                   {
+                       "address":  "C8",
+                       "kind":  "formula",
+                       "formula":  "=B8+A8",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  18
+                   },
+                   {
+                       "address":  "D8",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B9+A8",
+                       "formulaR1C1":  "=Calc!R[1]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  24
+                   },
+                   {
+                       "address":  "E8",
+                       "kind":  "formula",
+                       "formula":  "=$A8+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  42
+                   },
+                   {
+                       "address":  "B9",
+                       "kind":  "formula",
+                       "formula":  "=A9*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  10
+                   },
+                   {
+                       "address":  "C9",
+                       "kind":  "formula",
+                       "formula":  "=B9+A9",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  15
+                   },
+                   {
+                       "address":  "D9",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B6+A9",
+                       "formulaR1C1":  "=Calc!R[-3]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  17
+                   },
+                   {
+                       "address":  "E9",
+                       "kind":  "formula",
+                       "formula":  "=$A9+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  41
+                   },
+                   {
+                       "address":  "B10",
+                       "kind":  "formula",
+                       "formula":  "=A10*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  8
+                   },
+                   {
+                       "address":  "C10",
+                       "kind":  "formula",
+                       "formula":  "=B10+A10",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  12
+                   },
+                   {
+                       "address":  "D10",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B10+A10",
+                       "formulaR1C1":  "=Calc!RC[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  24
+                   },
+                   {
+                       "address":  "E10",
+                       "kind":  "formula",
+                       "formula":  "=$A10+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  40
+                   },
+                   {
+                       "address":  "B11",
+                       "kind":  "formula",
+                       "formula":  "=A11*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  6
+                   },
+                   {
+                       "address":  "C11",
+                       "kind":  "formula",
+                       "formula":  "=B11+A11",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  9
+                   },
+                   {
+                       "address":  "D11",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B3+A11",
+                       "formulaR1C1":  "=Calc!R[-8]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  9
+                   },
+                   {
+                       "address":  "E11",
+                       "kind":  "formula",
+                       "formula":  "=$A11+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  39
+                   },
+                   {
+                       "address":  "B12",
+                       "kind":  "formula",
+                       "formula":  "=A12*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  4
+                   },
+                   {
+                       "address":  "C12",
+                       "kind":  "formula",
+                       "formula":  "=B12+A12",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  6
+                   },
+                   {
+                       "address":  "D12",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B8+A12",
+                       "formulaR1C1":  "=Calc!R[-4]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  18
+                   },
+                   {
+                       "address":  "E12",
+                       "kind":  "formula",
+                       "formula":  "=$A12+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  38
+                   },
+                   {
+                       "address":  "B13",
+                       "kind":  "formula",
+                       "formula":  "=A13*2",
+                       "formulaR1C1":  "=RC[-1]*2",
+                       "array":  null,
+                       "value":  2
+                   },
+                   {
+                       "address":  "C13",
+                       "kind":  "formula",
+                       "formula":  "=B13+A13",
+                       "formulaR1C1":  "=RC[-1]+RC[-2]",
+                       "array":  null,
+                       "value":  3
+                   },
+                   {
+                       "address":  "D13",
+                       "kind":  "formula",
+                       "formula":  "=Calc!B5+A13",
+                       "formulaR1C1":  "=Calc!R[-8]C[-2]+RC[-3]",
+                       "array":  null,
+                       "value":  11
+                   },
+                   {
+                       "address":  "E13",
+                       "kind":  "formula",
+                       "formula":  "=$A13+C$2",
+                       "formulaR1C1":  "=RC1+R2C[-2]",
+                       "array":  null,
+                       "value":  37
+                   }
+               ],
+    "Tbl":  [
+                {
+                    "address":  "F1",
+                    "kind":  "formula",
+                    "formula":  "=SUM(Sales[Total])",
+                    "formulaR1C1":  "=SUM(Sales[Total])",
+                    "array":  null,
+                    "value":  75
+                },
+                {
+                    "address":  "D2",
+                    "kind":  "formula",
+                    "formula":  "=[@Qty]*[@Price]",
+                    "formulaR1C1":  "=[@Qty]*[@Price]",
+                    "array":  null,
+                    "value":  2.5
+                },
+                {
+                    "address":  "F2",
+                    "kind":  "formula",
+                    "formula":  "=SUM(Sales[Qty])*2",
+                    "formulaR1C1":  "=SUM(Sales[Qty])*2",
+                    "array":  null,
+                    "value":  20
+                },
+                {
+                    "address":  "D3",
+                    "kind":  "formula",
+                    "formula":  "=[@Qty]*[@Price]",
+                    "formulaR1C1":  "=[@Qty]*[@Price]",
+                    "array":  null,
+                    "value":  10
+                },
+                {
+                    "address":  "D4",
+                    "kind":  "formula",
+                    "formula":  "=[@Qty]*[@Price]",
+                    "formulaR1C1":  "=[@Qty]*[@Price]",
+                    "array":  null,
+                    "value":  22.5
+                },
+                {
+                    "address":  "D5",
+                    "kind":  "formula",
+                    "formula":  "=[@Qty]*[@Price]",
+                    "formulaR1C1":  "=[@Qty]*[@Price]",
+                    "array":  null,
+                    "value":  40
+                }
+            ],
+    "Moved":  [
+                  {
+                      "address":  "B1",
+                      "kind":  "formula",
+                      "formula":  "=A1+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  13
+                  },
+                  {
+                      "address":  "C1",
+                      "kind":  "formula",
+                      "formula":  "=B1*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  26
+                  },
+                  {
+                      "address":  "D1",
+                      "kind":  "formula",
+                      "formula":  "=A1\u0026\"-\"\u0026B1",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "12-13"
+                  },
+                  {
+                      "address":  "F1",
+                      "kind":  "formula",
+                      "formula":  "=C1+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  27
+                  },
+                  {
+                      "address":  "B2",
+                      "kind":  "formula",
+                      "formula":  "=A2+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  12
+                  },
+                  {
+                      "address":  "C2",
+                      "kind":  "formula",
+                      "formula":  "=B2*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  24
+                  },
+                  {
+                      "address":  "D2",
+                      "kind":  "formula",
+                      "formula":  "=A2\u0026\"-\"\u0026B2",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "11-12"
+                  },
+                  {
+                      "address":  "F2",
+                      "kind":  "formula",
+                      "formula":  "=C2+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  25
+                  },
+                  {
+                      "address":  "B3",
+                      "kind":  "formula",
+                      "formula":  "=A3+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  11
+                  },
+                  {
+                      "address":  "C3",
+                      "kind":  "formula",
+                      "formula":  "=B3*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  22
+                  },
+                  {
+                      "address":  "D3",
+                      "kind":  "formula",
+                      "formula":  "=A3\u0026\"-\"\u0026B3",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "10-11"
+                  },
+                  {
+                      "address":  "F3",
+                      "kind":  "formula",
+                      "formula":  "=C3+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  23
+                  },
+                  {
+                      "address":  "B4",
+                      "kind":  "formula",
+                      "formula":  "=A4+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  10
+                  },
+                  {
+                      "address":  "C4",
+                      "kind":  "formula",
+                      "formula":  "=B4*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  20
+                  },
+                  {
+                      "address":  "D4",
+                      "kind":  "formula",
+                      "formula":  "=A4\u0026\"-\"\u0026B4",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "9-10"
+                  },
+                  {
+                      "address":  "F4",
+                      "kind":  "formula",
+                      "formula":  "=C4+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  21
+                  },
+                  {
+                      "address":  "B5",
+                      "kind":  "formula",
+                      "formula":  "=A5+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  9
+                  },
+                  {
+                      "address":  "C5",
+                      "kind":  "formula",
+                      "formula":  "=B5*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  18
+                  },
+                  {
+                      "address":  "D5",
+                      "kind":  "formula",
+                      "formula":  "=A5\u0026\"-\"\u0026B5",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "8-9"
+                  },
+                  {
+                      "address":  "F5",
+                      "kind":  "formula",
+                      "formula":  "=C5+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  19
+                  },
+                  {
+                      "address":  "B6",
+                      "kind":  "formula",
+                      "formula":  "=A6+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  8
+                  },
+                  {
+                      "address":  "C6",
+                      "kind":  "formula",
+                      "formula":  "=B6*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  16
+                  },
+                  {
+                      "address":  "D6",
+                      "kind":  "formula",
+                      "formula":  "=A6\u0026\"-\"\u0026B6",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "7-8"
+                  },
+                  {
+                      "address":  "F6",
+                      "kind":  "formula",
+                      "formula":  "=C6+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  17
+                  },
+                  {
+                      "address":  "B7",
+                      "kind":  "formula",
+                      "formula":  "=A7+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  7
+                  },
+                  {
+                      "address":  "C7",
+                      "kind":  "formula",
+                      "formula":  "=B7*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  14
+                  },
+                  {
+                      "address":  "D7",
+                      "kind":  "formula",
+                      "formula":  "=A7\u0026\"-\"\u0026B7",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "6-7"
+                  },
+                  {
+                      "address":  "F7",
+                      "kind":  "formula",
+                      "formula":  "=C7+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  15
+                  },
+                  {
+                      "address":  "B8",
+                      "kind":  "formula",
+                      "formula":  "=A8+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  6
+                  },
+                  {
+                      "address":  "C8",
+                      "kind":  "formula",
+                      "formula":  "=B8*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  12
+                  },
+                  {
+                      "address":  "D8",
+                      "kind":  "formula",
+                      "formula":  "=A8\u0026\"-\"\u0026B8",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "5-6"
+                  },
+                  {
+                      "address":  "F8",
+                      "kind":  "formula",
+                      "formula":  "=C8+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  13
+                  },
+                  {
+                      "address":  "B9",
+                      "kind":  "formula",
+                      "formula":  "=A9+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  5
+                  },
+                  {
+                      "address":  "C9",
+                      "kind":  "formula",
+                      "formula":  "=B9*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  10
+                  },
+                  {
+                      "address":  "D9",
+                      "kind":  "formula",
+                      "formula":  "=A9\u0026\"-\"\u0026B9",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "4-5"
+                  },
+                  {
+                      "address":  "F9",
+                      "kind":  "formula",
+                      "formula":  "=C9+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  11
+                  },
+                  {
+                      "address":  "B10",
+                      "kind":  "formula",
+                      "formula":  "=A10+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  4
+                  },
+                  {
+                      "address":  "C10",
+                      "kind":  "formula",
+                      "formula":  "=B10*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  8
+                  },
+                  {
+                      "address":  "D10",
+                      "kind":  "formula",
+                      "formula":  "=A10\u0026\"-\"\u0026B10",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "3-4"
+                  },
+                  {
+                      "address":  "F10",
+                      "kind":  "formula",
+                      "formula":  "=C10+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  9
+                  },
+                  {
+                      "address":  "B11",
+                      "kind":  "formula",
+                      "formula":  "=A11+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  3
+                  },
+                  {
+                      "address":  "C11",
+                      "kind":  "formula",
+                      "formula":  "=B11*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  6
+                  },
+                  {
+                      "address":  "D11",
+                      "kind":  "formula",
+                      "formula":  "=A11\u0026\"-\"\u0026B11",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "2-3"
+                  },
+                  {
+                      "address":  "F11",
+                      "kind":  "formula",
+                      "formula":  "=C11+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  7
+                  },
+                  {
+                      "address":  "B12",
+                      "kind":  "formula",
+                      "formula":  "=A12+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  2
+                  },
+                  {
+                      "address":  "C12",
+                      "kind":  "formula",
+                      "formula":  "=B12*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  4
+                  },
+                  {
+                      "address":  "D12",
+                      "kind":  "formula",
+                      "formula":  "=A12\u0026\"-\"\u0026B12",
+                      "formulaR1C1":  "=RC[-3]\u0026\"-\"\u0026RC[-2]",
+                      "array":  null,
+                      "value":  "1-2"
+                  },
+                  {
+                      "address":  "F12",
+                      "kind":  "formula",
+                      "formula":  "=C12+1",
+                      "formulaR1C1":  "=RC[-3]+1",
+                      "array":  null,
+                      "value":  5
+                  }
+              ],
+    "Split":  [
+                  {
+                      "address":  "B1",
+                      "kind":  "formula",
+                      "formula":  "=A1+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  2
+                  },
+                  {
+                      "address":  "C1",
+                      "kind":  "formula",
+                      "formula":  "=B1*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  4
+                  },
+                  {
+                      "address":  "D1",
+                      "kind":  "formula",
+                      "formula":  "=$A1+C1",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  5
+                  },
+                  {
+                      "address":  "E1",
+                      "kind":  "formula",
+                      "formula":  "=$A1+D1",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  6
+                  },
+                  {
+                      "address":  "H1",
+                      "kind":  "formula",
+                      "formula":  "=B1\u0026C1",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "24"
+                  },
+                  {
+                      "address":  "B2",
+                      "kind":  "formula",
+                      "formula":  "=A2+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  3
+                  },
+                  {
+                      "address":  "C2",
+                      "kind":  "formula",
+                      "formula":  "=B2*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  6
+                  },
+                  {
+                      "address":  "D2",
+                      "kind":  "formula",
+                      "formula":  "=$A2+C2",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  8
+                  },
+                  {
+                      "address":  "E2",
+                      "kind":  "formula",
+                      "formula":  "=$A2+D2",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  10
+                  },
+                  {
+                      "address":  "G2",
+                      "kind":  "formula",
+                      "formula":  "=A8+1",
+                      "formulaR1C1":  "=R[6]C[-6]+1",
+                      "array":  null,
+                      "value":  9
+                  },
+                  {
+                      "address":  "H2",
+                      "kind":  "formula",
+                      "formula":  "=B2\u0026C2",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "36"
+                  },
+                  {
+                      "address":  "B3",
+                      "kind":  "formula",
+                      "formula":  "=A3+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  4
+                  },
+                  {
+                      "address":  "C3",
+                      "kind":  "formula",
+                      "formula":  "=B3*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  8
+                  },
+                  {
+                      "address":  "D3",
+                      "kind":  "formula",
+                      "formula":  "=$A3+C3",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  11
+                  },
+                  {
+                      "address":  "E3",
+                      "kind":  "formula",
+                      "formula":  "=$A3+D3",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  14
+                  },
+                  {
+                      "address":  "G3",
+                      "kind":  "formula",
+                      "formula":  "=A9+1",
+                      "formulaR1C1":  "=R[6]C[-6]+1",
+                      "array":  null,
+                      "value":  10
+                  },
+                  {
+                      "address":  "H3",
+                      "kind":  "formula",
+                      "formula":  "=A3",
+                      "formulaR1C1":  "=RC[-7]",
+                      "array":  null,
+                      "value":  3
+                  },
+                  {
+                      "address":  "B4",
+                      "kind":  "formula",
+                      "formula":  "=A4+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  6
+                  },
+                  {
+                      "address":  "C4",
+                      "kind":  "formula",
+                      "formula":  "=B4*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  12
+                  },
+                  {
+                      "address":  "D4",
+                      "kind":  "formula",
+                      "formula":  "=$A4+C4",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  17
+                  },
+                  {
+                      "address":  "E4",
+                      "kind":  "formula",
+                      "formula":  "=$A4+D4",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  22
+                  },
+                  {
+                      "address":  "G4",
+                      "kind":  "formula",
+                      "formula":  "=A10+1",
+                      "formulaR1C1":  "=R[6]C[-6]+1",
+                      "array":  null,
+                      "value":  11
+                  },
+                  {
+                      "address":  "H4",
+                      "kind":  "formula",
+                      "formula":  "=B4\u0026C4",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "612"
+                  },
+                  {
+                      "address":  "B5",
+                      "kind":  "formula",
+                      "formula":  "=A5+100",
+                      "formulaR1C1":  "=RC[-1]+100",
+                      "array":  null,
+                      "value":  100
+                  },
+                  {
+                      "address":  "H5",
+                      "kind":  "formula",
+                      "formula":  "=B5\u0026C5",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "100"
+                  },
+                  {
+                      "address":  "B6",
+                      "kind":  "formula",
+                      "formula":  "=A6+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  7
+                  },
+                  {
+                      "address":  "C6",
+                      "kind":  "formula",
+                      "formula":  "=B6*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  14
+                  },
+                  {
+                      "address":  "D6",
+                      "kind":  "formula",
+                      "formula":  "=$A6+C6",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  20
+                  },
+                  {
+                      "address":  "E6",
+                      "kind":  "formula",
+                      "formula":  "=$A6+D6",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  26
+                  },
+                  {
+                      "address":  "H6",
+                      "kind":  "formula",
+                      "formula":  "=B6\u0026C6",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "714"
+                  },
+                  {
+                      "address":  "B7",
+                      "kind":  "formula",
+                      "formula":  "=A7+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  8
+                  },
+                  {
+                      "address":  "C7",
+                      "kind":  "formula",
+                      "formula":  "=B7*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  16
+                  },
+                  {
+                      "address":  "H7",
+                      "kind":  "formula",
+                      "formula":  "=B7\u0026C7",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "816"
+                  },
+                  {
+                      "address":  "H8",
+                      "kind":  "formula",
+                      "formula":  "=B8\u0026C8",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  ""
+                  },
+                  {
+                      "address":  "D9",
+                      "kind":  "formula",
+                      "formula":  "=$A9+C9",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  9
+                  },
+                  {
+                      "address":  "E9",
+                      "kind":  "formula",
+                      "formula":  "=$A9+D9",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  18
+                  },
+                  {
+                      "address":  "H9",
+                      "kind":  "formula",
+                      "formula":  "=B9\u0026C9",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  ""
+                  },
+                  {
+                      "address":  "D10",
+                      "kind":  "formula",
+                      "formula":  "=$A10+C10",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  10
+                  },
+                  {
+                      "address":  "E10",
+                      "kind":  "formula",
+                      "formula":  "=$A10+D10",
+                      "formulaR1C1":  "=RC1+RC[-1]",
+                      "array":  null,
+                      "value":  20
+                  },
+                  {
+                      "address":  "H10",
+                      "kind":  "formula",
+                      "formula":  "=B10\u0026C10",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  ""
+                  },
+                  {
+                      "address":  "B11",
+                      "kind":  "formula",
+                      "formula":  "=A11+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  12
+                  },
+                  {
+                      "address":  "C11",
+                      "kind":  "formula",
+                      "formula":  "=B11*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  24
+                  },
+                  {
+                      "address":  "H11",
+                      "kind":  "formula",
+                      "formula":  "=B11\u0026C11",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "1224"
+                  },
+                  {
+                      "address":  "B12",
+                      "kind":  "formula",
+                      "formula":  "=A12+1",
+                      "formulaR1C1":  "=RC[-1]+1",
+                      "array":  null,
+                      "value":  13
+                  },
+                  {
+                      "address":  "C12",
+                      "kind":  "formula",
+                      "formula":  "=B12*2",
+                      "formulaR1C1":  "=RC[-1]*2",
+                      "array":  null,
+                      "value":  26
+                  },
+                  {
+                      "address":  "H12",
+                      "kind":  "formula",
+                      "formula":  "=B12\u0026C12",
+                      "formulaR1C1":  "=RC[-6]\u0026RC[-5]",
+                      "array":  null,
+                      "value":  "1326"
+                  }
+              ],
+    "DataTable":  [
+                      {
+                          "address":  "C1",
+                          "kind":  "formula",
+                          "formula":  "=A3",
+                          "formulaR1C1":  "=R[2]C[-2]",
+                          "array":  null,
+                          "value":  6
+                      },
+                      {
+                          "address":  "A3",
+                          "kind":  "formula",
+                          "formula":  "=A1*A2",
+                          "formulaR1C1":  "=R[-2]C*R[-1]C",
+                          "array":  null,
+                          "value":  6
+                      }
+                  ]
+}

@@ -4,7 +4,7 @@ import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 import { Readable } from 'node:stream'
-import { convertToBuffer, createXlsxWriter, formula, image, link } from '@faber-eng/xlsx-tools'
+import { FormulaValue, convertToBuffer, createXlsxWriter, image, link } from '@faber-eng/xlsx-tools'
 import { buildFixtures } from './image-fixtures.mjs'
 import { imageCases } from './image-cases.mjs'
 import { chartCases } from './chart-cases.mjs'
@@ -93,6 +93,7 @@ function toChart(spec) {
 
 function toValue(value) {
     if (value !== null && typeof value === 'object' && 'date' in value) return new Date(value.date)
+    if (value !== null && typeof value === 'object' && '$formula' in value) return new FormulaValue(value.$formula, toValue(value.result ?? null), value.array)
     return value
 }
 
@@ -111,7 +112,7 @@ function toCell(cell) {
 
 function toObjectValue(value) {
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-        if ('$formula' in value) return formula(value.$formula, toValue(value.result))
+        if ('$formula' in value) return toValue(value)
         if ('$link' in value) return link(value.$link, toValue(value.text))
         if ('$image' in value) {
             const spec = value.$image

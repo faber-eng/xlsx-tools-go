@@ -80,3 +80,52 @@ func benchmarkReadXls(b *testing.B, sheets int) {
 
 func BenchmarkReadXls65536(b *testing.B)    { benchmarkReadXls(b, 1) }
 func BenchmarkReadXls16Sheets(b *testing.B) { benchmarkReadXls(b, 16) }
+
+func writeManyFormulaRows(b testing.TB, count int) string {
+	b.Helper()
+	path := temporaryXLSX(b, nil)
+	writer, err := CreateFile(path, Options{})
+	if err != nil {
+		b.Fatal(err)
+	}
+	for start := 0; start < count; start += 1000 {
+		batch := make([]Row, 0, 1000)
+		for index := start; index < min(start+1000, count); index++ {
+			number := strconv.Itoa(index + 1)
+			cells := make([]Cell, 0, 5)
+			cells = append(cells, Cell{Value: Int(int64(index))})
+			for column := 0; column < 4; column++ {
+				formula := Formula("A" + number + "*" + strconv.Itoa(column+2) + "+SUM($A$1:A" + number + ")").WithResult(Number(float64(index))).Value()
+				cells = append(cells, Cell{Value: formula})
+			}
+			batch = append(batch, Row{Cells: cells})
+		}
+		if err := writer.WriteRows(batch); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if _, err := writer.Close(); err != nil {
+		b.Fatal(err)
+	}
+	return path
+}
+
+func benchmarkReadFormulas(b *testing.B, rows int, formulas bool) {
+	path := writeManyFormulaRows(b, rows)
+	b.ReportAllocs()
+	for b.Loop() {
+		count := 0
+		for _, err := range ReadRows(path, ReadOptions{Formulas: formulas}) {
+			if err != nil {
+				b.Fatal(err)
+			}
+			count++
+		}
+		if count != rows {
+			b.Fatalf("read %d rows", count)
+		}
+	}
+}
+
+func BenchmarkReadFormulas100k(b *testing.B)    { benchmarkReadFormulas(b, 100000, true) }
+func BenchmarkReadFormulasOff100k(b *testing.B) { benchmarkReadFormulas(b, 100000, false) }

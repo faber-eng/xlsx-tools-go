@@ -151,9 +151,9 @@ func conformanceObjectValue(raw any) (any, error) {
 	if !isObject {
 		return raw, nil
 	}
-	if text, found := object["$formula"].(string); found {
-		result, err := decodeConformanceAny(object["result"])
-		return Formula(text).WithResult(result), err
+	if _, found := object["$formula"].(string); found {
+		value, err := decodeConformanceMap(object)
+		return value, err
 	}
 	if url, found := object["$link"].(string); found {
 		text, err := decodeConformanceAny(object["text"])
@@ -296,9 +296,19 @@ func decodeConformanceValue(raw json.RawMessage) (Value, error) {
 	case string:
 		return Text(value), nil
 	case map[string]any:
+		if _, found := value["$formula"]; found {
+			return decodeConformanceMap(value)
+		}
 		return decodeConformanceDate(value)
 	}
 	return Value{}, fmt.Errorf("unsupported value %s", raw)
+}
+
+func decodeConformanceMap(object map[string]any) (Value, error) {
+	text, _ := object["$formula"].(string)
+	result, err := decodeConformanceAny(object["result"])
+	array, _ := object["array"].(string)
+	return Formula(text).WithResult(result).WithArray(array).Value(), err
 }
 
 func decodeConformanceDate(value map[string]any) (Value, error) {
