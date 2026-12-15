@@ -4,12 +4,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"time"
 )
 
-const oursVersion = "v0.9.0"
+func oursVersion() string {
+	out, err := exec.Command("git", "describe", "--tags", "--dirty").Output()
+	if err != nil {
+		return "local"
+	}
+	return string(out[:len(out)-1])
+}
 
 type result struct {
 	Lib     string  `json:"lib"`
@@ -85,7 +92,7 @@ func outputPath(lib, op string, rows int) string {
 func lookup(lib, op string) (operation, string) {
 	switch lib {
 	case "ours":
-		return oursOperation(op), oursVersion
+		return oursOperation(op), oursVersion()
 	case "excelize", "excelize-getrows":
 		return excelizeOperation(lib, op), moduleVersion("github.com/xuri/excelize/v2")
 	case "tealeg":
