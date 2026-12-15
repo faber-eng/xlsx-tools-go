@@ -6,7 +6,7 @@ Make and read Excel (`.xlsx`) files in Go.
 
 Docs: <https://xlsx-tools-go.faberengineering.tech/docs/>. Roadmap: <https://xlsx-tools-go.faberengineering.tech/roadmap/>.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.19.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.22.1.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -325,16 +325,16 @@ go run ./examples/01-flat-table
 
 ## Speed and memory
 
-These results come from a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each row has 5 columns with styles, a number column and a date column.
+These results come from a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each row has 5 columns (a number, two texts, a decimal and a status) and the writer adds its default style to each cell. The rows and the npm numbers come from `bench/compare/run.js` of the npm package 0.22.1 (Node.js 26). Each number is the median of 3 runs.
 
 | Rows | Library | Time | Memory (peak) | File size |
 |---|---|---|---|---|
-| 100,000 | npm 0.8.0 | 1.9 s | 238 MB | 1.9 MB |
-| 100,000 | **Go** | **0.5 to 1.2 s** | **15 MB** | **2.7 MB** |
-| 1,000,000 | npm 0.8.0 | 15 s | 352 MB | 18 MB |
-| 1,000,000 | **Go** | **5 to 7 s** | **15 MB** | **28 MB** |
+| 100,000 | npm 0.22.1 | 0.9 s | 106 MB | 3.4 MB |
+| 100,000 | **Go** | **0.3 s** | **22 MB** | **3.5 MB** |
+| 1,000,000 | npm 0.22.1 | 7.3 s | 134 MB | 33 MB |
+| 1,000,000 | **Go** | **3.1 s** | **24 MB** | **35 MB** |
 
-"Memory (peak)" is the largest memory use of the process during the export. The Go files are larger in this table because the test rows are different. The compression is the same as zlib level 5 or 6.
+"Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
 
 The library compresses the sheet in a second goroutine. Thus, the HTML parser and the compression run at the same time.
 
@@ -343,6 +343,8 @@ Run the benchmarks:
 ```sh
 go test -run '^$' -bench Export -benchmem
 ```
+
+The table above comes from `bench/compare`. Run `go build .` in that folder, then `./compare ours write 1000000`.
 
 ## API
 
@@ -1001,14 +1003,14 @@ The reader and the writer keep their own tables. See [Memory of the reader](#mem
 
 ### Speed and memory of the conversions
 
-Each test has 1,000,000 rows of 5 columns (a number, three texts and a decimal). The computer is a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each number is one run. Memory is the peak working set of the process. The input files come from `bench/compare/convert.js` of the npm package 0.17.0. Run `go run ./bench/convert OPERATION INPUT OUTPUT` to repeat it.
+Each test has 1,000,000 rows of 5 columns (a number, three texts and a decimal). The computer is a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each number is one run. Memory is the peak working set of the process. The input files come from `bench/compare/convert.js` of the npm package 0.22.1 (Node.js 26). Run `go run ./bench/convert OPERATION INPUT OUTPUT` to repeat it.
 
-| Conversion | Go seconds | Go peak memory | npm 0.17.0 seconds | npm 0.17.0 peak RSS |
+| Conversion | Go seconds | Go peak memory | npm 0.22.1 seconds | npm 0.22.1 peak RSS |
 |---|---|---|---|---|
-| .xlsx to CSV | 3.2 | 16 MB | 7.1 | 114 MB |
-| CSV to .xlsx | 2.8 | 14 MB | 7.2 | 117 MB |
-| .xlsx to NDJSON | 3.2 | 13 MB | 7.7 | 111 MB |
-| NDJSON to .xlsx | 3.3 | 13 MB | 7.7 | 115 MB |
+| .xlsx to CSV | 3.3 | 13 MB | 7.5 | 130 MB |
+| CSV to .xlsx | 2.7 | 14 MB | 7.3 | 132 MB |
+| .xlsx to NDJSON | 3.4 | 13 MB | 8.1 | 132 MB |
+| NDJSON to .xlsx | 3.3 | 16 MB | 7.9 | 130 MB |
 
 For these inputs, the CSV and NDJSON files from .xlsx are byte for byte the same as the files of the npm package. All parts of the .xlsx files from CSV and NDJSON have the same bytes.
 
@@ -1206,7 +1208,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.19.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.22.1 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
 
 ```sh
 cd conformance

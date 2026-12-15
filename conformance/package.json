@@ -13,7 +13,7 @@
     "generate:formulas": "node formulas.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.22.0",
+    "@faber-eng/xlsx-tools": "0.22.1",
     "fflate": "^0.8.2"
   }
 }

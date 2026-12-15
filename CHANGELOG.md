@@ -2,7 +2,7 @@
 
 ## 0.12.0 (2026-12-16)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.22.0. Without the new option, the reader gives the same rows as before, and it is as fast as before.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.22.1. Without the new option, the reader gives the same rows as before, and it is as fast as before.
 
 ### Added
 
@@ -12,26 +12,26 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.22.0. Without t
 - `Cell.Value` and the values of `WriteObjects` accept a formula value. The writer writes a live formula with its result. With `Array`, it writes an array formula (`t="array"` and the range). A read and a write of the same values keep the formulas. A shared formula becomes a plain formula in each cell. A formula value with an error text as result makes an error cell (`t="e"`). A text result stays text, also with `DetectNumbers`.
 - Limits: a formula has 8,192 characters in `.xlsx` (also after the shift of a shared dependant) and 32,768 in SpreadsheetML. A sheet has 65,536 shared masters and 32 MiB of shared formula data. The reader counts 320 bytes for each master. Formula text counts against `WithMaxTextBytes` or `WithMaxTextChars` and against the text limit of one row. A bad shared or array reference causes `CodeBadValue`. A limit causes `CodeLimit`.
 - Array rules for the writer and for both readers. The formula is in the top left cell of the range. The range has 1,048,576 cells at most. Ranges do not overlap. No formula is inside a range. The writer gives an error. The readers give `CodeBadValue`.
-- 96 conformance files in `testdata/formulas` and 16 writer cases `formula-value-*`. They compare with the npm package 0.22.0. `TestFormulasMatchTheTextOfExcel` compares the formulas of two files that Excel saved with the text that Excel reports.
+- 98 conformance files in `testdata/formulas` and 16 writer cases `formula-value-*`. They compare with the npm package 0.22.1. `TestFormulasMatchTheTextOfExcel` compares the formulas of two files that Excel saved with the text that Excel reports.
 - Unit tests of the tokenizer, the shift, the R1C1 converter, the readers and the writer. Heap tests that check the live heap after a collection. `FuzzFormula` and `TestFormulaMutants`. `FuzzFormula` ran for 10 minutes: 1,660,694 inputs with 12 workers and no failure.
 - `BenchmarkReadFormulas100k` and `BenchmarkReadFormulasOff100k`.
 - `FuzzWriterFormulaRoundTrip` writes formula values and reads them again.
 
 ### Changed
 
-- The conformance tests use the npm package 0.22.0. All older fixtures did not change after the regeneration.
+- The conformance tests use the npm package 0.22.1. All older fixtures did not change after the regeneration. The regeneration also made four read files from the writer cases (`writer-formula-value-*`).
 - `FormulaValue` had no fields that you could read. It now has `Formula`, `Result` and `Array`.
 - `XlsxToCSV`, `XlsxToJSON`, `XlsToXlsx` and the command never read formulas. They ignore `ReadOptions.Formulas`, so they write the saved results as before.
-- The reader keeps the text capture of an enclosing `<t>` or `<v>` when an inner `<v>`, `<t>` or `<f>` element closes. The npm package 0.22.0 has the same change.
+- The reader keeps the text capture of an enclosing `<t>` or `<v>` when an inner `<v>`, `<t>` or `<f>` element closes. The npm package 0.22.0 and later have the same change.
 - `BenchmarkRead100k` (no formulas): 235.3 ms before and 230.9 ms after the change (median of 6 runs). The allocations did not change.
 
 ### Fixed
 
-- A file with 1,048,576 wide array formulas (`A1:XFD1`, `A2:XFD2` and so on) took 20.9 s with `Formulas`. The array rules now use a tree over the 16,384 columns, so each formula costs a fixed number of steps. The same file takes 0.9 s, 1.35 times the time without the option. The accept and refuse results are the same. The npm package 0.22.0 has the old behavior (column loops).
+- A file with 1,048,576 wide array formulas (`A1:XFD1`, `A2:XFD2` and so on) took 20.9 s with `Formulas`. The array rules now use a tree over the 16,384 columns, so each formula costs a fixed number of steps. The same file takes 0.9 s, 1.35 times the time without the option. The accept and refuse results are the same. The npm package 0.22.0 had column loops. Version 0.22.1 has the same fix.
 - On 32-bit platforms, `si="4294967296"` was the shared index 0, and `A1:XFD262144` passed the limit of 1,048,576 cells. The reader and the writer now compute both with 64-bit numbers. The npm package is not affected.
-- A SpreadsheetML formula that grows in the R1C1 conversion (up to 8 times) had no limit on its output. The conversion now stops when the output is longer than 32,768 characters, and the reader gives `CodeLimit`. The npm package 0.22.0 checks only the input.
+- A SpreadsheetML formula that grows in the R1C1 conversion (up to 8 times) had no limit on its output. The conversion now stops when the output is longer than 32,768 characters, and the reader gives `CodeLimit`. The npm package 0.22.1 has the same limit. Version 0.22.0 checked only the input. Two new conformance files (`s-r1c1-growth-error` and `s-r1c1-growth-under`) cover it.
 - The master budget counts the larger of the UTF-8 length of the text and 2 bytes for each UTF-16 unit. CJK masters now count 3 bytes for each character, so 32 MiB of shared data is also 32 MiB in memory. A file of CJK masters can reach the limit earlier than in npm.
-- Without `Formulas`, the text of an element `<v>` inside `<t>` of an inline string, and of an inline string inside `<v>`, now continues after the inner element closes. `<is><t>ab<v>1</v>cd</t></is>` gives `abcd`, not `ab`. This is the output of the npm package 0.22.0, so it is a fix toward parity. Two new conformance files cover it.
+- Without `Formulas`, the text of an element `<v>` inside `<t>` of an inline string, and of an inline string inside `<v>`, now continues after the inner element closes. `<is><t>ab<v>1</v>cd</t></is>` gives `abcd`, not `ab`. This is the output of the npm package 0.22.0 and later, so it is a fix toward parity. Two new conformance files cover it.
 
 ### Differences from the npm package
 
@@ -39,7 +39,6 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.22.0. Without t
 - The reader gives each row to your loop at once. It has no queue, so the npm pause at 4,194,304 characters of text has no use. The limit of one row is 64 MiB of text bytes, as before. The shifted text of a dependant counts for it.
 - The tokenizer works on UTF-8 bytes. The limits count UTF-16 units, as npm does.
 - A formula without a saved result has an empty `Result`, not `null`.
-- A SpreadsheetML formula whose A1 text has more than 32,768 characters gives `CodeLimit`. The npm package gives the longer text.
 - The master budget counts UTF-8 bytes (3 bytes for a CJK character). The npm package counts 2 bytes for each UTF-16 unit.
 - Errors of the writer start with `xlsx: `.
 

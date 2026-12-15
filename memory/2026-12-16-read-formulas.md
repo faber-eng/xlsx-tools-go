@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-16 · **Version:** 0.12.0
 
-**Decision:** `ReadOptions.Formulas` makes `Rows`, `Objects`, `ReadRows` and `ReadObjects` give a `ValueFormula` value for each formula cell of an `.xlsx` or SpreadsheetML sheet. The port copies step 6b of the npm package 0.22.0, with the fixes of its security review from the start. Without the option, the output and the speed do not change.
+**Decision:** `ReadOptions.Formulas` makes `Rows`, `Objects`, `ReadRows` and `ReadObjects` give a `ValueFormula` value for each formula cell of an `.xlsx` or SpreadsheetML sheet. The port copies step 6b of the npm package 0.22.1, with the fixes of its security review from the start. Without the option, the output and the speed do not change.
 
 **API:**
 - `Value` has the kind `ValueFormula` and the method `AsFormula() (FormulaValue, bool)`. The `Value` struct keeps its size of 64 bytes: the new field is one pointer, and `flag` now sits next to `kind`.
@@ -17,7 +17,7 @@
 - `</f>` does not end the text capture of an enclosing `<v>` or `<t>`. `wantText` is `inValue || inInlineText || inFormula` after each close. This also applies without the option.
 - The R1C1 output has 8 times the input at most. The converter builds the output in one byte slice and makes one string.
 - The writer writes `t="array" ref=...` for `Array`, `t="e"` for a formula value whose result is an error text, and `t="str"` for a text result (never a number, also with `DetectNumbers`). A plain `Cell.Formula` with a text result keeps `t="str"`, as before.
-- 88 new read files and 16 new writer cases compare with npm 0.22.0 (`TestFormulaConformance`, `TestConformance`). All older fixtures did not change after the regeneration with 0.22.0.
+- 90 new read files and 16 new writer cases compare with npm 0.22.1 (`TestFormulaConformance`, `TestConformance`). All older fixtures did not change after the regeneration with 0.22.1.
 
 **Different from npm (and why):**
 - No row queue. The Go reader gives each row to the loop at once, so the pause at 4,194,304 characters of text has no use. The memory of a row has the limit of 64 MiB of text bytes. A shifted dependant counts its text for this limit (npm counts it too).
@@ -28,9 +28,9 @@
 - Messages of the writer start with `xlsx: ` and with a small letter, as the other writer messages do.
 
 **Review fixes (security review of the Go port):**
-- Wide array ranges: the old claim looped over each column of each range, so 1,048,576 rows of `A1:XFD1` took 20.9 s. The tree answers "highest end row over a column range" and assigns a range in O(log 16,384). The results equal the old rules (a random test compares them). Now 0.90 s with `Formulas` and 0.67 s without. npm 0.22.0 has the old loops: 131,072 rows take 2.7 s on and 0.37 s off.
+- Wide array ranges: the old claim looped over each column of each range, so 1,048,576 rows of `A1:XFD1` took 20.9 s. The tree answers "highest end row over a column range" and assigns a range in O(log 16,384). The results equal the old rules (a random test compares them). Now 0.90 s with `Formulas` and 0.67 s without. npm 0.22.0 had the old loops (131,072 rows took 2.7 s on and 0.37 s off). npm 0.22.1 has the same fix.
 - 32-bit: the shared index and the array cell count use `int64`. npm has no overflow (JavaScript numbers).
-- R1C1 output: the conversion stops when the output has more than 98,304 bytes. The reader gives `CodeLimit` for output longer than 32,768 UTF-16 units. The limit is 32,768, not 8,192, because npm accepts a 32,767-character SpreadsheetML formula without a reference (`s-limit-32767`). npm does not check its output: a 32,768-character input gives 262,143 characters. Go now differs from npm there.
+- R1C1 output: the conversion stops when the output has more than 98,304 bytes. The reader gives `CodeLimit` for output longer than 32,768 UTF-16 units. The limit is 32,768, not 8,192, because npm accepts a 32,767-character SpreadsheetML formula without a reference (`s-limit-32767`). npm 0.22.0 did not check its output: a 32,768-character input gave 262,143 characters. npm 0.22.1 has the same output limit, so Go and npm agree. The files `s-r1c1-growth-error` and `s-r1c1-growth-under` cover it.
 - Without `Formulas`, the nested `<v>` and `<t>` text rule is the same as npm 0.22.0 (`ab<v>1</v>cd` in an inline string gives `abcd`). We keep it. Two conformance files cover it.
 - Master budget: `max(len(text), 2 * UTF-16 units)`. A CJK master counts 3 bytes for each character, as Go stores it. npm counts 2 bytes for each unit. A LIMIT can fire earlier in Go for CJK text. No conformance file changed. The live heap with 65,536 masters of CJK text stops at 10.6 MB above the baseline.
 - The writer does not escape `_xHHHH_` in formulas or in text. npm does not escape it either, so we keep this. npm also allows a merge over an array range, so Go allows it.

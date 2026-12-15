@@ -167,6 +167,8 @@ sml('s-array-inside-error', `<Row>${number('=1', '1', ' ss:ArrayRange="RC:R[2]C"
 sml('s-array-value-inside-ok', `<Row>${number('=1', '1', ' ss:ArrayRange="RC:R[1]C"')}</Row><Row>${number(undefined, '2')}</Row><Row>${number('=1+1', '2')}</Row>`)
 sml('s-limit-32767', `<Row>${number('=' + '1'.repeat(32767), '1')}</Row>`)
 sml('s-limit-32769-error', `<Row>${number('=' + '1'.repeat(32769), '1')}</Row>`)
+sml('s-r1c1-growth-error', `<Row ss:Index="1048576">${number('=' + 'R+'.repeat(16383) + 'R', '1')}</Row>`)
+sml('s-r1c1-growth-under', `<Row ss:Index="1048576">${number('=' + 'R+'.repeat(1000) + 'R', '1')}</Row>`)
 sml('s-header-objects', `<Row><Cell ss:Formula="=&quot;k&quot;"><Data ss:Type="String">key</Data></Cell></Row><Row>${number('=R[-1]C', '7')}</Row>`)
 sml('s-bad-number-error', `<Row>${number('=1', 'abc')}</Row>`)
 
