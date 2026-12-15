@@ -290,7 +290,7 @@ if err != nil {
 
 - A column letter, for example `"B"`. The chart uses all data rows of the data sheet. The writer sets the last row when the data sheet closes, so you do not need to know the row count.
 - A range of one column or one row, for example `"B2:B13"` or `"B3:E3"`. Use capital letters and no sheet name. A range of more than one column and more than one row causes an error.
-- `Key` and `CategoriesKey` give the column of that `WriteObjects` key. Call `WriteObjects` first. A key means the column where it was first placed. If a later `WriteObjects` call on the same sheet places the key in another column, the key is ambiguous and causes `CodeBadRange`. The writer keeps the keys of all finished sheets together up to 1,048,576 characters (UTF-16 units, each key also counts one more). Past this limit, a key of a later sheet causes `CodeBadRange`. Use a column letter then.
+- `Key` and `CategoriesKey` give the column of that `WriteObjects` key. Call `WriteObjects` first. A key means the column where it was first placed. If a later `WriteObjects` call on the same sheet places the key in another column, the key is ambiguous and causes `CodeBadRange`. If a later call puts a different key in a column, both keys are ambiguous. The writer keeps the keys of all finished sheets together up to 1,048,576 units (each key counts its length in UTF-16 units plus 32). Past this limit, a key of a later sheet causes `CodeBadRange`. Use a column letter then.
 
 The name of a series is the last header cell of its column, when the sheet has header rows. Set `Name` to use your own text. A range has no automatic name. A series gets a color from the Office palette: `4472C4`, `ED7D31`, `A5A5A5`, `FFC000`, `5B9BD5`, `70AD47`, and then the same colors again. Set `Color: "#RRGGBB"` to change it. A pie chart has no series color: Excel colors each slice.
 
@@ -298,11 +298,11 @@ The data sheet must be the open sheet or a sheet that is already complete. The w
 
 The file has no cached chart values. Excel, LibreOffice and Google Sheets read the cells and draw the chart. **macOS Quick Look and Numbers show an empty chart**, because they do not read the cells. If your users open the file in one of these programs, do not use charts.
 
-The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `. An error stops the export, like other errors of the writer.
+The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `. An error stops the export, like other errors of the writer. The writer removes the partial file, and each later call fails, also `Close`. You cannot skip a bad chart and continue.
 
 | Code | Cause |
 |---|---|
-| `CodeBadRange` | A range is not a column or a range of one row or one column, or it is outside the sheet. Also a key that the data sheet does not have. Also a key that is in more than one column, or that the writer did not store (key limit). |
+| `CodeBadRange` | A range is not a column or a range of one row or one column, or it is outside the sheet. Also a key that the data sheet does not have. Also a key that the writer did not store (key limit). Also a key in more than one column, or a key that shares its column with a different key. |
 | `CodeBadSheet` | `DataSheet` does not exist. |
 | `CodeBadOption` | A wrong value, for example an unknown `Type`, a text of more than 255 characters, or a color that is not `#RRGGBB`. |
 | `CodeTooManySeries` | More than 255 series, or a pie chart without exactly one series. |

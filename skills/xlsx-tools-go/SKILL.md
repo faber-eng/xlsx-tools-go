@@ -279,7 +279,7 @@ func addPictureAndChart(writer *xlsx.Writer) error {
 - `Values` and `Categories` are a column letter (`"B"`, all data rows), a range of one column or one row (`"B2:B13"`, capital letters, no sheet name). `Key` and `CategoriesKey` give the column of a `WriteObjects` key.
 - The data sheet (`DataSheet`, default the open sheet) must be open or complete. Write the data sheet first. Then call `AddSheet("Summary", xlsx.AtPosition(0))` and add the charts with `DataSheet: "Sheet1"`.
 - The file has no cached chart values. Excel, LibreOffice and Google Sheets draw the chart. macOS Quick Look and Numbers show an empty chart.
-- A bad chart returns `*xlsx.ChartError` with `CodeBadRange`, `CodeBadSheet`, `CodeBadOption`, `CodeTooManySeries` or `CodeTooManyCharts`. The limits are 255 series, 64 charts on a sheet and 4,096 in a workbook.
+- A bad chart returns `*xlsx.ChartError` with `CodeBadRange`, `CodeBadSheet`, `CodeBadOption`, `CodeTooManySeries` or `CodeTooManyCharts`. The limits are 255 series, 64 charts on a sheet and 4,096 in a workbook. The error stops the writer: it removes the partial file, and each later call fails, also `Close`. A key is ambiguous when it is in two columns, or when a different key is in its column. Use a column letter then.
 
 ## Read files
 
