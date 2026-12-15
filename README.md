@@ -1,6 +1,10 @@
+<p align="center"><img src="https://raw.githubusercontent.com/faber-eng/xlsx-tools-go/main/assets/logo.svg" width="96" alt="xlsx-tools logo"></p>
+
 # xlsx-tools-go
 
 Make and read Excel (`.xlsx`) files in Go.
+
+Docs: <https://xlsx-tools-go.faberengineering.tech/docs/>. Roadmap: <https://xlsx-tools-go.faberengineering.tech/roadmap/>.
 
 This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.19.0.
 
@@ -259,6 +263,9 @@ err = writer.AddChart("A1", xlsx.Chart{
 	Series:     []xlsx.ChartSeries{{Values: "B"}},
 	DataLabels: xlsx.LabelsPercent,
 })
+if err != nil {
+	return err
+}
 ```
 
 `AddChart(cell string, chart Chart) error` puts a chart with a fixed size on the open sheet. The cell is the top left corner, for example `"F2"`.
@@ -442,6 +449,7 @@ for order, err := range xlsx.ReadObjects("in.xlsx", xlsx.ReadOptions{}) {
 		return err
 	}
 	name, _ := order.Get("Name")
+	fmt.Println(name)
 }
 
 workbook, err := xlsx.OpenWorkbook("in.xlsx")
@@ -451,7 +459,10 @@ if err != nil {
 defer workbook.Close()
 for _, sheet := range workbook.Sheets() {
 	for row, err := range workbook.Rows(xlsx.ReadOptions{Sheet: xlsx.SheetByIndex(sheet.Index)}) {
-		_, _ = row, err
+		if err != nil {
+			return err
+		}
+		fmt.Println(sheet.Name, row.Number)
 	}
 }
 ```
@@ -501,11 +512,18 @@ Many bank, ERP and SAP programs save a report with the name `.xls`. The file is 
 
 ```go
 workbook, err := xlsx.OpenWorkbook("bank-statement.xls", xlsx.WithMaxSourceBytes(50<<20), xlsx.WithMaxCells(10_000_000))
+if err != nil {
+	return err
+}
+defer workbook.Close()
 for _, sheet := range workbook.Sheets() {
 	fmt.Println(sheet.Name)
 }
 for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
-	_, _ = row, err
+	if err != nil {
+		return err
+	}
+	fmt.Println(row.Number)
 }
 ```
 
@@ -583,6 +601,10 @@ The limits for the inflated bytes, for the size of the source, for the cell text
 
 ```go
 workbook, err := xlsx.OpenWorkbook("upload.xlsx", xlsx.WithMaxUncompressedBytes(100<<20), xlsx.WithMaxSourceBytes(50<<20), xlsx.WithMaxTextBytes(200<<20), xlsx.WithMaxCells(10_000_000))
+if err != nil {
+	return err
+}
+defer workbook.Close()
 ```
 
 ### Values
@@ -735,12 +757,28 @@ summary, err := xlsx.XlsxFileToCSVFile("orders.xlsx", "orders.csv", xlsx.XlsxToC
 	ReadOptions: xlsx.ReadOptions{Sheet: xlsx.SheetByName("Orders")},
 	BOM:         true,
 })
+if err != nil {
+	return err
+}
+fmt.Println(summary)
 
 summary, err = xlsx.XlsxToJSON(file, response, xlsx.XlsxToJSONOptions{Format: xlsx.FormatNDJSON})
+if err != nil {
+	return err
+}
+fmt.Println(summary)
 
 result, err := xlsx.CSVToXlsx(request.Body, output, xlsx.CSVToXlsxOptions{SheetOverflow: xlsx.OverflowNewSheet})
+if err != nil {
+	return err
+}
+fmt.Println(result)
 
 result, err = xlsx.JSONFileToXlsxFile("orders.json", "orders.xlsx", xlsx.JSONToXlsxOptions{})
+if err != nil {
+	return err
+}
+fmt.Println(result)
 ```
 
 The signatures:
@@ -936,6 +974,9 @@ header := `<tr>
 	<th data-type="date" data-format="dd mmm yyyy">Date</th>
 	<th data-type="boolean">Paid</th>
 </tr>`
+if err := writer.WriteHeader(header); err != nil {
+	return err
+}
 ```
 
 | Attribute | On a header cell (`<th>`) | On a body cell (`<td>`) |
@@ -995,6 +1036,12 @@ writer, err := xlsx.NewWriter(output, xlsx.Options{
 		{Width: 40, Wrap: xlsx.WrapOff},
 	},
 })
+if err != nil {
+	return err
+}
+if _, err := writer.Close(); err != nil {
+	return err
+}
 ```
 
 | Field | Default | What it does |
