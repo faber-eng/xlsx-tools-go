@@ -32,8 +32,10 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Vet 32-bit
+        if: runner.os == 'Linux'
         run: GOARCH=386 go vet ./...
       - name: Build 32-bit
+        if: runner.os == 'Linux'
         run: GOARCH=386 go build ./...
       - name: Tidy
         run: go mod tidy -diff
