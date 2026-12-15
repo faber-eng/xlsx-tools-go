@@ -40,6 +40,7 @@ type rowConversion struct {
 	date1904   bool
 	location   *time.Location
 	blankRows  bool
+	formulas   bool
 	yield      func(ReadRow, error) bool
 }
 
@@ -64,10 +65,15 @@ type sheetRowsHandler struct {
 	valueText     []byte
 	inlineText    []byte
 	decoded       []byte
+	formula       *sheetFormulas
 }
 
 func newSheetRowsHandler(conversion rowConversion) *sheetRowsHandler {
-	return &sheetRowsHandler{rowConversion: conversion}
+	handler := &sheetRowsHandler{rowConversion: conversion}
+	if conversion.formulas {
+		handler.formula = &sheetFormulas{}
+	}
+	return handler
 }
 
 func (h *sheetRowsHandler) wantsText() bool {
@@ -139,6 +145,11 @@ func (h *sheetRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 		if h.inInline {
 			h.phoneticDepth++
 		}
+	case "f":
+		if h.formula != nil {
+			h.formula.open(attributes)
+			h.updateWantText()
+		}
 	}
 	return nil
 }
@@ -151,6 +162,10 @@ func (h *sheetRowsHandler) text(text []byte) error {
 	if h.inInlineText {
 		h.inlineText = append(h.inlineText, text...)
 		return h.checkText(len(h.inlineText), len(text))
+	}
+	if h.formula != nil && h.formula.inFormula {
+		h.formula.text = append(h.formula.text, text...)
+		return h.checkText(len(h.formula.text), len(text))
 	}
 	return nil
 }
@@ -172,17 +187,22 @@ func (h *sheetRowsHandler) close(name []byte) error {
 		return h.closeCell()
 	case "v":
 		h.inValue = false
-		h.wantText = false
+		h.updateWantText()
 	case "is":
 		h.inInline = false
 	case "t":
 		if h.inInlineText {
 			h.inInlineText = false
-			h.wantText = false
+			h.updateWantText()
 		}
 	case "rPh":
 		if h.inInline {
 			h.phoneticDepth--
+		}
+	case "f":
+		if h.formula != nil && h.formula.inFormula {
+			h.formula.inFormula = false
+			h.updateWantText()
 		}
 	case "row":
 		return h.closeRow()
@@ -191,6 +211,10 @@ func (h *sheetRowsHandler) close(name []byte) error {
 		return errSheetEnded
 	}
 	return nil
+}
+
+func (h *sheetRowsHandler) updateWantText() {
+	h.wantText = h.inValue || h.inInlineText || (h.formula != nil && h.formula.inFormula)
 }
 
 func (h *sheetRowsHandler) openRow(attributes *xmlAttributes) error {
@@ -207,6 +231,9 @@ func (h *sheetRowsHandler) openRow(attributes *xmlAttributes) error {
 	h.values = nil
 	h.column = -1
 	h.rowTextBytes = 0
+	if h.formula != nil {
+		h.formula.evict(number)
+	}
 	return nil
 }
 
@@ -261,6 +288,9 @@ func (h *sheetRowsHandler) openCell(attributes *xmlAttributes) error {
 	h.hasValue = false
 	h.valueText = h.valueText[:0]
 	h.inlineText = h.inlineText[:0]
+	if h.formula != nil {
+		h.formula.kind = formulaNone
+	}
 	return nil
 }
 
@@ -289,6 +319,12 @@ func cellKindOf(attributes *xmlAttributes) cellKindCode {
 }
 
 func (h *sheetRowsHandler) closeCell() error {
+	if h.formula != nil && h.formula.kind != formulaNone {
+		stored, err := h.closeFormulaCell()
+		if err != nil || stored {
+			return err
+		}
+	}
 	if !h.hasValue {
 		return nil
 	}
@@ -301,6 +337,11 @@ func (h *sheetRowsHandler) closeCell() error {
 			return err
 		}
 	}
+	h.store(value)
+	return nil
+}
+
+func (h *sheetRowsHandler) store(value Value) {
 	column := h.cellColumn
 	if h.values == nil {
 		h.values = make([]Value, 0, max(column+1, h.rowHint))
@@ -313,7 +354,6 @@ func (h *sheetRowsHandler) closeCell() error {
 	} else {
 		h.values[column] = value
 	}
-	return nil
 }
 
 func (h *sheetRowsHandler) cellValue() (Value, error) {

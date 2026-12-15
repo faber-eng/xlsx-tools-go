@@ -1,6 +1,9 @@
 package xlsx
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const maxColumns = 16384
 
@@ -58,6 +61,7 @@ type tableLayout struct {
 	slots          []slot
 	rowMerges      []mergeRange
 	rowCells       []gridCell
+	arrayAreas     arrayAreas
 }
 
 func (l *tableLayout) slotCell(index int) gridCell {
@@ -195,13 +199,20 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 
 	var cell gridCell
 	var err error
-	if header {
+	if input.Value.kind == ValueFormula {
+		cell, err = l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+	} else if header {
 		cell, err = l.headerCell(input, rowIndex, column, columnSpan)
 	} else {
-		cell, err = l.bodyCell(input, rowIndex, column)
+		cell, err = l.bodyCell(input, rowIndex, column, input.Type)
 	}
 	if err != nil {
 		return 0, err
+	}
+	if cell.formula != "" {
+		if err := l.placeFormula(cell, rowIndex, column); err != nil {
+			return 0, err
+		}
 	}
 	if input.placed != nil {
 		input.placed.columns = columnSpan
@@ -299,9 +310,64 @@ func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (
 	return cell, nil
 }
 
-func (l *tableLayout) bodyCell(input Cell, rowIndex, column int) (gridCell, error) {
-	cell := toGridCell(input.Value, input.Style, input.Type, l.columnFormatAt(column), l.options)
+func (l *tableLayout) bodyCell(input Cell, rowIndex, column int, cellType CellType) (gridCell, error) {
+	cell := toGridCell(input.Value, input.Style, cellType, l.columnFormatAt(column), l.options)
 	return l.withFeatures(cell, input, rowIndex)
+}
+
+func (l *tableLayout) formulaValueCell(header bool, input Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+	formulaValue := *input.Value.formula
+	if input.Formula != "" {
+		return gridCell{}, fmt.Errorf("xlsx: the cell in row %d has a formula value and a formula. Use one of them", rowIndex+1)
+	}
+	input.Value = formulaValue.Result
+	input.Formula = formulaValue.Formula
+	var cell gridCell
+	var err error
+	if header {
+		cell, err = l.headerCell(input, rowIndex, column, columnSpan)
+	} else {
+		cellType := input.Type
+		if formulaValue.Result.kind == ValueText {
+			cellType = TypeText
+		}
+		cell, err = l.bodyCell(input, rowIndex, column, cellType)
+	}
+	if err != nil || cell.formula == "" {
+		return cell, err
+	}
+	cell.array = &arrayFormula{errorResult: cell.kind == kindText && isErrorResult(cell.text)}
+	if formulaValue.Array != "" {
+		if cell.array.rangeText, err = normalizeArrayRange(formulaValue.Array, rowIndex, column); err != nil {
+			return cell, err
+		}
+	}
+	return cell, nil
+}
+
+func (l *tableLayout) placeFormula(cell gridCell, rowIndex, column int) error {
+	if cell.array == nil || cell.array.rangeText == "" {
+		if problem := l.arrayAreas.formulaProblem(rowIndex, column); problem != "" {
+			return fmt.Errorf("xlsx: the formula in row %d, column %d %s", rowIndex+1, column+1, problem)
+		}
+		return nil
+	}
+	bounds, _ := parseArrayBounds(cell.array.rangeText)
+	if problem := l.arrayAreas.claim(bounds); problem != "" {
+		return fmt.Errorf("xlsx: the array range \"%s\" in row %d %s", cell.array.rangeText, rowIndex+1, problem)
+	}
+	return nil
+}
+
+func normalizeArrayRange(rangeText string, rowIndex, column int) (string, error) {
+	bounds, ok := parseArrayBounds(rangeText)
+	if !ok {
+		return "", fmt.Errorf("xlsx: the array range \"%s\" in row %d is not a cell or a range such as C2:C4", rangeText, rowIndex+1)
+	}
+	if problem := arrayRangeProblem(bounds, rowIndex, column); problem != "" {
+		return "", fmt.Errorf("xlsx: the array range \"%s\" in row %d %s", rangeText, rowIndex+1, problem)
+	}
+	return strings.ToUpper(rangeText), nil
 }
 
 func (l *tableLayout) withFeatures(cell gridCell, input Cell, rowIndex int) (gridCell, error) {

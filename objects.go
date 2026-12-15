@@ -16,8 +16,9 @@ import (
 const maxExactInteger = 1 << 53
 
 type FormulaValue struct {
-	formula string
-	result  Value
+	Formula string
+	Result  Value
+	Array   string
 }
 
 type LinkValue struct {
@@ -26,12 +27,29 @@ type LinkValue struct {
 }
 
 func Formula(text string) FormulaValue {
-	return FormulaValue{formula: text}
+	return FormulaValue{Formula: text}
 }
 
 func (f FormulaValue) WithResult(result Value) FormulaValue {
-	f.result = result
+	f.Result = flatResult(result)
 	return f
+}
+
+func (f FormulaValue) WithArray(rangeText string) FormulaValue {
+	f.Array = rangeText
+	return f
+}
+
+func (f FormulaValue) Value() Value {
+	f.Result = flatResult(f.Result)
+	return Value{kind: ValueFormula, formula: &f}
+}
+
+func flatResult(result Value) Value {
+	if result.kind == ValueFormula {
+		return result.formula.Result
+	}
+	return result
 }
 
 func Link(url string) LinkValue {
@@ -135,8 +153,7 @@ func (w *Writer) writeObject(cells []Cell, object map[string]any) error {
 func fillObjectCell(cell *Cell, raw any) error {
 	switch value := raw.(type) {
 	case FormulaValue:
-		cell.Formula = value.formula
-		cell.Value = value.result
+		cell.Value = value.Value()
 		return nil
 	case LinkValue:
 		cell.Link = value.url

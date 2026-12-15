@@ -89,7 +89,7 @@ func (w *Workbook) ToCSV(dst io.Writer, options XlsxToCSVOptions) (ConvertSummar
 			output.pending = append(output.pending, byteOrderMark...)
 		}
 		count := 0
-		for row, err := range w.Rows(options.ReadOptions) {
+		for row, err := range w.Rows(options.ReadOptions.withoutFormulas()) {
 			if err != nil {
 				return count, err
 			}
@@ -231,7 +231,7 @@ func (w *Workbook) ToJSON(dst io.Writer, options XlsxToJSONOptions) (ConvertSumm
 	return w.convertText(dst, options.ReadOptions, func(output *textOutput) (int, error) {
 		writer := &jsonRowWriter{ndjson: ndjson, location: location}
 		if arrays {
-			for row, err := range w.Rows(options.ReadOptions) {
+			for row, err := range w.Rows(options.ReadOptions.withoutFormulas()) {
 				if err != nil {
 					return writer.count, err
 				}
@@ -240,7 +240,7 @@ func (w *Workbook) ToJSON(dst io.Writer, options XlsxToJSONOptions) (ConvertSumm
 				}
 			}
 		} else {
-			for row, err := range keyedRows(w.Rows(options.ReadOptions), options.HeaderRow) {
+			for row, err := range keyedRows(w.Rows(options.ReadOptions.withoutFormulas()), options.HeaderRow) {
 				if err != nil {
 					return writer.count, err
 				}

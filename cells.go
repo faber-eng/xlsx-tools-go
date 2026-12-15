@@ -75,10 +75,16 @@ type gridCell struct {
 	style  Style
 
 	formula     string
+	array       *arrayFormula
 	listFormula string
 	listLastRow int
 	omitted     bool
 	image       *placedImage
+}
+
+type arrayFormula struct {
+	rangeText   string
+	errorResult bool
 }
 
 func emptyCell(style Style) gridCell {

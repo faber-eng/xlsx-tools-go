@@ -254,6 +254,7 @@ type smlConversion struct {
 	dates      bool
 	location   *time.Location
 	blankRows  bool
+	formulas   bool
 }
 
 const (
@@ -304,6 +305,7 @@ type smlRowsHandler struct {
 	dataText     []byte
 	dataDepth    int
 	ignoreDepth  int
+	formula      smlFormulaState
 }
 
 func (h *smlRowsHandler) wantsText() bool {
@@ -468,11 +470,31 @@ func (h *smlRowsHandler) openCell(attributes *xmlAttributes) error {
 	h.hasData = false
 	h.dataKind = dataKindText
 	h.dataText = h.dataText[:0]
+	if h.conversion.formulas {
+		h.formula.read(attributes)
+	}
+	return nil
+}
+
+func (h *smlRowsHandler) chargeText(text string) error {
+	if err := h.conversion.text.spend(text); err != nil {
+		return err
+	}
+	h.rowTextBytes += len(text)
+	if h.rowTextBytes > maxRowTextBytes {
+		return readError(CodeLimit, fmt.Sprintf("Row %d holds more than %d bytes of text", h.rowNumber, maxRowTextBytes))
+	}
 	return nil
 }
 
 func (h *smlRowsHandler) closeCell() error {
 	h.inCell = false
+	if h.conversion.formulas && h.formula.hasFormula {
+		stored, err := h.closeFormulaCell()
+		if err != nil || stored {
+			return err
+		}
+	}
 	if !h.hasData {
 		return nil
 	}
@@ -481,17 +503,18 @@ func (h *smlRowsHandler) closeCell() error {
 		return err
 	}
 	if value.kind == ValueText {
-		if err := h.conversion.text.spend(value.text); err != nil {
+		if err := h.chargeText(value.text); err != nil {
 			return err
 		}
-		h.rowTextBytes += len(value.text)
-		if h.rowTextBytes > maxRowTextBytes {
-			return readError(CodeLimit, fmt.Sprintf("Row %d holds more than %d bytes of text", h.rowNumber, maxRowTextBytes))
-		}
 	}
+	h.store(value)
+	return nil
+}
+
+func (h *smlRowsHandler) store(value Value) {
 	column := h.cellColumn
 	if column < 0 {
-		return nil
+		return
 	}
 	if h.values == nil {
 		h.values = make([]Value, 0, max(column+1, h.rowHint))
@@ -504,7 +527,6 @@ func (h *smlRowsHandler) closeCell() error {
 	} else {
 		h.values[column] = value
 	}
-	return nil
 }
 
 func (h *smlRowsHandler) cellValue() (Value, error) {
@@ -730,6 +752,7 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 		dates:     typing.dates,
 		location:  typing.location,
 		blankRows: options.BlankRows,
+		formulas:  options.Formulas,
 	}
 	if typing.dates {
 		conversion.dateStyles = b.index.dateStyles

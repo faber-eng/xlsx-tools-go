@@ -25,6 +25,12 @@ func checkFormulaLength(formula string, rowNumber int) error {
 	return nil
 }
 
+var errorResults = map[string]bool{"#NULL!": true, "#DIV/0!": true, "#VALUE!": true, "#REF!": true, "#NAME?": true, "#NUM!": true, "#N/A": true, "#SPILL!": true, "#CALC!": true}
+
+func isErrorResult(text string) bool {
+	return errorResults[text]
+}
+
 func safeLink(link string) (string, bool) {
 	target := jsTrim(link)
 	if target == "" || target == "#" {
