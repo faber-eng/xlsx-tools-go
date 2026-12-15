@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +19,8 @@ const (
 	fixedEntryCount    = 5
 	zipDefaultLevel    = 5
 	pixelsPerCharacter = 7
+
+	drawingDirectoryPattern = "xlsx-tools-drawings-*"
 )
 
 type zipCounter struct {
@@ -130,12 +133,34 @@ func (w *workbook) imageStore() (*imageStore, error) {
 	return w.images, nil
 }
 
-func (w *workbook) checkEntryBudget(mediaCount int) error {
+func (w *workbook) entryCount(mediaCount, extraCharts int) int {
 	pending := 0
 	if w.sheet != nil && w.sheet.drawing == nil {
 		pending = 1
 	}
-	entries := fixedEntryCount + len(w.tabs) + 3*(w.drawingSheets+pending) + mediaCount
+	return fixedEntryCount + len(w.tabs) + 3*(w.drawingSheets+pending) + mediaCount + w.chartCount + extraCharts
+}
+
+func (w *workbook) mediaCount() int {
+	if w.images == nil {
+		return 0
+	}
+	return w.images.count()
+}
+
+func (w *workbook) checkSheetEntryBudget() error {
+	entries := w.entryCount(w.mediaCount(), 0)
+	if entries <= maxZipEntries {
+		return nil
+	}
+	if count := w.mediaCount(); count > 0 {
+		return w.checkEntryBudget(count)
+	}
+	return newWorkbookLimitError(fmt.Sprintf("The workbook would have %d zip entries. The limit is %d, so that the reader can open the file. Use fewer sheets or fewer charts.", entries, maxZipEntries))
+}
+
+func (w *workbook) checkEntryBudget(mediaCount int) error {
+	entries := w.entryCount(mediaCount, 0)
 	if entries > maxZipEntries {
 		return newImageError(CodeTooManyEntries, fmt.Sprintf("The workbook would have %d zip entries. The limit is %d, so that the reader can open the file. Use fewer different images or fewer sheets.", entries, maxZipEntries), nil)
 	}
@@ -146,16 +171,46 @@ func (w *workbook) drawingOf(sheet *openSheet) (*drawingSheet, error) {
 	if sheet.drawing != nil {
 		return sheet.drawing, nil
 	}
-	store, err := w.imageStore()
-	if err != nil {
+	if err := w.assertOpen(); err != nil {
 		return nil, err
 	}
 	w.drawingSheets++
-	sheet.drawing = newDrawingSheet(store, "anchors-"+strconv.Itoa(sheet.record.sheetID)+".tmp")
-	if err := w.checkEntryBudget(store.count()); err != nil {
+	sheet.drawing = newDrawingSheet(w.drawingDirectory, w.assertDrawingsActive, "anchors-"+strconv.Itoa(sheet.record.sheetID)+".tmp")
+	if err := w.checkEntryBudget(w.mediaCount()); err != nil {
 		return nil, err
 	}
 	return sheet.drawing, nil
+}
+
+func (w *workbook) drawingDirectory() (string, error) {
+	w.drawingMu.Lock()
+	defer w.drawingMu.Unlock()
+	if w.drawingsStopped {
+		return "", errWriterClosed
+	}
+	if w.drawingFolder == "" {
+		folder, err := os.MkdirTemp(w.options.images.tempDir, drawingDirectoryPattern)
+		if err != nil {
+			return "", fmt.Errorf("xlsx: cannot make the temporary folder of the drawings: %w", err)
+		}
+		w.drawingFolder = folder
+	}
+	return w.drawingFolder, nil
+}
+
+func (w *workbook) assertDrawingsActive() error {
+	w.drawingMu.Lock()
+	defer w.drawingMu.Unlock()
+	if w.drawingsStopped {
+		return errWriterClosed
+	}
+	return nil
+}
+
+func (w *workbook) stopDrawings() {
+	w.drawingMu.Lock()
+	w.drawingsStopped = true
+	w.drawingMu.Unlock()
 }
 
 func (w *workbook) mediaName(media int) string {
@@ -219,14 +274,22 @@ func (w *workbook) writeMedia() ([]imageType, error) {
 }
 
 func (w *workbook) disposeImages() error {
-	var drawingErr, storeErr error
+	var drawingErr, storeErr, folderErr error
+	w.stopDrawings()
 	if w.sheet != nil && w.sheet.drawing != nil {
 		drawingErr = w.sheet.drawing.close()
 	}
 	if w.images != nil {
 		storeErr = w.images.dispose()
 	}
-	return errors.Join(drawingErr, storeErr)
+	w.drawingMu.Lock()
+	folder := w.drawingFolder
+	w.drawingFolder = ""
+	w.drawingMu.Unlock()
+	if folder != "" {
+		folderErr = os.RemoveAll(folder)
+	}
+	return errors.Join(drawingErr, storeErr, folderErr)
 }
 
 func (w *workbook) placeImage(media int, size pixelSize, alt string, column, row, offsetX, offsetY int) error {
@@ -238,6 +301,12 @@ func (w *workbook) placeImage(media int, size pixelSize, alt string, column, row
 	if err != nil {
 		return err
 	}
+	x, y := anchorOffsets(sheet, column, offsetX, offsetY)
+	drawing.pending = appendFixedAnchor(drawing.pending, drawing.nextShapeID(), drawing.relationshipID(media), alt, column, row, x, y, size)
+	return drawing.flushWhenFull()
+}
+
+func anchorOffsets(sheet *openSheet, column, offsetX, offsetY int) (int, int) {
 	cellWidth := columnPixels(MaxColumnWidth)
 	switch {
 	case sheet.fixedWidths != nil:
@@ -246,9 +315,7 @@ func (w *workbook) placeImage(media int, size pixelSize, alt string, column, row
 		cellWidth = columnPixels(widthAt(sheet.widths, column))
 	}
 	cellHeight := rowPixels(maxRowHeight)
-	drawing.pending = appendFixedAnchor(drawing.pending, drawing.nextShapeID(), drawing.relationshipID(media), alt, column, row,
-		min(offsetX, max(0, cellWidth-1)), min(offsetY, max(0, cellHeight-1)), size)
-	return drawing.flushWhenFull()
+	return min(offsetX, max(0, cellWidth-1)), min(offsetY, max(0, cellHeight-1))
 }
 
 func rowHasPlacedImages(cells []gridCell) bool {

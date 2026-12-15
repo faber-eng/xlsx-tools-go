@@ -11,6 +11,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 - **A command.** `xlsx-tools` converts files in a terminal. See [Command line](#command-line).
 - **Numbers and dates.** Declare the type in the header. Excel can then calculate with the values.
 - **More than one sheet.** Write each sheet in turn. Put the tabs in any order.
+- **Pictures and charts.** Put PNG, JPEG and GIF pictures and column, bar, line and pie charts on a sheet, with flat memory. See [Pictures](#pictures) and [Charts](#charts).
 - **Send the file anywhere.** Write to a file, to an HTTP response, or to any `io.Writer`.
 - **One dependency:** [`golang.org/x/net/html`](https://pkg.go.dev/golang.org/x/net/html).
 
@@ -225,9 +226,91 @@ if err := writer.WriteRows(rows); err != nil {
 
 The error `*ImageError` has `Code`, `Message` and `Err`. The codes are `CodeBadImage`, `CodeUnsupportedImage`, `CodeImageTooLarge`, `CodeImageSource`, `CodeTooManyImages`, `CodeTooManyImageFiles`, `CodeImageTotalTooLarge` and `CodeTooManyEntries`. The first four are about one picture. `IsSingleImage()` tells which.
 
+### Charts
+
+The writer puts column, bar, line and pie charts on a sheet. A chart reads the cells of a data sheet. The writer does not copy the data, so a chart uses no extra memory.
+
+```go
+columns := []xlsx.ObjectColumn{
+	{Key: "month", Header: "Month"},
+	{Key: "revenue", Header: "Revenue", Type: xlsx.TypeNumber},
+	{Key: "cost", Header: "Cost", Type: xlsx.TypeNumber},
+}
+if err := writer.WriteObjects(sales, columns...); err != nil {
+	return err
+}
+err := writer.AddChart("F2", xlsx.Chart{
+	Type:       xlsx.ChartColumn,
+	Categories: "A",
+	Series:     []xlsx.ChartSeries{{Values: "B"}, {Values: "C"}},
+	Title:      "Revenue and cost",
+	YAxisTitle: "Amount",
+})
+if err != nil {
+	return err
+}
+if err := writer.AddSheet("Summary", xlsx.AtPosition(0)); err != nil {
+	return err
+}
+err = writer.AddChart("A1", xlsx.Chart{
+	Type:       xlsx.ChartPie,
+	DataSheet:  "Sheet1",
+	Categories: "A",
+	Series:     []xlsx.ChartSeries{{Values: "B"}},
+	DataLabels: xlsx.LabelsPercent,
+})
+```
+
+`AddChart(cell string, chart Chart) error` puts a chart with a fixed size on the open sheet. The cell is the top left corner, for example `"F2"`.
+
+| Field of `Chart` | Meaning |
+|---|---|
+| `Type` | `ChartColumn`, `ChartBar`, `ChartLine` or `ChartPie`. Required. |
+| `Grouping` | `ChartClustered` (default) or `ChartStacked`. Only for `ChartColumn` and `ChartBar`. |
+| `Width`, `Height` | The size in CSS pixels, from 1 to 65,535. 0 means the default, 480 by 288. |
+| `OffsetX`, `OffsetY` | The distance from the top left corner of the cell, in pixels. 0 to 65,535. The offset stays inside the cell. |
+| `DataSheet` | The sheet that holds the data, without regard to case. The default is the open sheet. |
+| `Categories`, `CategoriesKey` | The category labels. Set one of them. They have the same forms as `Values` and `Key` of a series. |
+| `Series` | The series. Each `ChartSeries` has `Values` or `Key`, and optional `Name` and `Color`. |
+| `Title`, `XAxisTitle`, `YAxisTitle` | Texts of 255 characters at most (UTF-16 units). `XAxisTitle` is for the category axis. |
+| `Legend` | `LegendRight` (default), `LegendBottom`, `LegendTop`, `LegendLeft` or `LegendNone`. |
+| `DataLabels` | `LabelsValue` shows the values. `LabelsPercent` shows percentages, and is only for `ChartPie`. |
+| `NumberFormat` | The number format of the value axis. A pie chart uses it for the labels. |
+| `NoGridlines` | `true` removes the major gridlines of the value axis. |
+| `NoMarkers` | `true` removes the markers of a `ChartLine` chart. |
+
+`Values` and `Categories` take one of these:
+
+- A column letter, for example `"B"`. The chart uses all data rows of the data sheet. The writer sets the last row when the data sheet closes, so you do not need to know the row count.
+- A range of one column or one row, for example `"B2:B13"` or `"B3:E3"`. Use capital letters and no sheet name. A range of more than one column and more than one row causes an error.
+- `Key` and `CategoriesKey` give the column of that `WriteObjects` key. Call `WriteObjects` first. A key means the column where it was first placed. If a later `WriteObjects` call on the same sheet places the key in another column, the key is ambiguous and causes `CodeBadRange`. The writer keeps the keys of all finished sheets together up to 1,048,576 characters (UTF-16 units, each key also counts one more). Past this limit, a key of a later sheet causes `CodeBadRange`. Use a column letter then.
+
+The name of a series is the last header cell of its column, when the sheet has header rows. Set `Name` to use your own text. A range has no automatic name. A series gets a color from the Office palette: `4472C4`, `ED7D31`, `A5A5A5`, `FFC000`, `5B9BD5`, `70AD47`, and then the same colors again. Set `Color: "#RRGGBB"` to change it. A pie chart has no series color: Excel colors each slice.
+
+The data sheet must be the open sheet or a sheet that is already complete. The writer cannot point a chart at a sheet that does not exist yet. To make a summary sheet with the charts at the first tab, write the data sheet first. Then call `AddSheet("Summary", xlsx.AtPosition(0))` and add the charts with `DataSheet: "Sheet1"`.
+
+The file has no cached chart values. Excel, LibreOffice and Google Sheets read the cells and draw the chart. **macOS Quick Look and Numbers show an empty chart**, because they do not read the cells. If your users open the file in one of these programs, do not use charts.
+
+The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `. An error stops the export, like other errors of the writer.
+
+| Code | Cause |
+|---|---|
+| `CodeBadRange` | A range is not a column or a range of one row or one column, or it is outside the sheet. Also a key that the data sheet does not have. Also a key that is in more than one column, or that the writer did not store (key limit). |
+| `CodeBadSheet` | `DataSheet` does not exist. |
+| `CodeBadOption` | A wrong value, for example an unknown `Type`, a text of more than 255 characters, or a color that is not `#RRGGBB`. |
+| `CodeTooManySeries` | More than 255 series, or a pie chart without exactly one series. |
+| `CodeTooManyCharts` | More than 64 charts on a sheet, or 4,096 in a workbook. |
+
+- A chart is one more zip entry. Each sheet with charts also has a drawing and two relationship parts. The reader of this library opens at most 20,000 entries. `CodeTooManyCharts` stops the writer before that limit, and each new sheet is also checked: `AddSheet` fails with a `*WorkbookLimitError` when the file would have more entries.
+- A chart and a picture on the same sheet share one drawing. A workbook with charts and no pictures makes no picture store. `Result.Images` is 0.
+- Each chart waits in memory as a small description until its sheet closes. The writer writes the chart part at that time. A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. 1,000,000 rows with and without 4 charts take the same time.
+- A sheet name cannot hold a control character, a lone surrogate, U+FFFE or U+FFFF. `AddSheet` and `Options.SheetName` refuse such a name.
+- The reader ignores charts. `ReadRows` gives the same rows with and without charts.
+- This version has no percent stacked, area, scatter or doughnut charts. It has no second axis, axis limits, trend lines, 3D, colors for single points, charts on their own sheet or cached values.
+
 ## Examples
 
-The [`examples`](examples/README.md) folder has 8 programs. They use the same data as the examples of the npm package.
+The [`examples`](examples/README.md) folder has 9 programs. They use the same data as the examples of the npm package.
 
 ```sh
 go run ./examples/01-flat-table
@@ -272,6 +355,7 @@ go test -run '^$' -bench Export -benchmem
 | `WriteSeq(rows iter.Seq[Row])` | Writes data rows from an iterator. |
 | `AddSheet(name string, options ...SheetOption)` | Completes the open sheet and starts a new sheet. Before the first row, it gives a name to the first sheet. |
 | `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
+| `AddChart(cell string, chart Chart)` | Puts a chart with a fixed size on the open sheet. See [Charts](#charts). |
 | `Close() (Result, error)` | Completes the file. Call it one time, after the last row. |
 | `Abort(cause error) error` | Stops the export. Removes the partial file of `CreateFile`. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. |
 | `RowCount() int` | The number of rows in the open sheet, with the header rows. |
@@ -941,6 +1025,7 @@ Row height:
 - **1,048,576 merged cells in each sheet.** Merged cells use 12 bytes each, until the sheet is complete. More merged cells cause an error. Use fewer `colspan` and `rowspan` cells, or start a new sheet with `AddSheet`.
 - **8,192 characters in a formula, 255 in a link, 255 in a dropdown list.** A longer text causes an error. A dropdown list from `ListFormula` has the formula limit.
 - **Pictures:** PNG, JPEG and GIF only. A picture has 16 MiB at most. The different pictures have 1 GiB at most. A workbook has 10,000 different pictures and 100,000 pictures at most. All limits are options. A workbook has at most 20,000 zip entries and 4,096 sheets, because the reader of this library refuses a bigger file. The output has 4,294,967,295 bytes at most. A zip entry has the same limit. More causes a `*WorkbookLimitError` with the code `LIMIT`.
+- **Charts:** 255 series for each chart, 64 charts for each sheet and 4,096 for each workbook. See [Charts](#charts).
 - **The reader gives cell values only.** It gives no styles, formulas, images or charts. See [Read files](#read-files) for the reader limits.
 - **The reader opens `.xlsx` files, Excel 97-2003 `.xls` files (BIFF8) without a password, HTML tables, SpreadsheetML 2003 files and tab-separated text.** Excel 5.0 and 95 files, Excel 2.x to 4.x files and password files cause an error. An `.xls` sheet has 65,536 rows and 256 columns. The text readers have the limits in [Read HTML tables, SpreadsheetML and tab-separated text](#read-html-tables-spreadsheetml-and-tab-separated-text).
 - **No writer for `.xls`.** The library writes `.xlsx` files only.
@@ -983,6 +1068,7 @@ npm run generate:read
 npm run generate:xls
 npm run generate:text
 npm run generate:convert
+npm run generate:chart-range
 ```
 
 `FuzzXLS` is a native fuzz test. Run it for 10 minutes after each change of the .xls reader:
@@ -990,6 +1076,7 @@ npm run generate:convert
 ```sh
 go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
+go test -run '^$' -fuzz FuzzChartRange -fuzztime 3m
 ```
 
 `FuzzTextWorkbook` does the same for the HTML, SpreadsheetML and tab-separated readers. Its seeds are the files in `testdata/read/text/files`. `TestTextWorkbookMutants` runs mutants of the seeds with a fixed seed on each test run.

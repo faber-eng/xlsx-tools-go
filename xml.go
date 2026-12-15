@@ -137,3 +137,22 @@ func truncateUTF16(text string, maxUnits int) string {
 	}
 	return text
 }
+
+func hasInvalidXMLCharacter(text string) bool {
+	for index := 0; index < len(text); {
+		character := text[index]
+		if character < utf8.RuneSelf {
+			if character < 0x20 && character != '\t' && character != '\n' && character != '\r' {
+				return true
+			}
+			index++
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(text[index:])
+		if !isXMLRune(r, size) {
+			return true
+		}
+		index += size
+	}
+	return false
+}

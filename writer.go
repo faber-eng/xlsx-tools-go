@@ -116,6 +116,9 @@ type Writer struct {
 	closed          bool
 	nextProgressRow int
 	objectColumns   []ObjectColumn
+	openKeys        sheetKeys
+	closedKeys      map[string]sheetKeys
+	storedKeyUnits  int
 }
 
 func Escape(text string) string {
@@ -322,6 +325,7 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 		return w.fail(err)
 	}
 	namesFirstSheet := w.workbook.totalRows == 0 && len(w.workbook.tabs) == 0
+	w.closeKeys()
 	if err := w.layout.finish(); err != nil {
 		return w.fail(err)
 	}

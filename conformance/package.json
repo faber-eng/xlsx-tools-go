@@ -8,10 +8,11 @@
     "generate:convert": "node convert.mjs",
     "generate:xls": "node xls.mjs",
     "generate:text": "node text.mjs",
-    "generate:image-header": "node image-header.mjs"
+    "generate:image-header": "node image-header.mjs",
+    "generate:chart-range": "node chart-range.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.20.1",
+    "@faber-eng/xlsx-tools": "0.21.1",
     "fflate": "^0.8.2"
   }
 }

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
@@ -200,6 +201,7 @@ type sheetRecord struct {
 	rows          int
 	filterRange   string
 	drawingNumber int
+	headerRows    int
 }
 
 type mergeRange struct {
@@ -225,6 +227,7 @@ type openSheet struct {
 	columnLists     []columnList
 	widths          []float64
 	drawing         *drawingSheet
+	charts          []pendingChart
 }
 
 type columnList struct {
@@ -265,6 +268,12 @@ type workbook struct {
 	images        *imageStore
 	drawingSheets int
 	drawingCount  int
+	chartCount    int
+
+	drawingMu       sync.Mutex
+	drawingFolder   string
+	drawingsStopped bool
+
 	directory     int64
 	entryLimit    int64
 	fast          bool
@@ -330,6 +339,9 @@ func validateSheetName(name string) error {
 	if invalid {
 		return fmt.Errorf(`xlsx: sheet name %q is not valid. Use 1 to 31 characters, without [ ] : * ? / \, without ' at the start or the end, and not "History"`, name)
 	}
+	if hasInvalidXMLCharacter(name) {
+		return errors.New("xlsx: the sheet name is not valid. It has a control character, a lone surrogate, U+FFFE or U+FFFF, which XML cannot hold. Remove the character")
+	}
 	return nil
 }
 
@@ -373,15 +385,13 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 
 func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) error {
 	w.createdSheets++
-	record := &sheetRecord{name: name, sheetID: w.createdSheets}
+	record := &sheetRecord{name: strings.Clone(name), sheetID: w.createdSheets}
 	w.tabs = append(w.tabs, nil)
 	copy(w.tabs[position+1:], w.tabs[position:])
 	w.tabs[position] = record
 
-	if w.images != nil && w.images.count() > 0 {
-		if err := w.checkEntryBudget(w.images.count()); err != nil {
-			return err
-		}
+	if err := w.checkSheetEntryBudget(); err != nil {
+		return err
 	}
 	entry, err := w.createEntry("xl/"+sheetTarget(record.sheetID), false)
 	if err != nil {
@@ -417,6 +427,7 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 func (w *workbook) markHeaderRows() {
 	if w.sheet != nil {
 		w.sheet.headerRows = w.sheet.record.rows
+		w.sheet.record.headerRows = w.sheet.record.rows
 	}
 }
 
@@ -509,7 +520,7 @@ func (w *workbook) finishWorkbook() (Result, error) {
 	if err := w.addPart("xl/styles.xml", w.styles.xml()); err != nil {
 		return Result{}, err
 	}
-	for _, part := range workbookParts(w.tabs, w.hasFormulas, mediaTypes) {
+	for _, part := range workbookParts(w.tabs, w.hasFormulas, mediaTypes, w.chartCount) {
 		if err := w.addPart(part.path, []byte(part.content)); err != nil {
 			return Result{}, err
 		}
@@ -609,7 +620,10 @@ func (w *workbook) closeSheet() (failure error) {
 	if w.failure != nil || drawing == nil {
 		return w.failure
 	}
-	return w.writeDrawing(sheet.record, drawing)
+	if err := w.writeDrawing(sheet.record, drawing); err != nil {
+		return err
+	}
+	return w.writeCharts(sheet.charts)
 }
 
 func (w *workbook) appendAutoFilter(sheet *openSheet) {
@@ -1015,7 +1029,7 @@ func filterDefinedNames(tabs []*sheetRecord) string {
 	return "<definedNames>" + names.String() + "</definedNames>"
 }
 
-func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType) []workbookPart {
+func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType, chartCount int) []workbookPart {
 	calculation := ""
 	if hasFormulas {
 		calculation = `<calcPr fullCalcOnLoad="1"/>`
@@ -1023,6 +1037,9 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 	var overrides, drawingOverrides, mediaDefaults, sheetElements, relationships strings.Builder
 	for _, kind := range mediaTypes {
 		mediaDefaults.WriteString(`<Default Extension="` + kind.extension() + `" ContentType="` + kind.contentType() + `"/>`)
+	}
+	for chart := 1; chart <= chartCount; chart++ {
+		drawingOverrides.WriteString(`<Override PartName="/xl/charts/chart` + strconv.Itoa(chart) + `.xml" ContentType="` + chartContentType + `"/>`)
 	}
 	for _, tab := range tabs {
 		target := sheetTarget(tab.sheetID)

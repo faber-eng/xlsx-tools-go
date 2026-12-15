@@ -168,6 +168,8 @@ func checkConformanceError(testCase conformanceCase, err error) error {
 		if !errors.Is(err, ErrSheetRowLimit) {
 			return fmt.Errorf("want %s, got %v", testCase.Error, err)
 		}
+	case "ChartError":
+		return checkChartError(testCase, err)
 	case "ImageError":
 		if !errors.As(err, &imageErr) {
 			return fmt.Errorf("want %s, got %v", testCase.Error, err)
