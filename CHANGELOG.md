@@ -2,7 +2,7 @@
 
 ## 0.11.0 (2026-12-15)
 
-This version has the same functions as `@faber-eng/xlsx-tools` 0.21.0. The output of files without charts is the same as before, byte for byte, also for files with pictures.
+This version has the same functions as `@faber-eng/xlsx-tools` 0.21.1. The output of files without charts is the same as before, byte for byte, also for files with pictures.
 
 ### Added
 
@@ -14,6 +14,10 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.21.0. The outpu
 - The writer builds every range from numbers that it parsed. No text of a caller goes into a formula element. The writer quotes and escapes sheet names.
 - The file has no cached chart values. Excel, LibreOffice and Google Sheets read the cells. macOS Quick Look and Numbers show an empty chart.
 - Pictures and charts of one sheet share one drawing part. A workbook with charts and no pictures makes no picture store, and `Result.Images` is 0.
+- An instruction file for AI agents, `skills/xlsx-tools-go/SKILL.md`. See [Instructions for AI agents](README.md#instructions-for-ai-agents).
+- `compare make-plain N` and `compare make-shared N` in `bench/compare` make the input files of the read benchmark. You do not need Node or the npm package to run the benchmark. The files have the same rows and cells as the files of the npm script. The read times stay in the same range.
+- The test `readme_samples_test.go` compiles each Go sample in `README.md`. Some samples did not compile before. They compile now.
+- A logo in `assets/logo.svg`, and links to the website at the top of `README.md`.
 - Example `09-charts`, and the benchmark `bench/charts`. 1,000,000 rows with and without 4 charts take the same time (median of 9 runs: 2.135 s and 2.156 s).
 - 54 conformance cases `chart-*`. They compare each part of the file with the npm package 0.21.0, byte for byte. `TestChartRangeVerdictsMatchNpm` compares the verdicts of the range parser for 29,681 inputs. `FuzzChartRange` ran for 3 minutes with 4.4 million inputs and no failure.
 - `conformance/excel/check-charts.ps1` opens the files in Excel through COM. It checks that Excel opens each file without a recovery step, and it checks the chart type and the number of points. All 10 files of the Go writer pass. The script does not run with `go test`.
@@ -29,9 +33,9 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.21.0. The outpu
 
 ### Changed
 
-- A workbook without charts does not change. The output is byte for byte the same as in 0.10.0. A test pins the hashes.
+- A workbook without charts does not change. The output is byte for byte the same as in 0.10.0. A test pins the hashes of the parts after the unzip, because the deflate code of Go can change between Go versions.
 - The anchors of a sheet go to a temporary folder named `xlsx-tools-drawings-*` in `TempDir`, not to the folder of the picture store. The writer removes the folder at the end and on `Abort`.
-- The conformance tests use the npm package 0.21.0. The older cases give the same files as before. Two new cases, `chart-error-ambiguous-column-a` and `chart-error-ambiguous-column-c`, compare the error code and the error message with the npm package 0.21.1. The test changes the npm name `writeObjects` to `WriteObjects` first. The fixtures of all other cases did not change.
+- The conformance tests use the npm package 0.21.1. The older cases give the same files as before. Two new cases, `chart-error-ambiguous-column-a` and `chart-error-ambiguous-column-c`, compare the error code and the error message with the npm package. The test changes the npm name `writeObjects` to `WriteObjects` first. The fixtures of all other cases did not change.
 
 ### Differences from the npm package
 
