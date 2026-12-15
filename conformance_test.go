@@ -129,6 +129,7 @@ type conformanceStep struct {
 	Name       string                 `json:"name"`
 	Position   *int                   `json:"position"`
 
+	Chart         *conformanceChart         `json:"chart"`
 	Objects       []map[string]any          `json:"objects"`
 	ObjectColumns []conformanceObjectColumn `json:"objectColumns"`
 }
@@ -229,6 +230,7 @@ type conformanceCase struct {
 	Name    string             `json:"name"`
 	Options conformanceOptions `json:"options"`
 	Error   string             `json:"error"`
+	Code    string             `json:"code"`
 	Steps   []conformanceStep  `json:"steps"`
 }
 
@@ -374,6 +376,8 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 	case "addImage":
 		return writer.AddImage(fixtureSource(step.Fixture, step.Via), step.Cell, WithImageSize(step.conformanceAddImage.Width, step.conformanceAddImage.Height),
 			WithImageOffset(step.OffsetX, step.OffsetY), WithImageAlt(step.conformanceAddImage.Alt))
+	case "addChart":
+		return writer.AddChart(step.Chart.Cell, step.Chart.toChart())
 	case "addSheet":
 		var options []SheetOption
 		if step.Position != nil {
@@ -481,6 +485,7 @@ func comparePart(t *testing.T, name string, want, got []byte) {
 
 func TestConformance(t *testing.T) {
 	cases := append(loadConformanceCases(t), loadConformanceImageCases(t)...)
+	cases = append(cases, loadConformanceChartCases(t)...)
 	for _, testCase := range cases {
 		t.Run(testCase.Name, func(t *testing.T) {
 			content, result, err := runConformanceCase(testCase)
@@ -493,10 +498,9 @@ func TestConformance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want, found := readConformanceResult(t, testCase.Name); found {
-				if result.Images != want.Images || result.SkippedImages != want.SkippedImages {
-					t.Fatalf("images %d skipped %d, want images %d skipped %d", result.Images, result.SkippedImages, want.Images, want.SkippedImages)
-				}
+			wantResult, found := readConformanceResult(t, testCase.Name)
+			if result.Images != wantResult.Images || result.SkippedImages != wantResult.SkippedImages {
+				t.Fatalf("images %d skipped %d, want images %d skipped %d (result file found: %t)", result.Images, result.SkippedImages, wantResult.Images, wantResult.SkippedImages, found)
 			}
 			want := readExpectedParts(t, filepath.Join("testdata", "conformance", testCase.Name))
 			got := unzipParts(t, content)

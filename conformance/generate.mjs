@@ -7,13 +7,15 @@ import { Readable } from 'node:stream'
 import { convertToBuffer, createXlsxWriter, formula, image, link } from '@faber-eng/xlsx-tools'
 import { buildFixtures } from './image-fixtures.mjs'
 import { imageCases } from './image-cases.mjs'
+import { chartCases } from './chart-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
 const fixtureRoot = join(root, '_fixtures')
 const resultRoot = join(root, '_results')
 const baseCases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
 const extraCases = imageCases()
-const cases = [...baseCases, ...extraCases]
+const chartExtra = chartCases()
+const cases = [...baseCases, ...extraCases, ...chartExtra]
 const fixtures = buildFixtures()
 
 rmSync(fixtureRoot, { recursive: true, force: true })
@@ -22,6 +24,7 @@ mkdirSync(fixtureRoot, { recursive: true })
 mkdirSync(resultRoot, { recursive: true })
 for (const [name, bytes] of Object.entries(fixtures)) writeFileSync(join(fixtureRoot, name), bytes)
 writeFileSync(join(root, 'image-cases.json'), JSON.stringify(extraCases, null, 1) + '\n')
+writeFileSync(join(root, 'chart-cases.json'), JSON.stringify(chartExtra, null, 1) + '\n')
 
 function fixturePath(name) {
     return join(fixtureRoot, name)
@@ -74,6 +77,17 @@ function toOptions(options = {}) {
         result.columnWidths = widths
         delete result.columnWidthsFill
     }
+    return result
+}
+
+function toChart(spec) {
+    const result = { ...spec }
+    delete result.categoriesKey
+    if (spec.categoriesKey !== undefined) result.categories = { key: spec.categoriesKey }
+    result.series = spec.series.map(item => {
+        const { key, ...rest } = item
+        return key === undefined ? rest : { ...rest, values: { key } }
+    })
     return result
 }
 
@@ -154,6 +168,7 @@ async function runStep(writer, step) {
     if (step.call === 'addImage') {
         return writer.addImage(imageSource(step), { cell: step.cell, width: step.width, height: step.height, offsetX: step.offsetX, offsetY: step.offsetY, alt: step.alt })
     }
+    if (step.call === 'addChart') return writer.addChart(toChart(step.chart))
     if (step.call === 'addSheet') return writer.addSheet(step.name, {
         position: step.position,
         expectedRows: step.expectedRows,
@@ -200,6 +215,10 @@ for (const testCase of cases) {
         writeParts(directory, await runCase(testCase))
     } catch (error) {
         const name = error?.cause?.name ?? error?.name
+        if (testCase.error === 'ChartError') {
+            const real = error?.cause ?? error
+            if (real.name !== 'ChartError' || real.code !== testCase.code) throw new Error(`${testCase.name}: expected ChartError ${testCase.code}, got ${real.name} ${real.code}: ${real.message}`)
+        }
         writeFileSync(join(directory, 'error.txt'), `${name}\n`)
     }
     console.log(testCase.name)

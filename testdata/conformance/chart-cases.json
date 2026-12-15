@@ -1,0 +1,8069 @@
+[
+ {
+  "name": "chart-column-clustered",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "categories": "A",
+     "title": "Revenue and cost",
+     "xAxisTitle": "Month",
+     "yAxisTitle": "Amount"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-column-stacked",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "grouping": "stacked",
+     "categories": "A",
+     "legend": "bottom"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-column-value-labels",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "dataLabels": "value",
+     "numberFormat": "#,##0"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-bar-clustered",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B",
+       "color": "#FF0000"
+      }
+     ],
+     "categories": "A",
+     "dataLabels": true,
+     "legend": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-bar-stacked",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "grouping": "stacked",
+     "categories": "A",
+     "gridlines": false
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-line-markers",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B",
+       "name": "Sales"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "categories": "A",
+     "title": "Trend",
+     "legend": "top"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-line-no-markers",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "markers": false,
+     "categories": "A",
+     "dataLabels": "value",
+     "legend": "left"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-pie-percent",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "categories": "A",
+     "dataLabels": "percent",
+     "numberFormat": "0.0%",
+     "title": "Share",
+     "legend": "bottom"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-pie-plain",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "pie",
+     "series": [
+      {
+       "values": "C"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-pie-key-categories",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "pie",
+     "series": [
+      {
+       "key": "revenue"
+      }
+     ],
+     "categoriesKey": "month",
+     "dataLabels": true
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-text-escaping",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B",
+       "name": "N<1> & \bM"
+      }
+     ],
+     "title": "Sales & <costs> \"2026\"",
+     "xAxisTitle": "It's <x>",
+     "yAxisTitle": "A\u0001B\u001fC",
+     "numberFormat": "#,##0 \"units\" & more"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-colors",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B",
+       "color": "#ff0000"
+      },
+      {
+       "values": "C",
+       "color": "00ff00"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C",
+       "color": "#AbCdEf"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-palette-repeat",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-series-by-key",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "key": "revenue"
+      },
+      {
+       "key": "cost",
+       "name": "Costs"
+      }
+     ],
+     "categoriesKey": "month"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-series-explicit-ranges",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "key": "cost"
+      },
+      {
+       "values": "B2:B5"
+      },
+      {
+       "values": "B3:E3"
+      },
+      {
+       "values": "D9:D2"
+      },
+      {
+       "values": "C4"
+      },
+      {
+       "values": "$B$2:$B$13"
+      },
+      {
+       "values": "$C"
+      }
+     ],
+     "categories": "$A$2:$A$5"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-header-rows-two-levels",
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th rowspan=\"2\">Name</th><th colspan=\"2\">Group</th></tr><tr><th>Total</th><th>Share</th></tr>"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "a"
+       },
+       {
+        "value": 1
+       },
+       {
+        "value": 2
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "b"
+       },
+       {
+        "value": 3
+       },
+       {
+        "value": 4
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "c"
+       },
+       {
+        "value": 5
+       },
+       {
+        "value": 6
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "categories": "A"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-no-header-rows",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "a"
+       },
+       {
+        "value": 1
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "b"
+       },
+       {
+        "value": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "D1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-header-only-sheet",
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th>A</th><th>B</th></tr>"
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "D1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "categories": "A"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-empty-sheet",
+  "steps": [
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "D1",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-dashboard-position-zero",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Summary",
+    "position": 0
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "Dashboard"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "C2",
+     "type": "bar",
+     "series": [
+      {
+       "key": "revenue"
+      }
+     ],
+     "dataSheet": "sheet1",
+     "categories": "A"
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "C20",
+     "type": "line",
+     "series": [
+      {
+       "values": "C"
+      }
+     ],
+     "dataSheet": "SHEET1"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-dashboard-hostile-names",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "It's <a> & \"b\""
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "x"
+       },
+       {
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Summary",
+    "position": 0
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "dataSheet": "it's <a> & \"b\""
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B20",
+     "type": "column",
+     "series": [
+      {
+       "key": "revenue"
+      }
+     ],
+     "dataSheet": "Sheet1",
+     "categories": "A"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-numbering-across-sheets",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addSheet",
+    "name": "Second",
+    "position": 0
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F1",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F20",
+     "type": "pie",
+     "series": [
+      {
+       "values": "C"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addSheet",
+    "name": "Third"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F1",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "dataSheet": "Sheet1"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-images-and-charts",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addImage",
+    "fixture": "square-16x16.png",
+    "cell": "F1"
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F5",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addImage",
+    "fixture": "other-16x16.png",
+    "cell": "F25"
+   },
+   {
+    "call": "addImage",
+    "fixture": "square-16x16.png",
+    "cell": "H25"
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F30",
+     "type": "pie",
+     "series": [
+      {
+       "values": "C"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-cell-images-and-charts",
+  "options": {
+   "columnWidths": [
+    12,
+    20
+   ]
+  },
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th>Name</th><th>Picture</th></tr>"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "one"
+       },
+       {
+        "value": "",
+        "image": {
+         "fixture": "red-60x40.png",
+         "alt": "red"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "two"
+       },
+       {
+        "value": "",
+        "image": {
+         "fixture": "square-16x16.png"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "D2",
+     "type": "bar",
+     "series": [
+      {
+       "values": "A"
+      }
+     ],
+     "categories": "A"
+    }
+   },
+   {
+    "call": "addImage",
+    "fixture": "other-16x16.png",
+    "cell": "D30",
+    "alt": "logo"
+   }
+  ]
+ },
+ {
+  "name": "chart-anchor-size-offset",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "AB10",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "width": 640,
+     "height": 360,
+     "offsetX": 5,
+     "offsetY": 6
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-anchor-edge",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "XFD1048576",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "width": 65535,
+     "height": 65535,
+     "offsetX": 65535,
+     "offsetY": 65535
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-anchor-offset-clamp",
+  "options": {
+   "columnWidths": [
+    10,
+    10,
+    10
+   ]
+  },
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "offsetX": 500,
+     "offsetY": 9000
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-anchor-lowercase-cell",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "c3",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "width": 1,
+     "height": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-hostile-sheet-name",
+  "options": {
+   "sheetName": "A'B & <C> \"D\""
+  },
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "categories": "A"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-same-key-two-calls",
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Data"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2
+     }
+    ]
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 3,
+      "b": 4
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "a"
+     },
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Sum",
+    "position": 0
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "column",
+     "series": [
+      {
+       "key": "b"
+      }
+     ],
+     "dataSheet": "DATA"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-series-255",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      },
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-charts-64-on-a-sheet",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F4",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F7",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F10",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F13",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F16",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F19",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F22",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F25",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F28",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F31",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F34",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F37",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F40",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F43",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F46",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F49",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F52",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F55",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F58",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F61",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F64",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F67",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F70",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F73",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F76",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F79",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F82",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F85",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F88",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F91",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F94",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F97",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F100",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F103",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F106",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F109",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F112",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F115",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F118",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F121",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F124",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F127",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F130",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F133",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F136",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F139",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F142",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F145",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F148",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F151",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F154",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F157",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F160",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F163",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F166",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F169",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F172",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F175",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F178",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F181",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F184",
+     "type": "bar",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F187",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F190",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-title-255",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B",
+       "name": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      }
+     ],
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-empty-text-options",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B",
+       "name": ""
+      }
+     ],
+     "title": "",
+     "xAxisTitle": "",
+     "yAxisTitle": "",
+     "numberFormat": ""
+    }
+   }
+  ]
+ },
+ {
+  "name": "chart-rows-read-back-with-second-sheet",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     },
+     {
+      "month": "Jan",
+      "revenue": 220,
+      "cost": 120
+     },
+     {
+      "month": "Feb",
+      "revenue": 230,
+      "cost": 125
+     },
+     {
+      "month": "Mar",
+      "revenue": 240,
+      "cost": 130
+     },
+     {
+      "month": "Apr",
+      "revenue": 250,
+      "cost": 135
+     },
+     {
+      "month": "May",
+      "revenue": 260,
+      "cost": 140
+     },
+     {
+      "month": "Jun",
+      "revenue": 270,
+      "cost": 145
+     },
+     {
+      "month": "Jul",
+      "revenue": 280,
+      "cost": 150
+     },
+     {
+      "month": "Aug",
+      "revenue": 290,
+      "cost": 155
+     },
+     {
+      "month": "Sep",
+      "revenue": 300,
+      "cost": 160
+     },
+     {
+      "month": "Oct",
+      "revenue": 310,
+      "cost": 165
+     },
+     {
+      "month": "Nov",
+      "revenue": 320,
+      "cost": 170
+     },
+     {
+      "month": "Dec",
+      "revenue": 330,
+      "cost": 175
+     },
+     {
+      "month": "Jan",
+      "revenue": 340,
+      "cost": 180
+     },
+     {
+      "month": "Feb",
+      "revenue": 350,
+      "cost": 185
+     },
+     {
+      "month": "Mar",
+      "revenue": 360,
+      "cost": 190
+     },
+     {
+      "month": "Apr",
+      "revenue": 370,
+      "cost": 195
+     },
+     {
+      "month": "May",
+      "revenue": 380,
+      "cost": 200
+     },
+     {
+      "month": "Jun",
+      "revenue": 390,
+      "cost": 205
+     },
+     {
+      "month": "Jul",
+      "revenue": 400,
+      "cost": 210
+     },
+     {
+      "month": "Aug",
+      "revenue": 410,
+      "cost": 215
+     },
+     {
+      "month": "Sep",
+      "revenue": 420,
+      "cost": 220
+     },
+     {
+      "month": "Oct",
+      "revenue": 430,
+      "cost": 225
+     },
+     {
+      "month": "Nov",
+      "revenue": 440,
+      "cost": 230
+     },
+     {
+      "month": "Dec",
+      "revenue": 450,
+      "cost": 235
+     },
+     {
+      "month": "Jan",
+      "revenue": 460,
+      "cost": 240
+     },
+     {
+      "month": "Feb",
+      "revenue": 470,
+      "cost": 245
+     },
+     {
+      "month": "Mar",
+      "revenue": 480,
+      "cost": 250
+     },
+     {
+      "month": "Apr",
+      "revenue": 490,
+      "cost": 255
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ],
+     "categories": "A"
+    }
+   },
+   {
+    "call": "addSheet",
+    "name": "Two"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "chart-error-bad-range-a0",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "A0"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-bad-range-2d",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B2:C9"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-bad-range-sheet-name",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "Sheet1!B2"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-missing-key",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "key": "missing"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-key-before-write",
+  "steps": [
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "key": "revenue"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-ambiguous-key",
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Data"
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "a": 1,
+      "b": 2
+     }
+    ]
+   },
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "b": 3
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "b"
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Sum",
+    "position": 0
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "B2",
+     "type": "column",
+     "series": [
+      {
+       "key": "b"
+      }
+     ],
+     "dataSheet": "Data"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_RANGE"
+ },
+ {
+  "name": "chart-error-unknown-data-sheet",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "dataSheet": "Later"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_SHEET"
+ },
+ {
+  "name": "chart-error-too-many-series",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      },
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "TOO_MANY_SERIES"
+ },
+ {
+  "name": "chart-error-pie-two-series",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B"
+      },
+      {
+       "values": "C"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "TOO_MANY_SERIES"
+ },
+ {
+  "name": "chart-error-too-many-charts-on-a-sheet",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "TOO_MANY_CHARTS"
+ },
+ {
+  "name": "chart-error-bad-type",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "donut",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-title-256",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-bad-color",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B",
+       "color": "red"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-pie-color",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "pie",
+     "series": [
+      {
+       "values": "B",
+       "color": "#FF0000"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-percent-labels-on-column",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "dataLabels": "percent"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-stacked-line",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "line",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "grouping": "stacked"
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-bad-cell",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "XFE1",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ]
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-width-65536",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "width": 65536
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ },
+ {
+  "name": "chart-error-negative-offset",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "month": "Jan",
+      "revenue": 100,
+      "cost": 60
+     },
+     {
+      "month": "Feb",
+      "revenue": 110,
+      "cost": 65
+     },
+     {
+      "month": "Mar",
+      "revenue": 120,
+      "cost": 70
+     },
+     {
+      "month": "Apr",
+      "revenue": 130,
+      "cost": 75
+     },
+     {
+      "month": "May",
+      "revenue": 140,
+      "cost": 80
+     },
+     {
+      "month": "Jun",
+      "revenue": 150,
+      "cost": 85
+     },
+     {
+      "month": "Jul",
+      "revenue": 160,
+      "cost": 90
+     },
+     {
+      "month": "Aug",
+      "revenue": 170,
+      "cost": 95
+     },
+     {
+      "month": "Sep",
+      "revenue": 180,
+      "cost": 100
+     },
+     {
+      "month": "Oct",
+      "revenue": 190,
+      "cost": 105
+     },
+     {
+      "month": "Nov",
+      "revenue": 200,
+      "cost": 110
+     },
+     {
+      "month": "Dec",
+      "revenue": 210,
+      "cost": 115
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "month",
+      "header": "Month"
+     },
+     {
+      "key": "revenue",
+      "header": "Revenue",
+      "format": "#,##0"
+     },
+     {
+      "key": "cost",
+      "header": "Cost"
+     }
+    ]
+   },
+   {
+    "call": "addChart",
+    "chart": {
+     "cell": "F2",
+     "type": "column",
+     "series": [
+      {
+       "values": "B"
+      }
+     ],
+     "offsetX": -1
+    }
+   }
+  ],
+  "error": "ChartError",
+  "code": "BAD_OPTION"
+ }
+]
