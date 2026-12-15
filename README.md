@@ -1044,6 +1044,21 @@ Pictures do not use memory for their bytes. A different picture uses about 100 b
 
 Merged cells and different styles are the parts of memory that grow. A merged cell uses 12 bytes, and a sheet has 1,048,576 at most, so merged cells use 12.6 MB at most. A dropdown list stays in memory until the end of the sheet: one entry for each column, 255 characters at most. A formula or a link stays in memory only while the writer writes its row. A link does not use a `<hyperlinks>` element, because this element would keep all links until the end of the sheet. `Convert` keeps all rows of the HTML in memory.
 
+## Instructions for AI agents
+
+This repository has instructions for AI coding agents:
+
+- [`skills/xlsx-tools-go/SKILL.md`](https://github.com/faber-eng/xlsx-tools-go/blob/main/skills/xlsx-tools-go/SKILL.md): how to use the library in your application.
+- [`AGENTS.md`](https://github.com/faber-eng/xlsx-tools-go/blob/main/AGENTS.md): how to work on this repository.
+
+To use the skill with Claude Code, copy it into your project:
+
+```sh
+curl -o .claude/skills/xlsx-tools-go/SKILL.md --create-dirs https://raw.githubusercontent.com/faber-eng/xlsx-tools-go/main/skills/xlsx-tools-go/SKILL.md
+```
+
+Other agents can read the same file. It is a Markdown file.
+
 ## Work on this repository
 
 ```sh
