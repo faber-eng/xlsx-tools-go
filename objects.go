@@ -140,6 +140,9 @@ func fillObjectCell(cell *Cell, raw any) error {
 		cell.Link = value.url
 		cell.Value = value.text
 		return nil
+	case ImageValue:
+		cell.Image = value
+		return nil
 	}
 	plain, err := plainValue(raw)
 	cell.Value = plain

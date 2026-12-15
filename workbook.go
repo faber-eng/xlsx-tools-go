@@ -3,6 +3,7 @@ package xlsx
 import (
 	"archive/zip"
 	"bufio"
+	"compress/flate"
 	"errors"
 	"fmt"
 	"io"
@@ -32,7 +33,8 @@ const (
 	relationshipNamespace  = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 	packageRelationshipNS  = "http://schemas.openxmlformats.org/package/2006/relationships"
 	worksheetContentType   = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
-	pageMarginsAndSheetEnd = `<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`
+	pageMarginsElement     = `<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>`
+	sheetEnd               = `</worksheet>`
 	invalidSheetNameRunes  = `[]:*?/\`
 )
 
@@ -186,15 +188,18 @@ type SheetSummary struct {
 }
 
 type Result struct {
-	Rows   int
-	Sheets []SheetSummary
+	Rows          int
+	Sheets        []SheetSummary
+	Images        int
+	SkippedImages int
 }
 
 type sheetRecord struct {
-	name        string
-	sheetID     int
-	rows        int
-	filterRange string
+	name          string
+	sheetID       int
+	rows          int
+	filterRange   string
+	drawingNumber int
 }
 
 type mergeRange struct {
@@ -218,6 +223,8 @@ type openSheet struct {
 	headerRows      int
 	columnCount     int
 	columnLists     []columnList
+	widths          []float64
+	drawing         *drawingSheet
 }
 
 type columnList struct {
@@ -245,12 +252,25 @@ type workbookOptions struct {
 	layout          sheetLayout
 	widthSampleRows int
 	maxRows         int
+	images          resolvedImageOptions
+	maxZipBytes     int64
+	maxEntryBytes   int64
 }
 
 type workbook struct {
 	target        io.Writer
 	output        *bufio.Writer
+	counter       *zipCounter
 	archive       *zip.Writer
+	images        *imageStore
+	drawingSheets int
+	drawingCount  int
+	directory     int64
+	entryLimit    int64
+	fast          bool
+	fastEnabled   bool
+	normalFlate   flateCache
+	fastFlate     flateCache
 	styles        *styleRegistry
 	tabs          []*sheetRecord
 	options       workbookOptions
@@ -265,13 +285,27 @@ type workbook struct {
 
 func newWorkbook(output io.Writer, options workbookOptions) *workbook {
 	buffered := bufio.NewWriterSize(output, outputBufferSize)
-	return &workbook{
-		target:  output,
-		output:  buffered,
-		archive: zip.NewWriter(buffered),
-		styles:  newStyleRegistry(),
-		options: options,
+	zipLimit := int64(maxZip32Bytes)
+	if options.maxZipBytes > 0 {
+		zipLimit = min(options.maxZipBytes, maxZip32Bytes)
 	}
+	entryLimit := int64(maxZip32Bytes)
+	if options.maxEntryBytes > 0 {
+		entryLimit = min(options.maxEntryBytes, maxZip32Bytes)
+	}
+	book := &workbook{
+		target:     output,
+		output:     buffered,
+		styles:     newStyleRegistry(),
+		options:    options,
+		directory:  zipEndRecordBytes,
+		entryLimit: entryLimit,
+	}
+	book.normalFlate.level = zipDefaultLevel
+	book.fastFlate.level = flate.BestSpeed
+	book.counter = &zipCounter{target: buffered, limit: zipLimit, reserved: &book.directory}
+	book.archive = zip.NewWriter(book.counter)
+	return book
 }
 
 func (w *workbook) rowCount() int {
@@ -316,6 +350,9 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 	if err := validateSheetName(name); err != nil {
 		return err
 	}
+	if len(w.tabs) >= maxSheets {
+		return newWorkbookLimitError(fmt.Sprintf("The workbook has more than %d sheets. The reader of this library cannot open such a file.", maxSheets))
+	}
 	lowerCaseName := strings.ToLower(name)
 	for _, tab := range w.tabs {
 		if strings.ToLower(tab.name) == lowerCaseName {
@@ -341,7 +378,12 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 	copy(w.tabs[position+1:], w.tabs[position:])
 	w.tabs[position] = record
 
-	entry, err := w.archive.CreateHeader(&zip.FileHeader{Name: "xl/" + sheetTarget(record.sheetID), Method: zip.Deflate})
+	if w.images != nil && w.images.count() > 0 {
+		if err := w.checkEntryBudget(w.images.count()); err != nil {
+			return err
+		}
+	}
+	entry, err := w.createEntry("xl/"+sheetTarget(record.sheetID), false)
 	if err != nil {
 		return err
 	}
@@ -444,21 +486,35 @@ func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) erro
 	return w.sheet.merges.add(firstRow, firstColumn, lastRow, lastColumn)
 }
 
-func (w *workbook) finish() (Result, error) {
+func (w *workbook) finish() (result Result, failure error) {
+	defer func() {
+		if disposeErr := w.disposeImages(); disposeErr != nil && failure == nil {
+			result, failure = Result{}, disposeErr
+		}
+	}()
+	return w.finishWorkbook()
+}
+
+func (w *workbook) finishWorkbook() (Result, error) {
 	if _, err := w.openSheetForWrite(); err != nil {
 		return Result{}, err
 	}
 	if err := w.closeSheet(); err != nil {
 		return Result{}, err
 	}
+	mediaTypes, err := w.writeMedia()
+	if err != nil {
+		return Result{}, err
+	}
 	if err := w.addPart("xl/styles.xml", w.styles.xml()); err != nil {
 		return Result{}, err
 	}
-	for _, part := range workbookParts(w.tabs, w.hasFormulas) {
+	for _, part := range workbookParts(w.tabs, w.hasFormulas, mediaTypes) {
 		if err := w.addPart(part.path, []byte(part.content)); err != nil {
 			return Result{}, err
 		}
 	}
+	w.counter.ending = true
 	if err := w.archive.Close(); err != nil {
 		return Result{}, err
 	}
@@ -474,7 +530,12 @@ func (w *workbook) result() Result {
 	for _, tab := range w.tabs {
 		sheets = append(sheets, SheetSummary{Name: tab.name, Rows: tab.rows})
 	}
-	return Result{Rows: w.totalRows, Sheets: sheets}
+	result := Result{Rows: w.totalRows, Sheets: sheets}
+	if w.images != nil {
+		result.Images = w.images.placements
+		result.SkippedImages = w.images.skipped
+	}
+	return result
 }
 
 func (w *workbook) abort(cause error) error {
@@ -482,6 +543,10 @@ func (w *workbook) abort(cause error) error {
 		return nil
 	}
 	w.state = stateAborted
+	if w.images != nil {
+		w.images.cancel()
+	}
+	disposeErr := w.disposeImages()
 	sheet := w.sheet
 	w.sheet = nil
 	closer, closable := w.target.(errorCloser)
@@ -497,13 +562,13 @@ func (w *workbook) abort(cause error) error {
 		streamErr = sheet.stream.finish(nil)
 	}
 	if closable {
-		return closeErr
+		return errors.Join(closeErr, disposeErr)
 	}
-	return streamErr
+	return errors.Join(streamErr, disposeErr)
 }
 
 func (w *workbook) addPart(path string, content []byte) error {
-	entry, err := w.archive.CreateHeader(&zip.FileHeader{Name: path, Method: zip.Deflate})
+	entry, err := w.createEntry(path, false)
 	if err != nil {
 		return err
 	}
@@ -511,27 +576,40 @@ func (w *workbook) addPart(path string, content []byte) error {
 	return err
 }
 
-func (w *workbook) closeSheet() error {
+func (w *workbook) closeSheet() (failure error) {
 	sheet := w.sheet
 	if sheet == nil {
 		return nil
 	}
+	defer func() {
+		if sheet.drawing != nil {
+			failure = errors.Join(failure, sheet.drawing.close())
+		}
+	}()
 	if sheet.sampling {
 		if err := w.startSheetData(sheet); err != nil {
 			return err
 		}
 	}
+	drawing := sheet.drawing
 	w.append("</sheetData>")
 	w.appendAutoFilter(sheet)
 	w.appendMerges(sheet)
 	w.appendDataValidations(sheet)
-	w.append(pageMarginsAndSheetEnd)
+	w.append(pageMarginsElement)
+	if drawing != nil {
+		w.append(drawingElement)
+	}
+	w.append(sheetEnd)
 	if sheet.stream != nil {
 		w.failure = sheet.stream.finish(sheet.pending)
 		sheet.stream = nil
 	}
 	w.sheet = nil
-	return w.failure
+	if w.failure != nil || drawing == nil {
+		return w.failure
+	}
+	return w.writeDrawing(sheet.record, drawing)
 }
 
 func (w *workbook) appendAutoFilter(sheet *openSheet) {
@@ -607,6 +685,7 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 	if widths == nil {
 		widths = columnWidths(rows)
 	}
+	sheet.widths = widths
 	if sheet.widthAware {
 		sheet.rowWidths = widths
 	}
@@ -648,6 +727,10 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	if sheet.widthAware {
 		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight)
 	}
+	hasImages := w.images != nil && rowHasPlacedImages(cells)
+	if hasImages {
+		height = min(max(height, w.imageRowHeight(sheet, cells)), sheet.maxRowHeight)
+	}
 	xml := sheet.pending
 	xml = append(xml, `<row r="`...)
 	xml = strconv.AppendInt(xml, int64(rowIndex+1), 10)
@@ -666,6 +749,11 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	}
 	sheet.pending = append(xml, "</row>"...)
 	w.flushWhenFull(sheet)
+	if hasImages {
+		if err := w.anchorRowImages(sheet, cells, rowIndex, height); err != nil {
+			return err
+		}
+	}
 	return w.failure
 }
 
@@ -891,7 +979,11 @@ func columnWidths(rows [][]gridCell) []float64 {
 			for len(longest) <= columnIndex {
 				longest = append(longest, 0)
 			}
-			longest[columnIndex] = max(longest[columnIndex], displayLength(&row[columnIndex]))
+			length := displayLength(&row[columnIndex])
+			if image := row[columnIndex].image; image != nil && image.columns == 1 {
+				length = max(length, (image.width+pixelsPerCharacter-1)/pixelsPerCharacter)
+			}
+			longest[columnIndex] = max(longest[columnIndex], length)
 		}
 	}
 	widths := make([]float64, len(longest))
@@ -923,16 +1015,22 @@ func filterDefinedNames(tabs []*sheetRecord) string {
 	return "<definedNames>" + names.String() + "</definedNames>"
 }
 
-func workbookParts(tabs []*sheetRecord, hasFormulas bool) []workbookPart {
+func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType) []workbookPart {
 	calculation := ""
 	if hasFormulas {
 		calculation = `<calcPr fullCalcOnLoad="1"/>`
 	}
-	var overrides, sheetElements, relationships strings.Builder
+	var overrides, drawingOverrides, mediaDefaults, sheetElements, relationships strings.Builder
+	for _, kind := range mediaTypes {
+		mediaDefaults.WriteString(`<Default Extension="` + kind.extension() + `" ContentType="` + kind.contentType() + `"/>`)
+	}
 	for _, tab := range tabs {
 		target := sheetTarget(tab.sheetID)
 		id := strconv.Itoa(tab.sheetID)
 		overrides.WriteString(`<Override PartName="/xl/` + target + `" ContentType="` + worksheetContentType + `"/>`)
+		if tab.drawingNumber != 0 {
+			drawingOverrides.WriteString(`<Override PartName="/xl/drawings/drawing` + strconv.Itoa(tab.drawingNumber) + `.xml" ContentType="` + drawingContentType + `"/>`)
+		}
 		sheetElements.WriteString(`<sheet name="` + escapeXML(tab.name) + `" sheetId="` + id + `" r:id="rId` + id + `"/>`)
 		relationships.WriteString(`<Relationship Id="rId` + id + `" Type="` + relationshipNamespace + `/worksheet" Target="` + target + `"/>`)
 	}
@@ -950,8 +1048,9 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool) []workbookPart {
 			`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
 			`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
 			`<Default Extension="xml" ContentType="application/xml"/>` +
+			mediaDefaults.String() +
 			`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
-			overrides.String() +
+			overrides.String() + drawingOverrides.String() +
 			`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
 	}
 }

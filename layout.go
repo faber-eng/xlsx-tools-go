@@ -23,6 +23,9 @@ type Cell struct {
 
 	ListFormula string
 	ListLastRow int
+
+	Image  ImageValue
+	placed *placedImage
 }
 
 type layoutTarget interface {
@@ -155,7 +158,7 @@ func (l *tableLayout) addRow(row Row) error {
 
 func (l *tableLayout) sparseSlotCell(index int) gridCell {
 	cell := l.slotCell(index)
-	if cell.kind == kindEmpty && cell.style == (Style{}) && cell.formula == "" {
+	if cell.kind == kindEmpty && cell.style == (Style{}) && cell.formula == "" && cell.image == nil {
 		return gridCell{omitted: true}
 	}
 	return cell
@@ -199,6 +202,10 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 	}
 	if err != nil {
 		return 0, err
+	}
+	if input.placed != nil {
+		input.placed.columns = columnSpan
+		cell.image = input.placed
 	}
 	l.fill(column, cell)
 	for offset := 1; offset < columnSpan; offset++ {

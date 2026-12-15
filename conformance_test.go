@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -32,11 +31,14 @@ type conformanceCell struct {
 	ListLastRow int    `json:"listLastRow"`
 
 	Underline *bool `json:"underline"`
+
+	Image *conformanceImage `json:"image"`
 }
 
 type conformanceRow struct {
-	Cells  []conformanceCell `json:"cells"`
-	Header bool              `json:"header"`
+	Cells   []conformanceCell `json:"cells"`
+	Header  bool              `json:"header"`
+	Padding int               `json:"padding"`
 }
 
 type conformanceColumn struct {
@@ -108,8 +110,18 @@ func (s conformanceStep) html() *string {
 	return &text
 }
 
+func (s conformanceStep) expandedHTML() *string {
+	html := s.html()
+	if html == nil {
+		return nil
+	}
+	expanded := expandConformanceHTML(*html)
+	return &expanded
+}
+
 type conformanceStep struct {
 	conformanceLayout
+	conformanceAddImage
 	Call       string                 `json:"call"`
 	HTML       *string                `json:"html"`
 	HTMLRepeat *conformanceHTMLRepeat `json:"htmlRepeat"`
@@ -145,6 +157,17 @@ func conformanceObjectValue(raw any) (any, error) {
 	if url, found := object["$link"].(string); found {
 		text, err := decodeConformanceAny(object["text"])
 		return Link(url).WithText(text), err
+	}
+	if spec, found := object["$image"].(map[string]any); found {
+		encoded, err := json.Marshal(spec)
+		if err != nil {
+			return nil, err
+		}
+		var image conformanceImage
+		if err := json.Unmarshal(encoded, &image); err != nil {
+			return nil, err
+		}
+		return image.value(), nil
 	}
 	if date, found := object["date"]; found && len(object) == 1 {
 		return decodeConformanceDate(map[string]any{"date": date})
@@ -192,6 +215,14 @@ type conformanceOptions struct {
 	MaxRows         int    `json:"maxRows"`
 	DetectNumbers   bool   `json:"detectNumbers"`
 	DateTimeZone    string `json:"dateTimeZone"`
+
+	OnImageError       ImageErrorMode                 `json:"onImageError"`
+	MaxImages          int                            `json:"maxImages"`
+	MaxImageFiles      int                            `json:"maxImageFiles"`
+	MaxImageBytes      int64                          `json:"maxImageBytes"`
+	MaxImageTotalBytes int64                          `json:"maxImageTotalBytes"`
+	ResolveImage       map[string]*conformanceResolve `json:"resolveImage"`
+	ColumnWidthsFill   *conformanceWidthsFill         `json:"columnWidthsFill"`
 }
 
 type conformanceCase struct {
@@ -224,6 +255,15 @@ func (o conformanceOptions) toOptions() Options {
 		ExpectedRows:    o.ExpectedRows,
 		MaxRows:         o.MaxRows,
 		DetectNumbers:   o.DetectNumbers,
+	}
+	options.OnImageError = o.OnImageError
+	options.MaxImages = o.MaxImages
+	options.MaxImageFiles = o.MaxImageFiles
+	options.MaxImageBytes = o.MaxImageBytes
+	options.MaxImageTotalBytes = o.MaxImageTotalBytes
+	options.ResolveImage = resolverFrom(o.ResolveImage)
+	if o.ColumnWidthsFill != nil {
+		options.ColumnWidths = o.ColumnWidthsFill.widths()
 	}
 	if o.FreezeRows != nil {
 		options.FreezeRows = *o.FreezeRows
@@ -279,6 +319,9 @@ func (c conformanceCell) toCell() (Cell, error) {
 	if c.Underline != nil && !*c.Underline {
 		cell.Style.Underline = UnderlineOff
 	}
+	if c.Image != nil {
+		cell.Image = c.Image.value()
+	}
 	if c.Repeat != "" {
 		cell.Value = Text(strings.Repeat(c.Repeat, c.Times))
 		return cell, nil
@@ -292,6 +335,9 @@ func toConformanceRows(input []conformanceRow) ([]Row, error) {
 	rows := make([]Row, 0, len(input))
 	for _, inputRow := range input {
 		row := Row{Header: inputRow.Header}
+		for range inputRow.Padding {
+			row.Cells = append(row.Cells, Cell{})
+		}
 		for _, inputCell := range inputRow.Cells {
 			cell, err := inputCell.toCell()
 			if err != nil {
@@ -311,12 +357,12 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 	}
 	switch step.Call {
 	case "header":
-		if html := step.html(); html != nil {
+		if html := step.expandedHTML(); html != nil {
 			return writer.WriteHeader(*html)
 		}
 		return writer.WriteHeaderRows(rows)
 	case "chunk":
-		return writer.WriteChunk(*step.html())
+		return writer.WriteChunk(*step.expandedHTML())
 	case "rows":
 		return writer.WriteRows(rows)
 	case "objects":
@@ -325,6 +371,9 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 			return err
 		}
 		return writer.WriteObjects(objects, step.objectColumns()...)
+	case "addImage":
+		return writer.AddImage(fixtureSource(step.Fixture, step.Via), step.Cell, WithImageSize(step.conformanceAddImage.Width, step.conformanceAddImage.Height),
+			WithImageOffset(step.OffsetX, step.OffsetY), WithImageAlt(step.conformanceAddImage.Alt))
 	case "addSheet":
 		var options []SheetOption
 		if step.Position != nil {
@@ -336,24 +385,24 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 	return fmt.Errorf("unknown step %q", step.Call)
 }
 
-func runConformanceCase(testCase conformanceCase) ([]byte, error) {
+func runConformanceCase(testCase conformanceCase) ([]byte, Result, error) {
 	var output bytes.Buffer
 	options := testCase.Options.toOptions()
 	if len(testCase.Steps) == 1 && testCase.Steps[0].Call == "convert" {
 		err := Convert(&output, *testCase.Steps[0].HTML, options)
-		return output.Bytes(), err
+		return output.Bytes(), Result{}, err
 	}
 	writer, err := NewWriter(&output, options)
 	if err != nil {
-		return nil, err
+		return nil, Result{}, err
 	}
 	for _, step := range testCase.Steps {
 		if err := runConformanceStep(writer, step); err != nil {
-			return nil, err
+			return nil, Result{}, err
 		}
 	}
-	_, err = writer.Close()
-	return output.Bytes(), err
+	result, err := writer.Close()
+	return output.Bytes(), result, err
 }
 
 func unzipParts(t *testing.T, content []byte) map[string][]byte {
@@ -431,17 +480,23 @@ func comparePart(t *testing.T, name string, want, got []byte) {
 }
 
 func TestConformance(t *testing.T) {
-	for _, testCase := range loadConformanceCases(t) {
+	cases := append(loadConformanceCases(t), loadConformanceImageCases(t)...)
+	for _, testCase := range cases {
 		t.Run(testCase.Name, func(t *testing.T) {
-			content, err := runConformanceCase(testCase)
+			content, result, err := runConformanceCase(testCase)
 			if testCase.Error != "" {
-				if err == nil || (testCase.Error == "SheetRowLimitError" && !errors.Is(err, ErrSheetRowLimit)) {
-					t.Fatalf("want %s, got %v", testCase.Error, err)
+				if checkErr := checkConformanceError(testCase, err); checkErr != nil {
+					t.Fatal(checkErr)
 				}
 				return
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if want, found := readConformanceResult(t, testCase.Name); found {
+				if result.Images != want.Images || result.SkippedImages != want.SkippedImages {
+					t.Fatalf("images %d skipped %d, want images %d skipped %d", result.Images, result.SkippedImages, want.Images, want.SkippedImages)
+				}
 			}
 			want := readExpectedParts(t, filepath.Join("testdata", "conformance", testCase.Name))
 			got := unzipParts(t, content)

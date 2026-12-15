@@ -29,6 +29,7 @@ The examples import the package with `xlsx "github.com/faber-eng/xlsx-tools-go"`
 | [05-outputs](05-outputs/README.md) | Output to a file, an HTTP response and a buffer. |
 | [06-multiple-sheets](06-multiple-sheets/README.md) | More than one sheet. Tab order. Split large data into sheets. |
 | [07-numbers-and-dates](07-numbers-and-dates/README.md) | Number, date and true/false columns with Excel formats. |
+| [08-images](08-images/README.md) | Pictures in cells and a logo on the sheet. |
 
 ## The sample data
 

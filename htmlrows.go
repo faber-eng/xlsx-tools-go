@@ -73,6 +73,10 @@ const (
 	attributeDataFormula
 	attributeDataList
 	attributeHref
+	attributeSrc
+	attributeWidth
+	attributeHeight
+	attributeAlt
 )
 
 type tagAttributes struct {
@@ -87,6 +91,10 @@ type tagAttributes struct {
 	dataFormula string
 	dataList    string
 	href        string
+	src         string
+	width       string
+	height      string
+	alt         string
 }
 
 func (a *tagAttributes) has(attribute uint16) bool {
@@ -123,6 +131,14 @@ func (a *tagAttributes) read(key, value []byte) {
 		a.set(attributeDataList, &a.dataList, value)
 	case "href":
 		a.set(attributeHref, &a.href, value)
+	case "src":
+		a.set(attributeSrc, &a.src, value)
+	case "width":
+		a.set(attributeWidth, &a.width, value)
+	case "height":
+		a.set(attributeHeight, &a.height, value)
+	case "alt":
+		a.set(attributeAlt, &a.alt, value)
 	}
 }
 
@@ -153,6 +169,8 @@ type htmlRowParser struct {
 	cellTableDepth  int
 	cellLink        string
 	cellHasLink     bool
+	cellImage       tagAttributes
+	cellHasImage    bool
 	err             error
 }
 
@@ -277,6 +295,13 @@ func (p *htmlRowParser) handleOpen(name string) {
 		}
 		return
 	}
+	if name == "img" && p.cellOpen && p.tableDepth == p.cellTableDepth {
+		if !p.cellHasImage && p.tag.has(attributeSrc) && jsTrim(p.tag.src) != "" {
+			p.cellImage = p.tag
+			p.cellHasImage = true
+		}
+		return
+	}
 	if p.tableDepth != 1 || p.cellOpen {
 		return
 	}
@@ -293,6 +318,8 @@ func (p *htmlRowParser) handleOpen(name string) {
 		p.cellTextUnits = 0
 		p.cellLink = ""
 		p.cellHasLink = false
+		p.cellImage = tagAttributes{}
+		p.cellHasImage = false
 		if name == "td" {
 			p.onlyHeaderCells = false
 		}
@@ -361,6 +388,11 @@ func (p *htmlRowParser) toCell() Cell {
 		cell.Formula = attributes.dataFormula
 	}
 	cell.Link = p.cellLink
+	if p.cellHasImage {
+		image := &p.cellImage
+		source := &htmlSource{src: image.src}
+		cell.Image = Image(source).WithSize(htmlImageSide(image.width), htmlImageSide(image.height)).WithAlt(capAltText(image.alt))
+	}
 	if attributes.has(attributeDataList) {
 		cell.List = splitList(attributes.dataList)
 	}

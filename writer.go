@@ -27,6 +27,17 @@ type Options struct {
 	DetectNumbers   bool
 	Location        *time.Location
 	Logger          func(message string)
+
+	ResolveImage       func(src string) (ImageSource, error)
+	TempDir            string
+	MaxImageBytes      int64
+	MaxImages          int
+	MaxImageFiles      int
+	MaxImageTotalBytes int64
+	OnImageError       ImageErrorMode
+
+	maxZipBytes   int64
+	maxEntryBytes int64
 }
 
 type sheetSettings struct {
@@ -145,7 +156,14 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		},
 		widthSampleRows: options.WidthSampleRows,
 		maxRows:         options.MaxRows,
+		maxZipBytes:     options.maxZipBytes,
+		maxEntryBytes:   options.maxEntryBytes,
 	}
+	images, err := resolveImageOptions(options)
+	if err != nil {
+		return settings, err
+	}
+	settings.images = images
 	if settings.sheetName == "" {
 		settings.sheetName = "Sheet1"
 	}
@@ -396,6 +414,13 @@ func (w *Writer) Abort(cause error) error {
 func (w *Writer) addRow(row Row) error {
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
+	}
+	if rowHasImage(row) {
+		resolved, err := w.resolveRowImages(row)
+		if err != nil {
+			return err
+		}
+		row = resolved
 	}
 	return w.layout.addRow(row)
 }
