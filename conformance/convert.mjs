@@ -134,6 +134,16 @@ const typeRows = [
 const wideRecord = count => many(count, index => `c${index}`).join(',')
 const emojis = count => '😀'.repeat(count)
 
+function wideSampleCsv(late) {
+    const rows = []
+    for (let row = 0; row < 200; row++) {
+        const fields = new Array(1000).fill('a')
+        if (row === (late ? 150 : 100)) fields[3] = 'w'.repeat(40)
+        rows.push(fields.join(','))
+    }
+    return rows.join('\n') + '\n'
+}
+
 const csvCases = [
     { name: 'csv-quotes-and-newlines', input: quotes },
     { name: 'csv-no-final-newline', input: 'a,b\r\n1,2' },
@@ -174,6 +184,8 @@ const csvCases = [
     { name: 'csv-error-unclosed-quote-long', input: `a,b\n1,"${'x'.repeat(40000)}\n` },
     { name: 'csv-error-too-many-fields', input: `a\n${wideRecord(16385)}\n` },
     { name: 'csv-fields-16384-ok', input: `${wideRecord(16384)}\n` },
+    { name: 'csv-wide-sample-budget', input: wideSampleCsv(false), options: { header: false } },
+    { name: 'csv-wide-sample-budget-late-value', input: wideSampleCsv(true), options: { header: false } },
     { name: 'csv-error-bad-delimiter-option', input: 'a\n', options: { delimiter: ';;' } },
     { name: 'csv-error-quote-delimiter-option', input: 'a\n', options: { delimiter: '"' } },
     { name: 'csv-error-encoding-option', input: 'a\n', options: { encoding: 'ascii' } },
@@ -234,6 +246,7 @@ const jsonCases = [
     { name: 'json-error-trailing-comma-array', input: '[{"a":1},]' },
     { name: 'json-error-bad-bom', input: Buffer.from([0xef, 0xbb, 0x00, 0x7b, 0x7d]) },
     { name: 'json-error-first-empty-object', input: '[{}]' },
+    { name: 'json-error-record-too-many-values', input: `{"a":[${','.repeat(1048576)}]}\n`, options: { format: 'ndjson' } },
     { name: 'json-error-depth-65', input: '[{"a":' + '['.repeat(64) + ']'.repeat(64) + '}]' },
     { name: 'json-depth-64-ok', input: '[{"a":' + '['.repeat(63) + ']'.repeat(63) + '}]' },
     { name: 'json-error-record-too-large', input: `[{"a":"${'x'.repeat(100)}"}]`, options: { maxRecordBytes: 50 } },

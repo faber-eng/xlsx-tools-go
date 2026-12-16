@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.1 (2026-12-16)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.23.1. The numbers below are the peak of the heap in a test. The test reads input from a generator, and it writes to `io.Discard`.
+
+### Fixed
+
+- Memory use of the column width sample. The writer holds the first 1,000 rows to find the column widths. Each cell in a held row uses 256 bytes. A CSV file of 200 rows with 16,384 fields used 860 MB, and a JSON file of 300 objects with 16,384 keys used 1,285 MB. A CSV file with one wide row and then short rows used 4,042 MB, because the writer pads each short row to the widest row.
+- The writer now stops the sample at 131,072 cells or at 1,048,576 UTF-16 units of text, or at `WidthSampleRows` rows. It stops at the first limit that it reaches. The cells include the padding cells, and the text includes formulas. The same three files now use 74 MB, 98 MB and 70 MB.
+- A sheet that stays under these limits is not different. A wider sheet gets its column widths from the rows that the writer holds at the stop. Two new files in `testdata/convert` (`csv-wide-sample-budget` and `csv-wide-sample-budget-late-value`) compare this with npm.
+- `JSONToXlsx` now stops a JSON object that has more than 1,048,576 values with `ConvertRecordTooBig`. A value is each `{`, each `[` and each `,` outside a string. The check runs before the parse. Before, one object of 4 MB with many `[]` used 24 MB, and one object of 15 MB with many `{}` used 93 MB. Now they stop at 9 MB and 23 MB. The limit of `MaxRecordBytes` does not change. The file `json-error-record-too-many-values` compares the error with npm.
+- A row with many long text cells is now written in parts of 256 KiB. Before, the writer made the XML of the whole row in one buffer. One CSV row of 1,000 fields of 32,760 `&` used 393 MB, and now it uses 142 MB. The file is the same.
+- A copy of an .xlsx file with 16,384 columns (`Workbook.ToXlsx`) used 696 MB, and now it uses 115 MB.
+- `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and `WriteObjects` did not change. They already write one row at a time, and `Write` of the destination blocks the source. So they need no batch limit and no wait after 65,536 cells.
+
+### Changed
+
+- The conformance tests use the npm package 0.23.1. A regeneration with the published package changed no old fixture. It made three new ones.
+
 ## 0.13.0 (2026-12-16)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.23.0.

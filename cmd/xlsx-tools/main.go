@@ -20,7 +20,7 @@ const (
 	exitOK              = 0
 	exitConversionError = 1
 	exitUsageError      = 2
-	fallbackVersion     = "0.13.0"
+	fallbackVersion     = "0.13.1"
 )
 
 const help = `xlsx-tools: convert .xlsx files, .xls files, HTML tables, SpreadsheetML 2003 files and tab-separated text to and from CSV and JSON. Memory use stays flat.

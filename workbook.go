@@ -17,6 +17,9 @@ import (
 const (
 	MaxRows                = 1048576
 	defaultWidthSampleRows = 1000
+	widthSampleCells       = 131072
+	widthSampleChars       = 1048576
+	rowPieceLength         = 256 * 1024
 	pendingFlushLength     = 64 * 1024
 	outputBufferSize       = 64 * 1024
 	minRowHeight           = 15
@@ -214,6 +217,8 @@ type openSheet struct {
 	merges          mergeList
 	sampleRows      [][]gridCell
 	sampleIndexes   []int
+	sampleCells     int
+	sampleChars     int
 	sampling        bool
 	pending         []byte
 	fixedWidths     []float64
@@ -469,7 +474,9 @@ func (w *workbook) writeRow(cells []gridCell) error {
 	if sheet.sampling {
 		sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
 		sheet.sampleIndexes = append(sheet.sampleIndexes, sheet.record.rows-1)
-		if len(sheet.sampleRows) >= w.options.widthSampleRows {
+		sheet.sampleCells += len(cells)
+		sheet.sampleChars += sampleCharacters(cells)
+		if len(sheet.sampleRows) >= w.options.widthSampleRows || sheet.sampleCells >= widthSampleCells || sheet.sampleChars >= widthSampleChars {
 			return w.startSheetData(sheet)
 		}
 		return nil
@@ -693,6 +700,8 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 	indexes := sheet.sampleIndexes
 	sheet.sampleRows = nil
 	sheet.sampleIndexes = nil
+	sheet.sampleCells = 0
+	sheet.sampleChars = 0
 	sheet.sampling = false
 
 	widths := sheet.fixedWidths
@@ -734,6 +743,20 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 	return nil
 }
 
+func sampleCharacters(cells []gridCell) int {
+	characters := 0
+	for index := range cells {
+		cell := &cells[index]
+		if cell.kind == kindText {
+			characters += utf16Length(cell.text)
+		}
+		if cell.formula != "" {
+			characters += utf16Length(cell.formula)
+		}
+	}
+	return characters
+}
+
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	sheet := w.sheet
 	sheet.columnCount = max(sheet.columnCount, len(cells))
@@ -759,6 +782,14 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 		xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
 		if err != nil {
 			return err
+		}
+		if len(xml) >= rowPieceLength {
+			sheet.pending = xml
+			w.flushPending()
+			if w.failure != nil {
+				return w.failure
+			}
+			xml = sheet.pending
 		}
 	}
 	sheet.pending = append(xml, "</row>"...)
