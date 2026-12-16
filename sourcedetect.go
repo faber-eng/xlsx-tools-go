@@ -14,7 +14,7 @@ const (
 	fixItMessage        = "Open the file in Excel and save it as .xlsx."
 	notWorkbookNotice   = "The file is not a workbook. The reader opens .xlsx files, .xls files (Excel 97-2003), HTML tables, SpreadsheetML 2003 files and tab-separated text."
 	xmlNotSpreadsheetML = "The file is an XML file, but not a SpreadsheetML 2003 workbook. " + fixItMessage
-	csvNotice           = "The file is comma-separated or semicolon-separated text, not a workbook. Use csvToXlsx, or the command convert with --from csv."
+	csvNotice           = "The file is comma-separated or semicolon-separated text, not a workbook. Use CSVToXlsx, or the command convert with --from csv."
 )
 
 const (
