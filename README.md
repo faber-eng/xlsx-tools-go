@@ -1337,7 +1337,7 @@ The library compresses the sheet in a second goroutine. Thus, the HTML parser an
 
 #### Read speed of .xlsx files
 
-Library version 0.7.0, the version that added the reader. `bench/read` reads a file and prints the time and the peak memory. These numbers come from the files that `bench/compare/read.js` of the npm package makes: 5 columns, 1,000,000 rows. The first file has no shared strings. The second file comes from `exceljs` and has approximately 2,000,000 different strings. Each number is the median of 3 runs on Windows 10 (AMD Ryzen 5 4600H) with Go 1.27. The peak memory is the peak working set of the process.
+Library version 0.6.0, the version that added the reader. `bench/read` reads a file and prints the time and the peak memory. These numbers come from the files that `bench/compare/read.js` of the npm package makes: 5 columns, 1,000,000 rows. The first file has no shared strings. The second file comes from `exceljs` and has approximately 2,000,000 different strings. Each number is the median of 3 runs on Windows 10 (AMD Ryzen 5 4600H) with Go 1.27. The peak memory is the peak working set of the process.
 
 | File | 100,000 rows | Peak memory | 1,000,000 rows | Peak memory |
 |---|---|---|---|---|
