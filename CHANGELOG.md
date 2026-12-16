@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The `UNSUPPORTED` error for a CSV file named the npm function `csvToXlsx`. It now names `CSVToXlsx`.
+
 ## 0.13.1 (2026-12-16)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.23.1. The numbers below are the peak of the heap in a test. The test reads input from a generator, and it writes to `io.Discard`.
