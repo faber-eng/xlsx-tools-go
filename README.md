@@ -6,7 +6,7 @@ Make and read Excel (`.xlsx`) files in Go.
 
 Docs: <https://xlsx-tools-go.faberengineering.tech/docs/>. Roadmap: <https://xlsx-tools-go.faberengineering.tech/roadmap/>.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.22.1.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.23.0.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -325,14 +325,14 @@ go run ./examples/01-flat-table
 
 ## Speed and memory
 
-These results come from a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each row has 5 columns (a number, two texts, a decimal and a status) and the writer adds its default style to each cell. The rows and the npm numbers come from `bench/compare/run.js` of the npm package 0.22.1 (Node.js 26). Each number is the median of 3 runs.
+These results come from a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each row has 5 columns (a number, two texts, a decimal and a status) and the writer adds its default style to each cell. The rows and the npm numbers come from `bench/compare/run.js` of the npm package 0.23.0 (Node.js 26). The Go numbers are for version 0.13.0. Each number is the median of 3 runs.
 
 | Rows | Library | Time | Memory (peak) | File size |
 |---|---|---|---|---|
-| 100,000 | npm 0.22.1 | 0.9 s | 106 MB | 3.4 MB |
-| 100,000 | **Go** | **0.3 s** | **22 MB** | **3.5 MB** |
-| 1,000,000 | npm 0.22.1 | 7.3 s | 134 MB | 33 MB |
-| 1,000,000 | **Go** | **3.1 s** | **24 MB** | **35 MB** |
+| 100,000 | npm 0.23.0 | 0.9 s | 107 MB | 3.4 MB |
+| 100,000 | **Go** | **0.3 s** | **23 MB** | **3.5 MB** |
+| 1,000,000 | npm 0.23.0 | 7.7 s | 134 MB | 33 MB |
+| 1,000,000 | **Go** | **3.0 s** | **24 MB** | **35 MB** |
 
 "Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
 
@@ -1103,7 +1103,7 @@ Put CSS in the `style` attribute of `<td>`, `<th>` or `<tr>`. A style on a cell 
 
 Classes: `text-left`, `text-center`, `text-right`, `bold`, `font-bold`, `font-normal`, `border-none`.
 
-The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and a white background.
+The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and no fill. Excel shows its gridlines. Set `BackgroundColor` or the CSS `background-color` to fill a cell. The values `none` and `transparent` also give no fill.
 
 ## Merged cells
 
@@ -1208,7 +1208,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.22.1 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.23.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
 
 ```sh
 cd conformance
