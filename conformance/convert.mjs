@@ -144,6 +144,48 @@ function wideSampleCsv(late) {
     return rows.join('\n') + '\n'
 }
 
+const raw = text => Buffer.from(text, 'latin1')
+const pad = count => 'p'.repeat(count)
+const BAD_SEQUENCES = [
+    '\xE2\x82', '\xF0\x9F\x98', '\xF0\x9F', '\xF0', '\xC3', '\xE2',
+    '\xC0\xAF', '\xC1\xBF', '\xE0\x80\xAF', '\xE0\x9F\xBF', '\xF0\x80\x80\xAF', '\xF0\x8F\xBF\xBF',
+    '\xED\xA0\x80', '\xED\xBF\xBF', '\xED\xA0\x80\xED\xB0\x80',
+    '\xF4\x90\x80\x80', '\xF4\x8F\xBF', '\xF5\x80\x80\x80', '\xF8\x88\x80\x80\x80', '\xFC\x84\x80\x80\x80\x80',
+    '\xFE', '\xFF', '\xF5', '\xF6', '\xF7', '\xF8', '\xF9', '\xFA', '\xFB', '\xFC', '\xFD',
+    '\x80', '\xBF', '\x80\x80\x80', '\xC2', '\xC2\xC2\xA9', '\xE2\xE2\x82\xAC', '\xE2\x82\xE2\x82\xAC',
+]
+
+function csvPadding(length) {
+    let text = ''
+    while (length >= 200) {
+        text += pad(99) + '\n'
+        length -= 100
+    }
+    return text + pad(length - 1) + '\n'
+}
+
+function badCsv(sequences) {
+    const lines = ['a,b,c']
+    for (const sequence of sequences) lines.push(`x${sequence}y,${sequence},${sequence}${sequence}z`)
+    return lines.join('\n') + '\n'
+}
+
+function badNdjson(sequences) {
+    const lines = []
+    for (const sequence of sequences) lines.push(`{"a":"x${sequence}y","b":"${sequence}","c":"${sequence}${sequence}z"}`)
+    return lines.join('\n') + '\n'
+}
+
+function boundaryCases(prefix, make) {
+    const cases = []
+    for (const position of [65533, 65534, 65535, 65536, 65537]) {
+        cases.push({ name: `${prefix}-invalid-utf8-chunk-boundary-2byte-${position}`, input: raw(make(position, '\xE2\x82', 'x')) })
+        cases.push({ name: `${prefix}-invalid-utf8-chunk-boundary-3byte-${position}`, input: raw(make(position, '\xF0\x9F\x98', '\xF0\x9F\x98\x80')) })
+        cases.push({ name: `${prefix}-valid-utf8-chunk-boundary-${position}`, input: raw(make(position, '\xE2\x82\xAC', 'x')) })
+    }
+    return cases
+}
+
 const csvCases = [
     { name: 'csv-quotes-and-newlines', input: quotes },
     { name: 'csv-no-final-newline', input: 'a,b\r\n1,2' },
@@ -186,6 +228,16 @@ const csvCases = [
     { name: 'csv-fields-16384-ok', input: `${wideRecord(16384)}\n` },
     { name: 'csv-wide-sample-budget', input: wideSampleCsv(false), options: { header: false } },
     { name: 'csv-wide-sample-budget-late-value', input: wideSampleCsv(true), options: { header: false } },
+    { name: 'csv-invalid-utf8-sequences', input: raw(badCsv(BAD_SEQUENCES)) },
+    { name: 'csv-invalid-utf8-truncated-at-end-2', input: raw('a,b\n1,x\xE2\x82') },
+    { name: 'csv-invalid-utf8-truncated-at-end-3', input: raw('a,b\n1,x\xF0\x9F\x98') },
+    { name: 'csv-invalid-utf8-truncated-at-end-1', input: raw('a,b\n1,x\xC3') },
+    { name: 'csv-invalid-utf8-quoted', input: raw('a,b\n"x\xE2\x82","\xF0\x9F\x98 ""q"" \xC0\xAF"\n') },
+    { name: 'csv-invalid-utf8-header', input: raw('a\xE2\x82,b\xED\xA0\x80\n1,2\n') },
+    { name: 'csv-invalid-utf8-types-off', input: raw(badCsv(BAD_SEQUENCES.slice(0, 12))), options: { types: false } },
+    { name: 'csv-invalid-utf8-width', input: raw(`a,b\n${'\xE2\x82'.repeat(60)},${'\xF0\x9F\x98'.repeat(30)}\n${'z'.repeat(20)},1\n`) },
+    { name: 'csv-invalid-utf8-valid-neighbours', input: raw('a,b\n\xC3\xA9\xE2\x82\xC3\xA9,\xF0\x9F\x98\x80\xF0\x9F\x98\xF0\x9F\x98\x80\n') },
+    ...boundaryCases('csv', (position, bad, after) => 'a,b\n' + csvPadding(position - 4) + bad + after + ',1\n'),
     { name: 'csv-error-bad-delimiter-option', input: 'a\n', options: { delimiter: ';;' } },
     { name: 'csv-error-quote-delimiter-option', input: 'a\n', options: { delimiter: '"' } },
     { name: 'csv-error-encoding-option', input: 'a\n', options: { encoding: 'ascii' } },
@@ -229,6 +281,13 @@ const jsonCases = [
     { name: 'json-overflow-newsheet', input: '[' + many(9, index => `{"id":${index},"v":"r${index}"}`).join(',') + ']', options: { maxRows: 4, sheetOverflow: 'newSheet' } },
     { name: 'json-overflow-error', input: '[' + many(9, index => `{"id":${index}}`).join(',') + ']', options: { maxRows: 4 } },
     { name: 'json-sheet-name', input: '[{"a":1}]', options: { sheetName: 'People' } },
+    { name: 'json-invalid-utf8-sequences', input: raw(badNdjson(BAD_SEQUENCES)) },
+    { name: 'json-invalid-utf8-array', input: raw('[' + BAD_SEQUENCES.slice(0, 20).map(sequence => `{"a":"x${sequence}y","b":"${sequence}"}`).join(',') + ']') },
+    { name: 'json-invalid-utf8-key', input: raw('{"k\xE2\x82":1,"\xF0\x9F\x98":"v","\xED\xA0\x80":2}\n') },
+    { name: 'json-invalid-utf8-before-escape', input: raw('{"a":"\xE2\x82\\n","b":"\xF0\x9F\x98\\u0041","c":"\xC3\\"","d":"\xE2\x82\\ud83d\\ude00"}\n') },
+    { name: 'json-invalid-utf8-types-on', input: raw('{"d":"2024-01-31\xE2\x82","e":"2024-01-31"}\n{"d":"2024-01-31","e":"\xC3"}\n'), options: { types: true } },
+    { name: 'json-invalid-utf8-width', input: raw(`{"a":"${'\xE2\x82'.repeat(60)}","b":"${'\xF0\x9F\x98'.repeat(30)}"}\n{"a":"${'z'.repeat(20)}","b":"1"}\n`) },
+    ...boundaryCases('json', (position, bad, after) => '{"a":"' + pad(position - 6) + bad + after + '"}\n'),
     { name: 'json-error-bad-json-record-2', input: '[{"a":1},{"a":}]' },
     { name: 'json-error-bad-json-ndjson-3', input: '{"a":1}\n{"a":2}\n{"a":01}\n' },
     { name: 'json-error-trailing-comma-object', input: '[{"a":1,}]' },

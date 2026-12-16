@@ -64,42 +64,31 @@ func checkExtraKeys(value ExtraKeys) (ExtraKeys, error) {
 	return "", convertError(ConvertBadOption, 0, `ExtraKeys must be "error" or "ignore"`)
 }
 
-func lastField(record *jsonRecord, key string) *jsonField {
-	for index := len(record.fields) - 1; index >= 0; index-- {
-		if record.fields[index].key == key {
-			return &record.fields[index]
-		}
-	}
-	return nil
-}
-
-func distinctKeys(record *jsonRecord) []string {
-	keys := make([]string, 0, len(record.fields))
-	seen := make(map[string]struct{}, len(record.fields))
+func columnsFromRecord(record *jsonRecord, types bool) ([]ObjectColumn, bool) {
+	lastIndex := make(map[string]int, min(len(record.fields), maxColumns+1))
+	keys := make([]string, 0, min(len(record.fields), maxColumns+1))
 	for index := range record.fields {
 		key := record.fields[index].key
-		if _, duplicate := seen[key]; !duplicate {
-			seen[key] = struct{}{}
+		if _, duplicate := lastIndex[key]; !duplicate {
+			if len(keys) == maxColumns {
+				return nil, false
+			}
 			keys = append(keys, key)
 		}
+		lastIndex[key] = index
 	}
-	return keys
-}
-
-func columnsFromRecord(record *jsonRecord, types bool) []ObjectColumn {
-	keys := distinctKeys(record)
 	columns := make([]ObjectColumn, len(keys))
 	for index, key := range keys {
 		columns[index].Key = key
 		if !types {
 			continue
 		}
-		field := lastField(record, key)
-		if field != nil && field.kind == jsonString {
+		field := &record.fields[lastIndex[key]]
+		if field.kind == jsonString {
 			columns[index].Type = isoDateKind([]byte(field.text))
 		}
 	}
-	return columns
+	return columns, true
 }
 
 func objectHeaderRow(columns []ObjectColumn) Row {
@@ -305,7 +294,11 @@ func (c *jsonConversion) startColumns() error {
 	given := c.options.ObjectColumns
 	active := given
 	if given == nil {
-		active = columnsFromRecord(&c.record, c.options.Types)
+		var within bool
+		active, within = columnsFromRecord(&c.record, c.options.Types)
+		if !within {
+			return convertError(ConvertTooManyFields, 1, "The objects have more than %d keys. Excel cannot show more columns.", maxColumns)
+		}
 	}
 	if len(active) == 0 {
 		return convertError(ConvertBadValue, 1, "The first object has no keys. Set the ObjectColumns option.")

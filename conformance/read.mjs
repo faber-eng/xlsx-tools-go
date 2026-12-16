@@ -25,6 +25,8 @@ function sharedStringsXml(strings) {
     return `<?xml version="1.0" encoding="UTF-8"?><sst xmlns="${MAIN}" count="${strings.length}" uniqueCount="${strings.length}">${items}</sst>`
 }
 
+const toBytes = value => (typeof value === 'string' ? strToU8(value) : value)
+
 function buildXlsx(sheet, options = {}) {
     const sheetTarget = options.sheetTarget ?? 'worksheets/sheet1.xml'
     let relationships = `<Relationship Id="rId1" Type="${REL}/worksheet" Target="${sheetTarget}"/>`
@@ -32,11 +34,11 @@ function buildXlsx(sheet, options = {}) {
         '[Content_Types].xml': strToU8('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>'),
         '_rels/.rels': strToU8(`<?xml version="1.0"?><Relationships xmlns="${PACKAGE_REL}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
         'xl/workbook.xml': strToU8(`<?xml version="1.0"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`),
-        'xl/worksheets/sheet1.xml': strToU8(sheet),
+        'xl/worksheets/sheet1.xml': toBytes(sheet),
     }
     if (options.sharedStrings !== undefined) {
         relationships += `<Relationship Id="rId2" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/>`
-        parts['xl/sharedStrings.xml'] = strToU8(options.sharedStrings)
+        parts['xl/sharedStrings.xml'] = toBytes(options.sharedStrings)
     }
     parts['xl/_rels/workbook.xml.rels'] = strToU8(`<?xml version="1.0"?><Relationships xmlns="${PACKAGE_REL}">${relationships}</Relationships>`)
     return Buffer.from(zipSync(parts, { level: 6, mtime: FIXED_TIME }))
@@ -68,6 +70,16 @@ const trailingSheet = '<?xml version="1.0"?><worksheet xmlns="' + MAIN + '"><she
 
 const bigSheet = sheetXml(Array.from({ length: 300 }, (unused, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${index}</v></c></row>`).join(''))
 const budgetLimitHeader = patchCentralEntry(buildXlsx(simpleSheet), 'xl/worksheets/sheet1.xml', 24, 4, 50000000)
+
+const rawBytes = text => Buffer.from(text, 'latin1')
+const invalidSequences = ['\xE2\x82', '\xF0\x9F\x98', '\xC0\xAF', '\xED\xA0\x80', '\xF4\x90\x80\x80', '\xF5', '\xFF', '\x80', '\xE2\xE2\x82\xAC', '\xF0\x9F']
+const invalidSheetRows = invalidSequences.map((sequence, index) => `<row r="${index + 1}"><c r="A${index + 1}" t="inlineStr"><is><t>a${sequence}b</t></is></c><c r="B${index + 1}" t="s"><v>${index}</v></c></row>`).join('')
+const invalidSharedStrings = `<?xml version="1.0" encoding="UTF-8"?><sst xmlns="${MAIN}" count="10" uniqueCount="10">${invalidSequences.map(sequence => `<si><t>s${sequence}t</t></si>`).join('')}</sst>`
+const invalidUtf8Files = {
+    'invalid-utf8-sheet-and-shared': { bytes: buildXlsx(rawBytes(sheetXml(invalidSheetRows)), { sharedStrings: rawBytes(invalidSharedStrings) }) },
+    'invalid-utf8-at-end-of-text': { bytes: buildXlsx(rawBytes(sheetXml('<row r="1"><c r="A1" t="inlineStr"><is><t>x\xE2\x82</t></is></c><c r="B1" t="inlineStr"><is><t>\xF0\x9F\x98</t></is></c></row>'))) },
+    'invalid-utf8-with-escape': { bytes: buildXlsx(rawBytes(sheetXml('<row r="1"><c r="A1" t="inlineStr"><is><t>_x0041_\xE2\x82_x0042_\xC3&amp;\xF0\x9F</t></is></c></row>'))) },
+}
 
 const badFiles = {
     'bad-not-zip': { bytes: Buffer.from('this is plain text, not a zip file at all') },
@@ -119,7 +131,7 @@ function zipWriterCase(directory) {
 }
 
 for (const name of readdirSync(filesRoot)) {
-    if (name.startsWith('writer-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
+    if (name.startsWith('writer-') || name.startsWith('invalid-utf8-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
 }
 rmSync(expectedRoot, { recursive: true, force: true })
 mkdirSync(expectedRoot, { recursive: true })
@@ -131,6 +143,7 @@ for (const name of readdirSync(writerRoot).sort()) {
     writeFileSync(join(filesRoot, `writer-${name}.xlsx`), zipWriterCase(directory))
 }
 const goodBudgets = {
+    ...invalidUtf8Files,
     'budget-ok-large': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 10000000 } },
     'budget-ok-small-file': { bytes: goodFile, options: { maxUncompressedBytes: 100000 } },
 }

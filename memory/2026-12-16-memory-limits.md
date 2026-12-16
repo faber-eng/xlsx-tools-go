@@ -12,3 +12,5 @@
 - **Row pieces.** `appendRow` hands the pending buffer to the compression goroutine each 256 KiB, in the middle of a row. The bytes are the same.
 - **No batches.** Go converts one row at a time and `io.Writer` gives backpressure. So the batch rules of npm (256 rows, 65,536 cells, 1,048,576 characters, 262,144 values) and the wait after 65,536 cells have no use here.
 - **Constants stay private.** npm exports only `EXCEL_MAX_ROWS` from its index. Go keeps `widthSampleCells`, `widthSampleChars`, `rowPieceLength` and `jsonMaxRecordValues` unexported.
+- **First-record keys.** `columnsFromRecord` keeps a map from key to last index and stops at the 16,385th distinct key with `ConvertTooManyFields`. It does not scan the fields for each key, and it does not build the columns of a record that is too wide.
+- **Invalid UTF-8.** All UTF-8 decoders replace a maximal bad sequence with one U+FFFD, as WHATWG and npm do. The CSV decoder, the JSON strings and the .xlsx strings use `invalidUTF8Length`. A decoder must not replace each byte.

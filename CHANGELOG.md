@@ -13,6 +13,9 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.23.1. The numbe
 - A row with many long text cells is now written in parts of 256 KiB. Before, the writer made the XML of the whole row in one buffer. One CSV row of 1,000 fields of 32,760 `&` used 393 MB, and now it uses 142 MB. The file is the same.
 - A copy of an .xlsx file with 16,384 columns (`Workbook.ToXlsx`) used 696 MB, and now it uses 115 MB.
 - `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and `WriteObjects` did not change. They already write one row at a time, and `Write` of the destination blocks the source. So they need no batch limit and no wait after 65,536 cells.
+- `JSONToXlsx` was slow when the first object had many keys. The code searched all fields again for each key. One object of 11.7 MB with 16,383 keys and 1,000,000 repeated fields took 86 s with `Types: true`. Now it takes 0.3 s. The output is the same.
+- `JSONToXlsx` now stops at the 16,385th different key of the first object. Before, it built all columns first. An object with 1,048,575 keys used 469 MB before the error. The error is the same.
+- Invalid UTF-8 now gives one U+FFFD for each bad sequence, as the npm package does. Before, the CSV reader, the JSON reader and the .xlsx reader gave one U+FFFD for each bad byte. The column widths can change with this fix. New files in `testdata/convert` and `testdata/read` compare this with npm.
 
 ### Changed
 

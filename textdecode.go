@@ -82,9 +82,10 @@ func (d *textDecoder) decodeUTF8(dst, chunk []byte) []byte {
 		decoded, size := utf8.DecodeRune(data[index:])
 		if decoded == utf8.RuneError && size == 1 {
 			dst = append(dst, replacementCharacter...)
-		} else {
-			dst = append(dst, data[index:index+size]...)
+			index += invalidUTF8Length(data[index:])
+			continue
 		}
+		dst = append(dst, data[index:index+size]...)
 		index += size
 	}
 	return dst

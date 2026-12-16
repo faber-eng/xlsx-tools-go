@@ -132,6 +132,22 @@ func utf8Needed(first byte) (needed int, lower, upper byte) {
 	return 0, 0, 0
 }
 
+func invalidUTF8Length(data []byte) int {
+	needed, lower, upper := utf8Needed(data[0])
+	consumed := 1
+	for step := 1; step <= needed && step < len(data); step++ {
+		low, high := byte(0x80), byte(0xbf)
+		if step == 1 {
+			low, high = lower, upper
+		}
+		if data[step] < low || data[step] > high {
+			break
+		}
+		consumed++
+	}
+	return consumed
+}
+
 func utf8TailLength(data []byte) int {
 	limit := min(3, len(data))
 	for back := 1; back <= limit; back++ {
