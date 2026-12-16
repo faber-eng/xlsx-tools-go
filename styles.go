@@ -42,7 +42,7 @@ const (
 	maxCachedStyleKeys           = 4 * maxCellStyles
 	defaultFontSize              = 11
 	defaultFontName              = "Calibri"
-	defaultFillColor             = "FFFFFF"
+	noFillXML                    = `<fill><patternFill patternType="none"/></fill>`
 	emptyBorderXML               = "<border><left/><right/><top/><bottom/><diagonal/></border>"
 	firstCustomNumberFormatID    = 164
 	defaultTextAlign             = "center"
@@ -149,11 +149,11 @@ func fontXML(style Style) string {
 }
 
 func fillXML(style Style) string {
-	background := style.BackgroundColor
-	if background == "" {
-		background = defaultFillColor
+	switch strings.ToLower(jsTrim(style.BackgroundColor)) {
+	case "", "none", "transparent":
+		return noFillXML
 	}
-	return `<fill><patternFill patternType="solid"><fgColor rgb="` + toARGB(background) + `"/></patternFill></fill>`
+	return `<fill><patternFill patternType="solid"><fgColor rgb="` + toARGB(style.BackgroundColor) + `"/></patternFill></fill>`
 }
 
 func borderXML(style Style) string {
@@ -191,7 +191,7 @@ func newStyleRegistry() *styleRegistry {
 	return &styleRegistry{
 		fonts: newInternedList(`<font><sz val="11"/><name val="` + defaultFontName + `"/></font>`),
 		fills: newInternedList(
-			`<fill><patternFill patternType="none"/></fill>`,
+			noFillXML,
 			`<fill><patternFill patternType="gray125"/></fill>`,
 		),
 		borders:         newInternedList(emptyBorderXML),

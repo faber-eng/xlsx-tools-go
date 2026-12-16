@@ -1103,7 +1103,7 @@ Put CSS in the `style` attribute of `<td>`, `<th>` or `<tr>`. A style on a cell 
 
 Classes: `text-left`, `text-center`, `text-right`, `bold`, `font-bold`, `font-normal`, `border-none`.
 
-The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and a white background.
+The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and no fill. Excel shows its gridlines. Set `BackgroundColor` or the CSS `background-color` to fill a cell. The values `none` and `transparent` also give no fill.
 
 ## Merged cells
 

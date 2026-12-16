@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 (2026-12-16)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.23.0.
+
+### Changed
+
+- A cell without `BackgroundColor` now has no fill. Before, the default style filled each cell with white, and Excel did not show its gridlines. Now Excel shows the gridlines. To keep the white fill, set `BackgroundColor: "#FFFFFF"` on the cells or in the CSS.
+- `BackgroundColor` and the CSS `background-color` with `none` or `transparent` now give no fill. Before, they gave a black fill.
+- The writer and the conversions write the same bytes as the npm package 0.23.0. The `styles.xml` of a file has no white fill entry when no cell has a background color.
+
 ## 0.12.0 (2026-12-16)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.22.1. Without the new option, the reader gives the same rows as before, and it is as fast as before.
