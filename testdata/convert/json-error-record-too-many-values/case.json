@@ -1,0 +1,13 @@
+{
+  "kind": "jsonToXlsx",
+  "input": "input.bin",
+  "options": {
+    "format": "ndjson"
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "RECORD_TOO_LARGE",
+    "record": 1
+  }
+}

@@ -130,7 +130,7 @@ func validUTF8String(text []byte) string {
 	if utf8.Valid(text) {
 		return string(text)
 	}
-	return string([]rune(string(text)))
+	return string(appendUTF8Replacing(make([]byte, 0, len(text)+8), text))
 }
 
 func isJSNumberSpace(character byte) bool {

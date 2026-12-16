@@ -6,7 +6,7 @@ Make and read Excel (`.xlsx`) files in Go.
 
 Docs: <https://xlsx-tools-go.faberengineering.tech/docs/>. Roadmap: <https://xlsx-tools-go.faberengineering.tech/roadmap/>.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.23.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.23.1.
 
 - **Use the HTML that you have.** Your table and its CSS styles become the Excel file. `colspan` and `rowspan` become merged cells.
 - **Large files, low memory.** The library writes the file in parts. 1,000,000 rows take 5 to 7 seconds. Memory use stays at approximately 15 MB for 1,000 rows or 1,000,000 rows.
@@ -379,7 +379,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `SheetName` | `"Sheet1"` | The name of the first sheet. |
 | `ColumnWidths` | none | The width of each column of the first sheet, in characters, from column A. For example `[]float64{8, 40}`. Each width is more than 0 and not more than 255. With this field, the writer does not calculate the widths and does not hold back rows. Columns after the last width get the Excel default width. |
 | `Columns`, `FreezeRows`, `AutoFilter`, `MaxRowHeight` | none | See [Sheet layout](#sheet-layout). |
-| `WidthSampleRows` | `1000` | The number of rows that the writer uses to calculate the column widths, when you do not set `ColumnWidths`. |
+| `WidthSampleRows` | `1000` | The number of rows that the writer uses to calculate the column widths, when you do not set `ColumnWidths`. The writer also stops holding rows at 131,072 cells or at 1,048,576 characters of text. |
 | `ExpectedRows` | `0` | The number of data rows that you expect. If this number is more than the sheet limit, `NewWriter` fails before it writes data. |
 | `MaxRows` | `1048576` | The maximum number of rows in each sheet. Use a smaller value to test the limit. |
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
@@ -994,7 +994,7 @@ Each buffer that holds input has a limit:
 | One CSV field | 32,767 UTF-16 units (an Excel cell) | `ConvertFieldTooLong` (also for an unclosed quote) |
 | One CSV record | 16,384 fields, 33,554,432 UTF-16 units of text, in UTF-8 up to 3 bytes for each unit | `ConvertTooManyFields`, `ConvertRecordTooBig` |
 | The start of a CSV file, for `"auto"` | 65,536 UTF-16 units | The detection uses the characters that it has |
-| One JSON object | 16 MiB (`MaxRecordBytes`), 64 levels | `ConvertRecordTooBig`, `ConvertTooDeep` |
+| One JSON object | 16 MiB (`MaxRecordBytes`), 1,048,576 values (each `{`, `[` and `,` outside a string), 64 levels | `ConvertRecordTooBig`, `ConvertTooDeep` |
 | The parsed fields of one JSON object | 64 bytes for each top-level key, and the text of the values. A record of 16 MiB with very many short keys can use approximately 250 MB. Set `MaxRecordBytes` lower for input that you do not trust | |
 | The text that waits for the destination | 64 KiB | |
 | Rows for the writer | 1 row | |
@@ -1152,7 +1152,7 @@ Row height:
 ## Limits
 
 - **1,048,576 rows in each sheet**, with the header. More rows cause a `SheetRowLimitError`. Start a new sheet with `AddSheet` before the limit.
-- **Column widths** come from the first 1,000 rows. Change this number with `WidthSampleRows`, or set each width with `ColumnWidths`.
+- **Column widths** come from the first 1,000 rows. Change this number with `WidthSampleRows`, or set each width with `ColumnWidths`. The writer holds these rows in memory. It stops at 131,072 cells or at 1,048,576 characters of text, when this comes before the row limit. The widths then come from the rows that it holds. A sample of this size uses 35 MB at most.
 - **Cell text** stops at 32,767 characters. This is the Excel limit for one cell. The HTML reader keeps only these characters.
 - **16,384 columns in each sheet.** A `colspan` that goes past the last column stops at column XFD. A cell that starts after column XFD causes an error.
 - **65,490 different cell styles.** More styles cause an error, because Excel cannot open the file. Use fewer different colors, fonts, borders, alignments or number formats.
@@ -1170,7 +1170,7 @@ Row height:
 Memory stays flat for any number of rows when you obey these rules:
 
 1. Send rows in parts, for example 1,000 rows for each call. The HTML of one `WriteChunk` call, or the rows of one `WriteRows` call, stay in memory until the call is complete.
-2. Set `ColumnWidths` or `Columns` for very long text. Without fixed widths, the writer keeps the first 1,000 rows in memory to calculate the widths.
+2. Set `ColumnWidths` or `Columns` for very long text. Without fixed widths, the writer keeps the first 1,000 rows in memory to calculate the widths. It keeps 131,072 cells or 1,048,576 characters of text at most.
 3. Keep the number of different styles low. The writer keeps each different style in memory until the end of the file.
 4. Call `Abort` when something fails. It removes the partial file. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
 5. Use one writer from one goroutine. The writer does not have a lock.
@@ -1208,7 +1208,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.23.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.23.1 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
 
 ```sh
 cd conformance

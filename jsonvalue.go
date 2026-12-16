@@ -274,9 +274,10 @@ func appendCheckedUTF8(dst, segment []byte) []byte {
 		decoded, size := utf8.DecodeRune(segment[index:])
 		if decoded == utf8.RuneError && size == 1 {
 			dst = append(dst, replacementCharacter...)
-		} else {
-			dst = append(dst, segment[index:index+size]...)
+			index += invalidUTF8Length(segment[index:])
+			continue
 		}
+		dst = append(dst, segment[index:index+size]...)
 		index += size
 	}
 	return dst

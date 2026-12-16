@@ -1,10 +1,11 @@
 package xlsx
 
 const (
-	jsonMaxRecordBytes = 16 * 1048576
-	jsonMaxDepth       = 64
-	jsonKeepBytes      = 1 << 20
-	jsonKeepFields     = 1 << 16
+	jsonMaxRecordBytes  = 16 * 1048576
+	jsonMaxDepth        = 64
+	jsonMaxRecordValues = 1048576
+	jsonKeepBytes       = 1 << 20
+	jsonKeepFields      = 1 << 16
 )
 
 const (
@@ -40,6 +41,7 @@ type jsonScanner struct {
 	afterComma     bool
 	element        []byte
 	depth          int
+	values         int
 	inString       bool
 	escaped        bool
 	recordNumber   int
@@ -124,6 +126,7 @@ func (s *jsonScanner) next() ([]byte, bool, error) {
 				s.recordNumber++
 				s.phase = phaseInElement
 				s.depth = 0
+				s.values = 0
 				s.inString = false
 				s.escaped = false
 				s.element = s.element[:0]
@@ -168,7 +171,7 @@ type scannedElement struct {
 func (s *jsonScanner) scanElement(start int) (scannedElement, bool, error) {
 	chunk := s.chunk
 	length := len(chunk)
-	depth, inString, escaped := s.depth, s.inString, s.escaped
+	depth, values, inString, escaped := s.depth, s.values, s.inString, s.escaped
 	end := -1
 	for index := start; index < length; index++ {
 		character := chunk[index]
@@ -186,7 +189,10 @@ func (s *jsonScanner) scanElement(start int) (scannedElement, bool, error) {
 		switch character {
 		case '"':
 			inString = true
+		case ',':
+			values++
 		case '{', '[':
+			values++
 			depth++
 			if depth > jsonMaxDepth {
 				return scannedElement{}, false, convertError(ConvertTooDeep, s.recordNumber, "Record %d has more than %d levels of nesting", s.recordNumber, jsonMaxDepth)
@@ -209,9 +215,12 @@ func (s *jsonScanner) scanElement(start int) (scannedElement, bool, error) {
 	if size > s.maxRecordBytes {
 		return scannedElement{}, false, convertError(ConvertRecordTooBig, s.recordNumber, "Record %d has more than %d bytes. Set the MaxRecordBytes option to a higher value.", s.recordNumber, s.maxRecordBytes)
 	}
+	if values > jsonMaxRecordValues {
+		return scannedElement{}, false, convertError(ConvertRecordTooBig, s.recordNumber, "Record %d has more than %d values (objects, arrays and items). The limit is fixed.", s.recordNumber, jsonMaxRecordValues)
+	}
 	if end < 0 {
 		s.element = append(s.element, chunk[start:to]...)
-		s.depth, s.inString, s.escaped = depth, inString, escaped
+		s.depth, s.values, s.inString, s.escaped = depth, values, inString, escaped
 		return scannedElement{}, false, nil
 	}
 	if len(s.element) == 0 {
