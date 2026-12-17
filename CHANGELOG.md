@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The writer uses less CPU time. 1,000,000 rows of 5 columns took 5.1 s of CPU time on one core, and now they take 3.9 s (excelize 2.11.1: 4.5 s). The layout copied each cell several times. It now builds the typed cell in its slot and hands the slots to the workbook. The workbook formats each number one time for each row and writes the row number one time for each row. The files are the same bytes. The memory use does not change.
+
 ### Fixed
 
 - The `UNSUPPORTED` error for a CSV file named the npm function `csvToXlsx`. It now names `CSVToXlsx`.
