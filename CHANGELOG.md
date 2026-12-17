@@ -20,6 +20,7 @@ This version has the same functions as `@faber-eng/xlsx-tools` 0.24.0, with one 
 
 ### Changed
 
+- `CSVToXlsx` with `Encoding: "latin1"` now reads windows-1252, as the WHATWG Encoding Standard says. The bytes 0x80 to 0x9F give the characters that Excel shows, for example 0x80 gives the euro sign. Before, `latin1` read ISO-8859-1.
 - The writer uses less CPU time. 1,000,000 rows of 5 columns took 5.1 s of CPU time on one core, and now they take 3.9 s (excelize 2.11.1: 4.5 s). The layout copied each cell several times. It now builds the typed cell in its slot and hands the slots to the workbook. The workbook formats each number one time for each row and writes the row number one time for each row. The files are the same bytes. The memory use does not change.
 - The widths of the columns follow the npm 0.24.0 rules. The widths can differ from 0.13 for a sheet with wide characters, number formats, font sizes or a `Colspan`. To keep the old widths, set `ColumnWidths`.
   - East Asian wide characters (width W or F, Unicode 16.0) count 2. A surrogate pair is one character.
