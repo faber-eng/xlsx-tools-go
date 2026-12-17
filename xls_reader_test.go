@@ -56,7 +56,7 @@ func TestOpenWorkbookGivesFormatXls(t *testing.T) {
 	if workbook.Format() != "xls" {
 		t.Errorf("format %q", workbook.Format())
 	}
-	if !reflect.DeepEqual(workbook.Sheets(), []SheetInfo{{Name: "Data", Index: 0, State: SheetVisible}}) {
+	if !reflect.DeepEqual(workbook.Sheets(), []SheetInfo{{Name: "Data", Index: 0, State: SheetVisible, Type: SheetWorksheet}}) {
 		t.Errorf("sheets %v", workbook.Sheets())
 	}
 	zipped := openTestWorkbook(t, buildTestXLSX(t, testSheet(`<row r="1"><c r="A1"><v>1</v></c></row>`), buildOptions{}))
@@ -127,21 +127,23 @@ func TestSheetsListChartAndMacroSheetsAndRefuseThemOnRead(t *testing.T) {
 	}}, cfbOptions{})
 	workbook := openTestWorkbook(t, file)
 	want := []SheetInfo{
-		{Name: "First", Index: 0, State: SheetVisible},
-		{Name: "Second", Index: 1, State: SheetHidden},
-		{Name: "Chart", Index: 2, State: SheetVeryHidden},
-		{Name: "Macro", Index: 3, State: SheetVisible},
-		{Name: "Last", Index: 4, State: SheetVisible},
+		{Name: "First", Index: 0, State: SheetVisible, Type: SheetWorksheet},
+		{Name: "Second", Index: 1, State: SheetHidden, Type: SheetWorksheet},
+		{Name: "Chart", Index: 2, State: SheetVeryHidden, Type: SheetChartsheet},
+		{Name: "Macro", Index: 3, State: SheetVisible, Type: SheetOther},
+		{Name: "Last", Index: 4, State: SheetVisible, Type: SheetWorksheet},
 	}
 	if !reflect.DeepEqual(workbook.Sheets(), want) {
 		t.Fatalf("sheets %v", workbook.Sheets())
 	}
 	expectXlsRows(t, file, ReadOptions{Sheet: SheetByName("Last")}, valuesRow(1.0))
-	for _, name := range []string{"Chart", "Macro"} {
-		failure := readFailure(t, file, ReadOptions{Sheet: SheetByName(name)})
-		if failure.Code != CodeUnsupported || failure.Message != `The sheet "`+name+`" is not a worksheet (it can be a chart sheet)` {
-			t.Errorf("%s: %v", name, failure)
-		}
+	chart := readFailure(t, file, ReadOptions{Sheet: SheetByName("Chart")})
+	if chart.Code != CodeUnsupported || chart.Message != `The sheet "Chart" is a chart sheet. It has no rows.` {
+		t.Errorf("Chart: %v", chart)
+	}
+	macro := readFailure(t, file, ReadOptions{Sheet: SheetByName("Macro")})
+	if macro.Code != CodeUnsupported || !strings.Contains(macro.Message, `The sheet "Macro" is not a worksheet. It is a macro sheet`) {
+		t.Errorf("Macro: %v", macro)
 	}
 }
 
@@ -403,5 +405,18 @@ func TestFormatFollowsTheContentNotTheName(t *testing.T) {
 				t.Errorf("%s: %q", path, text)
 			}
 		}
+	}
+}
+
+func TestXlsDefaultSheetIsTheFirstWorksheet(t *testing.T) {
+	file := buildXls(xlsSpec{sheets: []xlsSheetSpec{
+		{name: "Chart", dt: 2},
+		{name: "Macro", dt: 1},
+		{name: "Data", records: [][]byte{xNumber(0, 0, 9, 0)}},
+	}}, cfbOptions{})
+	expectXlsRows(t, file, ReadOptions{}, valuesRow(9.0))
+	failure := readFailure(t, file, ReadOptions{Sheet: SheetByIndex(0)})
+	if failure.Code != CodeUnsupported || failure.Message != `The sheet "Chart" is a chart sheet. It has no rows.` {
+		t.Errorf("got %v", failure)
 	}
 }

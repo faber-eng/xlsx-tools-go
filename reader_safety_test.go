@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -508,4 +509,58 @@ func TestMissingSharedStringsAndStylesPartsAreOptional(t *testing.T) {
 	}
 	sharedCell := buildTestXLSX(t, testSheet(`<row r="1"><c r="A1" t="s"><v>0</v></c></row>`), options)
 	expectFailure(t, sharedCell, ReadOptions{}, CodeBadValue, "shared string 0, which does not exist")
+}
+
+func chartFirstWorkbook(t testing.TB) []byte {
+	workbookXML := `<workbook xmlns="` + mainNamespace + `" xmlns:r="` + relNamespace + `"><sheets><sheet name="Chart1" sheetId="1" r:id="rId9"/>` +
+		`<sheet name="Data" sheetId="2" r:id="rId1"/><sheet name=" " sheetId="3" state="veryHidden" r:id=""/></sheets></workbook>`
+	return buildTestXLSX(t, testSheet(`<row r="1"><c r="A1"><v>5</v></c></row>`), buildOptions{
+		workbook:      workbookXML,
+		relationships: `<Relationship Id="rId9" Type="` + relNamespace + `/chartsheet" Target="chartsheets/sheet1.xml"/>`,
+		extraParts:    [][2]string{{"xl/chartsheets/sheet1.xml", `<chartsheet xmlns="` + mainNamespace + `"/>`}},
+	})
+}
+
+func TestSheetTypesAndTheFirstWorksheetDefault(t *testing.T) {
+	file := chartFirstWorkbook(t)
+	workbook := openTestWorkbook(t, file)
+	want := []SheetInfo{
+		{Name: "Chart1", Index: 0, State: SheetVisible, Type: SheetChartsheet},
+		{Name: "Data", Index: 1, State: SheetVisible, Type: SheetWorksheet},
+		{Name: " ", Index: 2, State: SheetVeryHidden, Type: SheetOther},
+	}
+	if !reflect.DeepEqual(workbook.Sheets(), want) {
+		t.Fatalf("sheets %+v", workbook.Sheets())
+	}
+	chart := readFailure(t, file, ReadOptions{Sheet: SheetByName("Chart1")})
+	if chart.Code != CodeUnsupported || chart.Message != `The sheet "Chart1" is a chart sheet. It has no rows.` {
+		t.Errorf("chart sheet: %v", chart)
+	}
+	other := readFailure(t, file, ReadOptions{Sheet: SheetByIndex(2)})
+	if other.Code != CodeUnsupported || !strings.Contains(other.Message, `The sheet " " is not a worksheet. It is a macro sheet, a dialog sheet or a sheet with no part`) {
+		t.Errorf("other sheet: %v", other)
+	}
+	first := readFailure(t, file, ReadOptions{Sheet: SheetByIndex(0)})
+	if first.Code != CodeUnsupported {
+		t.Errorf("index 0: %v", first)
+	}
+	rows := collectRows(t, file, ReadOptions{})
+	if len(rows) != 1 {
+		t.Fatalf("got %d rows", len(rows))
+	}
+	if number, ok := rows[0].Values[0].AsNumber(); !ok || number != 5 {
+		t.Errorf("got %v", rows[0].Values[0])
+	}
+}
+
+func TestConversionOfAChartFirstWorkbookReadsTheFirstWorksheet(t *testing.T) {
+	workbook := openTestWorkbook(t, chartFirstWorkbook(t))
+	var output bytes.Buffer
+	summary, err := workbook.ToCSV(&output, XlsxToCSVOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Sheet != "Data" || summary.Rows != 1 || output.String() != "5\r\n" {
+		t.Errorf("summary %+v, output %q", summary, output.String())
+	}
 }

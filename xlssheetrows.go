@@ -120,7 +120,7 @@ func (h *xlsSheetRows) firstRecord(id uint16, body []byte, streamOffset int64) e
 		return shortRecord(id, streamOffset)
 	}
 	if binary.LittleEndian.Uint16(body[2:]) != bofWorksheet {
-		return readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet (it can be a chart sheet)", h.sheetName))
+		return readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet. The reader reads only worksheets.", h.sheetName))
 	}
 	h.started = true
 	h.depth = 1

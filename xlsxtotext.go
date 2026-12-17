@@ -55,8 +55,8 @@ func (w *Workbook) summaryFor(options ReadOptions, rows int) ConvertSummary {
 	name := options.Sheet.name
 	if !options.Sheet.byName {
 		name = ""
-		if options.Sheet.index >= 0 && options.Sheet.index < len(w.sheets) {
-			name = w.sheets[options.Sheet.index].Name
+		if index, err := w.resolveSheet(options.Sheet); err == nil {
+			name = w.sheets[index].Name
 		}
 	}
 	return ConvertSummary{Rows: rows, Sheet: name}

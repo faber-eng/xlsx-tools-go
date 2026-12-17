@@ -19,7 +19,7 @@ func openTSVBook(file *textFile, budget *readBudget, text *textBudget, closed *a
 }
 
 func (b *tsvBook) sheetList() []SheetInfo {
-	return []SheetInfo{{Name: "Sheet1", Index: 0, State: SheetVisible}}
+	return []SheetInfo{{Name: "Sheet1", Index: 0, State: SheetVisible, Type: SheetWorksheet}}
 }
 
 func tsvReadError(err error) error {
