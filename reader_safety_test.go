@@ -564,3 +564,17 @@ func TestConversionOfAChartFirstWorkbookReadsTheFirstWorksheet(t *testing.T) {
 		t.Errorf("summary %+v, output %q", summary, output.String())
 	}
 }
+
+func TestElementsAfterTheSheetDataGiveNoRows(t *testing.T) {
+	sheet := `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="` + mainNamespace + `" xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">` +
+		`<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>` +
+		`<xdr:row>3</xdr:row><xdr:row>4</xdr:row><controls><xdr:from><xdr:row>7</xdr:row></xdr:from></controls></worksheet>`
+	rows := collectRows(t, buildTestXLSX(t, sheet, buildOptions{}), ReadOptions{})
+	if len(rows) != 1 || rows[0].Number != 1 {
+		t.Fatalf("got %+v", rows)
+	}
+	blank := collectRows(t, buildTestXLSX(t, sheet, buildOptions{}), ReadOptions{BlankRows: true})
+	if len(blank) != 1 {
+		t.Fatalf("with BlankRows got %d rows", len(blank))
+	}
+}
