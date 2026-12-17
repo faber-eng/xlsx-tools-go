@@ -30,7 +30,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 
 | File | Function |
 |---|---|
-| `writer.go` | The public writer: `NewWriter`, `CreateFile`, `Options`, `AddSheet`, `Close`, `Abort`, `Escape`. |
+| `writer.go` | The public writer: `NewWriter`, `CreateFile`, `Options`, `Compression`, `WriteRows`, `WriteValues`, `AddSheet`, `Close`, `Abort`, `Escape`. `WriteValues` copies each `[]Value` into a reused `[]Cell` and calls the layout, so the bytes equal those of `WriteRows`. |
 | `convert.go` | `Convert`: all tables in one HTML string to one sheet. |
 | `workbook.go` | Writes the sheet XML row by row into a zip. Column widths, row heights, merges, the row limit, the sheet state and the `bookViews` of the first visible tab. |
 | `asyncwriter.go` | `sheetSink`: the writer of the sheet entry. `syncWriter` (default) writes in the goroutine of the caller. `asyncWriter` (`Options.Async`) compresses the sheet in a second goroutine. |
@@ -81,7 +81,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `imagestore.go` | The temporary spool, SHA-256 dedupe, the limits, the caches of sources, the data URI decoder. `cancel` stops all writes before `Abort` closes the files. |
 | `imagecells.go` | Resolves the pictures of a row before the layout. `AddImage`. The cell reference parser. The HTML `width` and `height` rules. |
 | `drawing.go` | The pixel math, the anchor XML, the anchor spool of a sheet and the relationship parts. |
-| `workbookimages.go` | The part of `workbook` for pictures and drawings. It has the row height, the anchors and the drawing and media entries. It also has the zip byte counter, the entry limit, the entry budget (also for charts) and the compressor levels. The drawing folder (`xlsx-tools-drawings-*`) does not need an image store. |
+| `workbookimages.go` | The part of `workbook` for pictures and drawings. It has the row height, the anchors and the drawing and media entries. It also has the zip byte counter, the entry limit, the entry budget (also for charts) and the compressor levels. `createEntry` sends all entries to the fast cache when `Options.Compression` is `CompressionFast`. The drawing folder (`xlsx-tools-drawings-*`) does not need an image store. |
 | `charttypes.go` | `Chart`, `ChartSeries`, `ChartError` and its codes. The range parser (`parseChartReference`) and the option checks (`resolveChart`). The messages are the npm messages. |
 | `chartpart.go` | Writes `xl/charts/chartN.xml` from a resolved chart and the size of its data sheet. No cached values. |
 | `chart.go` | `AddChart`. The map from key to column for each sheet, with the 1,048,576-unit limit for the workbook and the ambiguous-key rule. |
@@ -106,6 +106,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `writer_sync_test.go` | Tests of `Options.Async`: same SHA-256 on both paths, goroutine counts, errors, `Abort`, heap and allocations. |
 | `collect_test.go`, `date_zone_test.go`, `isodate_test.go` (`FuzzISODate`), `sheet_state_test.go`, `writer_reuse_test.go`, `writer_alloc_test.go` | Tests of `Collect` (limit, temporary files, heap). Tests of the UTC clock time in several zones (`time.Local` swaps). Tests of the sheet state, of the reuse of row slices and of the allocations of `WriteRows`. |
 | `conformance/zone-dates.mjs` | The date texts with `Z` and offsets that the read, text and convert generators share. The sheet state cases are in `testdata/conformance/cases.json`. |
+| `writer_values_test.go`, `writer_compression_test.go` | `TestWriteValuesGivesTheBytesOfWriteRows` compares the bytes of `WriteValues` with those of `WriteRows` in many cases, with sync and async. Tests of the reuse, the allocations and the heap of `WriteValues`. `TestDefaultCompressionKeepsTheBytesOfVersion0150` pins three hashes from 0.15.0. Tests of `CompressionFast` and of a bad value. |
 | `memory_limits_test.go` | Tests of the width sample budgets, the JSON value limit and the live heap of wide CSV, JSON and .xlsx conversions. |
 | `columnwidth.go`, `eastasianwidth.go` | The width rules and the Unicode 16.0 East Asian Width table. |
 | `width_conformance_test.go` | The width-* cases and `TestWidthRulesMatchNpm`. `conformance/width-corpus.mjs` writes `width-corpus.json`. It needs the npm checkout as a sibling folder. Run it with `node width-corpus.mjs` after an npm bump. |

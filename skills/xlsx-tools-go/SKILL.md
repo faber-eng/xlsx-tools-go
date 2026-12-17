@@ -71,6 +71,25 @@ func writeRows(writer *xlsx.Writer) error {
 }
 ```
 
+When each cell has only a value, use `WriteValues`. It makes the same file as `WriteRows` with `Cell{Value: v}` cells, and it needs no `Cell`:
+
+```go
+func writeValues(writer *xlsx.Writer) error {
+	rows := [][]xlsx.Value{
+		{xlsx.Text("Laptop"), xlsx.Number(1299.5), xlsx.Bool(true)},
+		{xlsx.Text("Phone"), xlsx.Number(799), xlsx.Bool(false)},
+	}
+	return writer.WriteValues(rows)
+}
+```
+
+`WriteValues` cells have no style, link, list, picture, colspan or rowspan. Use `WriteRows` for those. For a big export, make the `[][]xlsx.Value` one time and fill it again for each batch. The writer keeps no reference to your slices after the call.
+
+## Speed
+
+- `Options.Compression: xlsx.CompressionFast` uses a faster deflate level for all sheets. The CPU time is smaller and the file is larger. The default `xlsx.CompressionDefault` keeps the bytes of earlier versions. It also works in the `Writer` options of the conversions.
+- The writer is synchronous by default. `Options.Async: true` compresses in a second goroutine. It saves wall time only, and it costs more CPU time.
+
 ## Rules
 
 1. **Always call `xlsx.Escape` on a value from data** that you put into HTML. It escapes `&`, `<`, `>`, `"` and `'`. `WriteRows` and `WriteObjects` need no escape.

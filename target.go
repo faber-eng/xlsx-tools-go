@@ -17,7 +17,10 @@ const maxSheetNameUnits = 31
 
 var boldHeaderStyle = Style{FontWeight: "bold"}
 
-func checkNoSheetState(options Options) error {
+func checkConversionOptions(options Options) error {
+	if err := checkCompression(options.Compression); err != nil {
+		return convertError(ConvertBadOption, 0, "The Compression option must be CompressionDefault or CompressionFast")
+	}
 	if options.SheetState != "" {
 		return convertError(ConvertBadOption, 0, "A conversion writes one visible sheet. Remove the SheetState option.")
 	}

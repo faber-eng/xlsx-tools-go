@@ -31,6 +31,7 @@ type Options struct {
 	Location        *time.Location
 	Logger          func(message string)
 	Async           bool
+	Compression     Compression
 
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
@@ -42,6 +43,20 @@ type Options struct {
 
 	maxZipBytes   int64
 	maxEntryBytes int64
+}
+
+type Compression uint8
+
+const (
+	CompressionDefault Compression = iota
+	CompressionFast
+)
+
+func checkCompression(compression Compression) error {
+	if compression > CompressionFast {
+		return errors.New("xlsx: compression must be CompressionDefault or CompressionFast")
+	}
+	return nil
 }
 
 type sheetSettings struct {
@@ -144,6 +159,7 @@ type Writer struct {
 	openKeys        sheetKeys
 	closedKeys      map[string]sheetKeys
 	storedKeyUnits  int
+	valueCells      []Cell
 }
 
 func Escape(text string) string {
@@ -190,6 +206,10 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		maxZipBytes:     options.maxZipBytes,
 		maxEntryBytes:   options.maxEntryBytes,
 		async:           options.Async,
+		compression:     options.Compression,
+	}
+	if err := checkCompression(options.Compression); err != nil {
+		return settings, err
 	}
 	images, err := resolveImageOptions(options)
 	if err != nil {
@@ -332,6 +352,16 @@ func (w *Writer) WriteRows(rows []Row) error {
 	return w.afterRows()
 }
 
+func (w *Writer) WriteValues(rows [][]Value) error {
+	w.dataWritten = true
+	for _, values := range rows {
+		if err := w.addValueRow(values); err != nil {
+			return w.fail(err)
+		}
+	}
+	return w.afterRows()
+}
+
 func (w *Writer) WriteSeq(rows iter.Seq[Row]) error {
 	w.dataWritten = true
 	for row := range rows {
@@ -468,6 +498,24 @@ func (w *Writer) addRow(row Row) error {
 		row = resolved
 	}
 	return w.layout.addRow(row)
+}
+
+func (w *Writer) addValueRow(values []Value) error {
+	if w.closed {
+		return errors.New("xlsx: the writer is closed")
+	}
+	for len(w.valueCells) < len(values) {
+		w.valueCells = append(w.valueCells, Cell{})
+	}
+	cells := w.valueCells[:len(values)]
+	for index := range values {
+		cells[index].Value = values[index]
+	}
+	err := w.layout.addRow(Row{Cells: cells})
+	for index := range cells {
+		cells[index].Value = Value{}
+	}
+	return err
 }
 
 func (w *Writer) afterRows() error {

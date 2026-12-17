@@ -293,6 +293,29 @@ if err := writer.WriteRows(rows); err != nil {
 
 `WriteSeq` takes an `iter.Seq[xlsx.Row]`. Use it to send rows from a database cursor without a slice.
 
+#### Write plain values
+
+When a cell has only a value, you do not need a `Cell`. `WriteValues` takes a slice of rows, and each row is a slice of `Value`.
+
+```go
+rows := [][]xlsx.Value{
+	{xlsx.Text("Laptop"), xlsx.Number(1299.5), xlsx.Bool(true)},
+	{xlsx.Text("Phone"), xlsx.Number(799), xlsx.Bool(false)},
+}
+if err := writer.WriteValues(rows); err != nil {
+	return err
+}
+```
+
+The result is the same as `WriteRows` with one `xlsx.Cell{Value: v}` for each value. The bytes are the same, also with column types from a header, column widths, automatic width, open rowspans, row limits and several sheets. The errors have the same messages. An empty row (`nil` or `[]xlsx.Value{}`) writes no row, as in `WriteRows`.
+
+`WriteValues` has these limits:
+
+- A cell has no style, link, list, picture, colspan or rowspan. Use `WriteRows` for such a cell. You can mix both calls in one sheet. A rowspan from an earlier `WriteRows` call also covers the rows of `WriteValues`.
+- It writes data rows. To write the header, use `WriteHeader` or `WriteHeaderRows`. Column types of the header still apply to the values.
+
+The writer copies what it needs during the call. It keeps no reference to your slices after the call returns, so you can fill them again for the next batch. A `Value` is much smaller than a `Cell`, so a batch of plain values is also smaller. See [Reuse your rows](#reuse-your-rows).
+
 ### More than one sheet
 
 ```go
@@ -1118,6 +1141,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `WriteChunk(html string)` | Writes data rows from an HTML fragment that contains `<tr>` elements. |
 | `WriteHTML(input io.Reader)` | The same as `WriteChunk`. It reads the HTML from a reader. |
 | `WriteRows(rows []Row)` | Writes data rows without HTML. |
+| `WriteValues(rows [][]Value)` | Writes data rows of plain values. It makes the same file as `WriteRows` with `Cell{Value: v}` cells. See [Write plain values](#write-plain-values). |
 | `WriteSeq(rows iter.Seq[Row])` | Writes data rows from an iterator. |
 | `AddSheet(name string, options ...SheetOption)` | Completes the open sheet and starts a new sheet. Before the first row, it gives a name to the first sheet. |
 | `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
@@ -1144,6 +1168,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
 | `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time with 2 CPUs](#cpu-time-with-2-cpus). |
+| `Compression` | `CompressionDefault` | `CompressionFast` compresses all entries at the fastest deflate level. The file is larger and the CPU time is smaller. `CompressionDefault` keeps the bytes of earlier versions. Other values are an error. It works with and without pictures, with `Async`, and in the `Writer` options of the conversions. See [Compression](#compression). |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
 | `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
@@ -1567,6 +1592,8 @@ With styled cells, 1,000,000 rows at 1 CPU use 4.12 s of CPU (reused rows) or 6.
 
 #### Reuse your rows
 
+If your cells have only values, use [`WriteValues`](#write-plain-values). It takes `[][]Value`. A `Value` is smaller than a `Cell`, and the writer needs no `Row` slice. The two ways to cut garbage work together: make the `[][]Value` one time and fill it again for each batch.
+
 `WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time is 4.26 s with reused rows and 5.61 s with new rows.
 
 ```go
@@ -1593,6 +1620,27 @@ for start := 0; start < total; start += len(rows) {
 ```
 
 The writer copies what it needs from each row during `WriteRows`. It keeps no reference to your `Row` or `[]Cell` after the call returns, so you can fill them again. A test overwrites each row after `WriteRows` and checks that the file does not change. Assign a whole `xlsx.Cell` value to each cell, as the sample does, so that no old `Link`, `Formula` or `Style` stays in the cell.
+
+#### Compression
+
+Most of the CPU time of a large export is deflate. `Options.Compression` has two values:
+
+| Value | What it does |
+|---|---|
+| `CompressionDefault` | The same bytes as earlier versions. Level 5 for sheets, as the `archive/zip` package does. |
+| `CompressionFast` | Level 1 for all entries. The CPU time is smaller and the file is larger. |
+
+```go
+fast, err := xlsx.NewWriter(output, xlsx.Options{Compression: xlsx.CompressionFast})
+if err != nil {
+	return err
+}
+if _, err := fast.Close(); err != nil {
+	return err
+}
+```
+
+`CompressionFast` applies to all sheets. It works in `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and `Convert`, in their `Writer` options. It does not change the cells. The file is a normal zip file, and the readers of this library open it as before. Choose it when CPU time is more important than file size, for example for a file that you send once over a fast network. Keep the default for a file that you store or send over a slow link. Measure on your data: the gain depends on the text in your cells.
 
 #### CPU time with 2 CPUs
 
@@ -1625,6 +1673,11 @@ if _, err := fast.Close(); err != nil {
 ```
 
 With `Async`, the compression runs at the same time as your code that makes the rows. The file is the same, byte for byte. On a busy server, or with many exports at the same time, the total CPU time is the cost, so keep the default.
+
+To cut the CPU time itself, use the two options that do not need a second CPU:
+
+- [`Options.Compression`](#compression) with `CompressionFast` cuts the time of deflate, which is most of the CPU time. The file is larger.
+- [`WriteValues`](#write-plain-values) cuts the garbage and the copy of cells for rows of plain values. Reuse your slices (see [Reuse your rows](#reuse-your-rows)).
 
 For a batch job, the garbage collector can still use more than one CPU. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
 

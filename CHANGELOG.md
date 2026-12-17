@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Options.Compression` with the type `Compression` and the values `CompressionDefault` (the zero value) and `CompressionFast`. `CompressionFast` compresses all zip entries at the fastest deflate level (`flate.BestSpeed`), the level that the picture and drawing entries already use. The CPU time is smaller and the file is larger. `CompressionDefault` keeps the bytes of 0.15.0, with and without pictures. Another value is an error: `xlsx: compression must be CompressionDefault or CompressionFast`. In the conversions, the error is a `*ConvertError` with `ConvertBadOption`. The option works in `NewWriter`, `CreateFile` and `Convert`. It also works in the `Writer` options of `CSVToXlsx`, `JSONToXlsx` and `XlsToXlsx`. It works with `Async` true and false. A test pins the hashes of three files from 0.15.0. See [Compression](README.md#compression).
+- `Writer.WriteValues(rows [][]Value) error` writes data rows of plain values, with no `Cell`. The file has the same bytes as `WriteRows` with `Cell{Value: v}` cells. This is also true for column types from a header, widths, automatic width, open rowspans, row limits and several sheets. The writer keeps no reference to the slices of the caller after the call, so the caller can fill them again. It makes no allocation for each row after warm-up. See [Write plain values](README.md#write-plain-values).
+
+### Changed
+
+- The writer calculates the height of a row a little faster. The output is the same.
+
 ## 0.15.0 (2026-12-18)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.25.0.

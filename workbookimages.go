@@ -107,6 +107,7 @@ func (w *workbook) compress(output io.Writer) (io.WriteCloser, error) {
 }
 
 func (w *workbook) createEntry(name string, fast bool) (io.Writer, error) {
+	fast = fast || w.options.compression == CompressionFast
 	w.directory += int64(zipDirectoryEntry + len(name))
 	if w.counter.written+w.directory > w.counter.limit {
 		return nil, zipLimitError(w.counter.limit)
