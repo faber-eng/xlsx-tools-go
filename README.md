@@ -1743,4 +1743,4 @@ Read [`AGENTS.md`](https://github.com/faber-eng/xlsx-tools-go/blob/main/AGENTS.m
 
 ## License
 
-MIT. See [LICENSE](https://github.com/faber-eng/xlsx-tools-go/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/faber-eng/xlsx-tools-go/blob/main/LICENSE). The text decoders use the index tables of the WHATWG Encoding Standard. See [THIRD_PARTY_NOTICES.md](https://github.com/faber-eng/xlsx-tools-go/blob/main/THIRD_PARTY_NOTICES.md).
