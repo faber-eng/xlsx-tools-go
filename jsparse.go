@@ -4,11 +4,18 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 func isJSSpace(r rune) bool {
-	return unicode.IsSpace(r) || r == 0xFEFF
+	switch {
+	case r <= 0xff:
+		return r == ' ' || (r >= 0x09 && r <= 0x0d) || r == 0xa0
+	case r < 0x2000:
+		return r == 0x1680
+	case r <= 0x200a:
+		return true
+	}
+	return r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000 || r == 0xfeff
 }
 
 func jsTrim(text string) string {

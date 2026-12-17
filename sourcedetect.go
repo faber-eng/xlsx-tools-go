@@ -148,7 +148,7 @@ func findFirstElement(text []uint16) (firstElement, bool) {
 				return firstElement{}, false
 			}
 			if position+9 <= length && strings.EqualFold(unitsString(text[position+2:position+9]), "doctype") {
-				fields := strings.Fields(jsTrim(unitsString(text[position+9 : end])))
+				fields := strings.FieldsFunc(jsTrim(unitsString(text[position+9:end])), isJSSpace)
 				if len(fields) > 0 {
 					doctype = strings.ToLower(fields[0])
 				} else {
