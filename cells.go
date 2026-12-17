@@ -187,15 +187,34 @@ func parseBooleanText(text string) (value bool, ok bool) {
 	return false, false
 }
 
-func withNumberFormat(style Style, numberFormat string) Style {
-	if numberFormat == "" || style.NumberFormat != "" {
-		return style
+func (c *gridCell) setStyle(style *Style, numberFormat string) {
+	c.style = *style
+	if numberFormat != "" && style.NumberFormat == "" {
+		c.style.NumberFormat = numberFormat
 	}
-	style.NumberFormat = numberFormat
-	return style
 }
 
-func dateCell(serial float64, style Style, cellType CellType, columnNumberFormat string) gridCell {
+func (c *gridCell) setText(text string, style *Style) {
+	c.style = *style
+	if text != "" {
+		c.kind = kindText
+		c.text = text
+	}
+}
+
+func (c *gridCell) setNumber(number float64, style *Style, numberFormat string) {
+	c.kind = kindNumber
+	c.number = number
+	c.setStyle(style, numberFormat)
+}
+
+func (c *gridCell) setBoolean(flag bool, style *Style, numberFormat string) {
+	c.kind = kindBoolean
+	c.flag = flag
+	c.setStyle(style, numberFormat)
+}
+
+func (c *gridCell) setDate(serial float64, style *Style, cellType CellType, columnNumberFormat string) {
 	showsTime := cellType == TypeDateTime || (cellType != TypeDate && math.Mod(serial, 1) != 0)
 	format := columnNumberFormat
 	if format == "" && showsTime {
@@ -204,10 +223,10 @@ func dateCell(serial float64, style Style, cellType CellType, columnNumberFormat
 	if format == "" {
 		format = defaultDateFormat
 	}
-	return numberCell(serial, withNumberFormat(style, format))
+	c.setNumber(serial, style, format)
 }
 
-func toGridCell(value Value, style Style, cellType CellType, column columnFormat, options typingOptions) gridCell {
+func fillGridCell(dst *gridCell, value *Value, style *Style, cellType CellType, column columnFormat, options typingOptions) {
 	effectiveType := cellType
 	if effectiveType == "" {
 		effectiveType = column.cellType
@@ -217,56 +236,69 @@ func toGridCell(value Value, style Style, cellType CellType, column columnFormat
 	case ValueDate:
 		serial, valid := dateToSerial(value.moment, options.location)
 		if !valid {
-			return emptyCell(style)
+			dst.style = *style
+			return
 		}
-		return dateCell(serial, style, effectiveType, column.numberFormat)
+		dst.setDate(serial, style, effectiveType, column.numberFormat)
 	case ValueBoolean:
 		if effectiveType == TypeText {
-			return textCell(strconv.FormatBool(value.flag), style)
+			dst.setText(strconv.FormatBool(value.flag), style)
+			return
 		}
-		return booleanCell(value.flag, withNumberFormat(style, column.numberFormat))
+		dst.setBoolean(value.flag, style, column.numberFormat)
 	case ValueNumber:
 		if effectiveType == TypeText {
-			return textCell(jsNumberText(value.number), style)
+			dst.setText(jsNumberText(value.number), style)
+			return
 		}
-		return numberCell(value.number, withNumberFormat(style, column.numberFormat))
+		dst.setNumber(value.number, style, column.numberFormat)
 	case ValueText:
-		return textToGridCell(value.text, style, effectiveType, column, options)
+		fillTextCell(dst, value.text, style, effectiveType, column, options)
+	default:
+		dst.setStyle(style, column.numberFormat)
 	}
-	return emptyCell(withNumberFormat(style, column.numberFormat))
 }
 
-func textToGridCell(text string, style Style, effectiveType CellType, column columnFormat, options typingOptions) gridCell {
+func fillTextCell(dst *gridCell, text string, style *Style, effectiveType CellType, column columnFormat, options typingOptions) {
 	if text == "" {
-		return emptyCell(withNumberFormat(style, column.numberFormat))
+		dst.setStyle(style, column.numberFormat)
+		return
 	}
 	switch effectiveType {
 	case TypeNumber:
 		number, valid := parseNumberText(text)
 		if !valid {
-			return textCell(text, style)
+			dst.setText(text, style)
+			return
 		}
-		return numberCell(number, withNumberFormat(style, column.numberFormat))
+		dst.setNumber(number, style, column.numberFormat)
+		return
 	case TypeDate, TypeDateTime:
 		serial, valid := parseDateText(text, options.location)
 		if !valid {
-			return textCell(text, style)
+			dst.setText(text, style)
+			return
 		}
-		return dateCell(serial, style, effectiveType, column.numberFormat)
+		dst.setDate(serial, style, effectiveType, column.numberFormat)
+		return
 	case TypeBoolean:
 		flag, valid := parseBooleanText(text)
 		if !valid {
-			return textCell(text, style)
+			dst.setText(text, style)
+			return
 		}
-		return booleanCell(flag, style)
+		dst.setBoolean(flag, style, "")
+		return
 	case TypeText:
-		return textCell(text, style)
+		dst.setText(text, style)
+		return
 	}
 
 	if options.detectNumbers && digitCount(text) <= maxDetectedDigits {
 		if number, valid := parsePlainNumber(text); valid {
-			return numberCell(number, withNumberFormat(style, column.numberFormat))
+			dst.setNumber(number, style, column.numberFormat)
+			return
 		}
 	}
-	return textCell(text, style)
+	dst.setText(text, style)
 }

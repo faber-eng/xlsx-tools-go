@@ -122,7 +122,7 @@ func (l *internedList) appendTo(dst []byte) []byte {
 	return dst
 }
 
-func fontSizeOf(style Style) float64 {
+func fontSizeOf(style *Style) float64 {
 	if style.FontSize == 0 {
 		return defaultFontSize
 	}
@@ -139,7 +139,7 @@ func fontXML(style Style) string {
 		builder.WriteString("<u/>")
 	}
 	builder.WriteString(`<sz val="`)
-	builder.WriteString(jsNumberText(fontSizeOf(style)))
+	builder.WriteString(jsNumberText(fontSizeOf(&style)))
 	builder.WriteString(`"/>`)
 	if color := toARGB(style.Color); color != "" {
 		builder.WriteString(`<color rgb="` + color + `"/>`)

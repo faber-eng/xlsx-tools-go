@@ -295,6 +295,48 @@ type workbook struct {
 	failure       error
 	columnStyles  []columnStyle
 	hasFormulas   bool
+	numbers       rowNumbers
+	rowText       []byte
+	columnNames   [][]byte
+}
+
+type numberSpan struct {
+	start, end int
+}
+
+type rowNumbers struct {
+	text  []byte
+	spans []numberSpan
+}
+
+func (n *rowNumbers) reset(columns int) {
+	n.text = n.text[:0]
+	n.spans = n.spans[:0]
+	for range columns {
+		n.spans = append(n.spans, numberSpan{})
+	}
+}
+
+func (n *rowNumbers) format(columnIndex int, number float64) []byte {
+	start := len(n.text)
+	n.text = appendJSNumber(n.text, number)
+	n.spans[columnIndex] = numberSpan{start, len(n.text)}
+	return n.text[start:]
+}
+
+func (n *rowNumbers) lookup(columnIndex int) ([]byte, bool) {
+	if columnIndex >= len(n.spans) || n.spans[columnIndex].end == 0 {
+		return nil, false
+	}
+	span := n.spans[columnIndex]
+	return n.text[span.start:span.end], true
+}
+
+func (w *workbook) columnName(columnIndex int) []byte {
+	for len(w.columnNames) <= columnIndex {
+		w.columnNames = append(w.columnNames, appendColumnName(nil, len(w.columnNames)))
+	}
+	return w.columnNames[columnIndex]
 }
 
 func newWorkbook(output io.Writer, options workbookOptions) *workbook {
@@ -760,10 +802,14 @@ func sampleCharacters(cells []gridCell) int {
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	sheet := w.sheet
 	sheet.columnCount = max(sheet.columnCount, len(cells))
-	height := rowHeight(cells, sheet.maxRowHeight)
+	w.numbers.reset(len(cells))
+	var height float64
 	if sheet.widthAware {
-		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight)
+		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight, &w.numbers)
+	} else {
+		height = rowHeight(cells, sheet.maxRowHeight, &w.numbers)
 	}
+	w.rowText = strconv.AppendInt(w.rowText[:0], int64(rowIndex+1), 10)
 	hasImages := w.images != nil && rowHasPlacedImages(cells)
 	if hasImages {
 		height = min(max(height, w.imageRowHeight(sheet, cells)), sheet.maxRowHeight)
@@ -804,14 +850,16 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 
 func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
 	xml = append(xml, `<c r="`...)
-	xml = appendCellReference(xml, rowIndex, columnIndex)
+	xml = append(xml, w.columnName(columnIndex)...)
+	xml = append(xml, w.rowText...)
 	xml = append(xml, `" s="`...)
-	style := cell.style
+	style := &cell.style
 	if columnIndex < len(w.sheet.columnOverrides) {
-		if _, err := w.styles.indexOf(style); err != nil {
+		if _, err := w.styles.indexOf(*style); err != nil {
 			return xml, err
 		}
-		style = applyColumnStyle(style, w.sheet.columnOverrides, columnIndex)
+		overridden := applyColumnStyle(*style, w.sheet.columnOverrides, columnIndex)
+		style = &overridden
 	}
 	styleIndex, err := w.styleIndex(style, columnIndex)
 	if err != nil {
@@ -830,7 +878,11 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 		return append(xml, `"/>`...), nil
 	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
 		xml = append(xml, `"><v>`...)
-		xml = appendJSNumber(xml, cell.number)
+		if text, found := w.numbers.lookup(columnIndex); found {
+			xml = append(xml, text...)
+		} else {
+			xml = appendJSNumber(xml, cell.number)
+		}
 		return append(xml, "</v></c>"...), nil
 	case cell.kind == kindBoolean:
 		return appendBooleanValue(xml, cell.flag), nil
@@ -889,19 +941,19 @@ func appendFormulaCell(xml []byte, cell *gridCell) []byte {
 	return append(xml, "</c>"...)
 }
 
-func (w *workbook) styleIndex(style Style, columnIndex int) (int, error) {
+func (w *workbook) styleIndex(style *Style, columnIndex int) (int, error) {
 	for len(w.columnStyles) <= columnIndex {
 		w.columnStyles = append(w.columnStyles, columnStyle{})
 	}
 	cached := &w.columnStyles[columnIndex]
-	if cached.known && cached.style == style {
+	if cached.known && cached.style == *style {
 		return cached.index, nil
 	}
-	index, err := w.styles.indexOf(style)
+	index, err := w.styles.indexOf(*style)
 	if err != nil {
 		return 0, err
 	}
-	*cached = columnStyle{style: style, index: index, known: true}
+	*cached = columnStyle{style: *style, index: index, known: true}
 	return index, nil
 }
 
@@ -946,7 +998,7 @@ func (w *workbook) flushPending() {
 	}
 }
 
-func displayLength(cell *gridCell) int {
+func displayLength(cell *gridCell, numbers *rowNumbers, columnIndex int) int {
 	switch cell.kind {
 	case kindEmpty:
 		return 0
@@ -955,22 +1007,27 @@ func displayLength(cell *gridCell) int {
 	case kindBoolean:
 		return len(strconv.FormatBool(cell.flag))
 	}
-	var scratch [32]byte
-	length := len(appendJSNumber(scratch[:0], cell.number))
+	var length int
+	if numbers != nil {
+		length = len(numbers.format(columnIndex, cell.number))
+	} else {
+		var scratch [32]byte
+		length = len(appendJSNumber(scratch[:0], cell.number))
+	}
 	if cell.style.NumberFormat != "" {
 		return max(length, utf16Length(cell.style.NumberFormat))
 	}
 	return length
 }
 
-func rowHeight(cells []gridCell, limit float64) float64 {
+func rowHeight(cells []gridCell, limit float64, numbers *rowNumbers) float64 {
 	height := float64(minRowHeight)
 	for index := range cells {
-		length := displayLength(&cells[index])
+		length := displayLength(&cells[index], numbers, index)
 		if length == 0 {
 			continue
 		}
-		lineHeight := fontSizeOf(cells[index].style) * lineHeightFactor
+		lineHeight := fontSizeOf(&cells[index].style) * lineHeightFactor
 		lines := math.Ceil(float64(length) / charactersPerLine)
 		if cells[index].style.Wrap == WrapOff {
 			lines = 1
@@ -1002,14 +1059,14 @@ func cellWraps(cell *gridCell, columns []Column, columnIndex int) bool {
 	return true
 }
 
-func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, limit float64) float64 {
+func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, limit float64, numbers *rowNumbers) float64 {
 	height := float64(minRowHeight)
 	for columnIndex := range cells {
 		cell := &cells[columnIndex]
-		if displayLength(cell) == 0 {
+		if displayLength(cell, numbers, columnIndex) == 0 {
 			continue
 		}
-		lineHeight := fontSizeOf(cell.style) * lineHeightFactor
+		lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
 		lines := 1.0
 		if cell.kind == kindText && cellWraps(cell, columns, columnIndex) {
 			width := defaultColumnWidth
@@ -1033,7 +1090,7 @@ func columnWidths(rows [][]gridCell) []float64 {
 			for len(longest) <= columnIndex {
 				longest = append(longest, 0)
 			}
-			length := displayLength(&row[columnIndex])
+			length := displayLength(&row[columnIndex], nil, columnIndex)
 			if image := row[columnIndex].image; image != nil && image.columns == 1 {
 				length = max(length, (image.width+pixelsPerCharacter-1)/pixelsPerCharacter)
 			}
