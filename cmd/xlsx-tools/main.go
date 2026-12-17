@@ -77,11 +77,13 @@ To .xlsx:
   --no-header                The first CSV record is data, not a header.
   --no-types                 Write all CSV cells as text. Without it, numbers, dates and TRUE or FALSE get types.
   --types                    JSON input: also write numbers and dates in strings as typed cells.
+  --no-auto-width            Do not calculate the column widths. The tool then holds back no rows, so the first rows reach the file sooner.
+  --max-column-width <n>     The largest calculated column width, in characters, from 1 to 255. The default is 50.
 
 From a workbook file to .xlsx:
   The tool copies the values of one sheet. It copies no formulas, styles or other sheets.
   These options work: --sheet (the sheet to read; the new sheet has the same name), --utc, --serial-dates,
-  --no-header, --no-types, --sheet-overflow, --max-uncompressed-bytes, --max-source-bytes, --max-text-chars and --max-cells.
+  --no-header, --no-types, --no-auto-width, --max-column-width, --sheet-overflow, --max-uncompressed-bytes, --max-source-bytes, --max-text-chars and --max-cells.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error.
 `
@@ -102,6 +104,8 @@ var optionSpecs = map[string]optionSpec{
 	"no-types":               {},
 	"types":                  {},
 	"no-header":              {},
+	"no-auto-width":          {},
+	"max-column-width":       {takesValue: true},
 	"header-row":             {takesValue: true},
 	"format":                 {takesValue: true},
 	"arrays":                 {},
@@ -300,6 +304,34 @@ func headerRowOf(arguments parsedArguments) (int, error) {
 		return 0, usagef("--header-row must be a row number of 1 or more")
 	}
 	return number, nil
+}
+
+func maxColumnWidthOf(arguments parsedArguments) (float64, error) {
+	value, found := arguments.value("max-column-width")
+	if !found {
+		return 0, nil
+	}
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || !decimalNumber(value) || !(width >= 1 && width <= xlsx.MaxColumnWidth) {
+		return 0, usagef("--max-column-width must be a number from 1 to %d", xlsx.MaxColumnWidth)
+	}
+	return width, nil
+}
+
+func decimalNumber(text string) bool {
+	whole, fraction, hasPoint := strings.Cut(text, ".")
+	return allDigits(whole) && (!hasPoint || allDigits(fraction))
+}
+
+func (c conversion) widthOptions() (xlsx.AutoWidth, float64, error) {
+	maxWidth, err := maxColumnWidthOf(c.arguments)
+	if err != nil {
+		return xlsx.AutoWidthDefault, 0, err
+	}
+	if c.arguments.flags["no-auto-width"] {
+		return xlsx.AutoWidthOff, maxWidth, nil
+	}
+	return xlsx.AutoWidthDefault, maxWidth, nil
 }
 
 func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) {
@@ -535,6 +567,10 @@ func (c conversion) xlsToXlsx() error {
 	if err != nil {
 		return err
 	}
+	autoWidth, maxColumnWidth, err := c.widthOptions()
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
 	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
 	if err != nil {
@@ -542,6 +578,7 @@ func (c conversion) xlsToXlsx() error {
 	}
 	options := xlsx.XlsToXlsxOptions{
 		ReadOptions:   xlsx.ReadOptions{Sheet: sheet, SerialDates: c.arguments.flags["serial-dates"], NoTypes: c.arguments.flags["no-types"], Location: c.location()},
+		Writer:        xlsx.Options{AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth},
 		NoHeader:      c.arguments.flags["no-header"],
 		SheetOverflow: overflow,
 	}
@@ -562,8 +599,12 @@ func (c conversion) toXlsx() error {
 	if err != nil {
 		return err
 	}
+	autoWidth, maxColumnWidth, err := c.widthOptions()
+	if err != nil {
+		return err
+	}
 	sheetName, _ := c.arguments.value("sheet")
-	writer := xlsx.Options{SheetName: sheetName, Location: c.location()}
+	writer := xlsx.Options{SheetName: sheetName, Location: c.location(), AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth}
 	source, closeSource, err := openSource(c.input, c.env)
 	if err != nil {
 		return err

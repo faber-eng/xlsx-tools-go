@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"io"
 	"os"
@@ -487,5 +488,85 @@ func TestMaxCellsOption(t *testing.T) {
 	xlsxOutput := filepath.Join(directory, "o.xlsx")
 	if failed := invoke(t, "", "convert", html, xlsxOutput, "--max-cells", "3"); failed.code != 1 {
 		t.Errorf("to xlsx: %+v", failed)
+	}
+}
+
+func sheetXMLOf(t *testing.T, path string) string {
+	t.Helper()
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	for _, file := range archive.File {
+		if file.Name != "xl/worksheets/sheet1.xml" {
+			continue
+		}
+		reader, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		content, err := io.ReadAll(reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+	t.Fatal("no sheet1.xml")
+	return ""
+}
+
+func TestWidthOptionsOfTheCommand(t *testing.T) {
+	directory := t.TempDir()
+	csv := filepath.Join(directory, "wide.csv")
+	if err := os.WriteFile(csv, []byte("name,note\n"+strings.Repeat("a", 60)+",b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		arguments []string
+		want      string
+		absent    string
+	}{
+		{nil, `<col min="1" max="1" width="50.83203125"`, ""},
+		{[]string{"--max-column-width", "20"}, `<col min="1" max="1" width="20.83203125"`, ""},
+		{[]string{"--max-column-width", "12.5"}, `<col min="1" max="1" width="13.33203125"`, ""},
+		{[]string{"--no-auto-width"}, `<sheetData>`, "<cols>"},
+		{[]string{"--no-auto-width", "--max-column-width", "20"}, `<sheetData>`, "<cols>"},
+	}
+	for _, test := range cases {
+		output := filepath.Join(directory, "out.xlsx")
+		arguments := append([]string{"convert", csv, output}, test.arguments...)
+		if result := invoke(t, "", arguments...); result.code != 0 {
+			t.Fatalf("%v: %+v", test.arguments, result)
+		}
+		content := sheetXMLOf(t, output)
+		if !strings.Contains(content, test.want) {
+			t.Errorf("%v: want %s in %s", test.arguments, test.want, content)
+		}
+		if test.absent != "" && strings.Contains(content, test.absent) {
+			t.Errorf("%v: found %s", test.arguments, test.absent)
+		}
+	}
+	for _, value := range []string{"0", "0.5", "256", "abc", "1e2", ".5", "5."} {
+		result := invoke(t, "", "convert", csv, filepath.Join(directory, "bad.xlsx"), "--max-column-width", value)
+		if result.code != 2 || !strings.Contains(result.stderr, "--max-column-width must be a number from 1 to 255") {
+			t.Errorf("%q: %+v", value, result)
+		}
+	}
+}
+
+func TestWidthOptionsApplyToWorkbookInput(t *testing.T) {
+	directory := t.TempDir()
+	plain := filepath.Join(directory, "plain.xlsx")
+	limited := filepath.Join(directory, "limited.xlsx")
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", plain, "--utc"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", limited, "--utc", "--no-auto-width"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	if !strings.Contains(sheetXMLOf(t, plain), "<cols>") || strings.Contains(sheetXMLOf(t, limited), "<cols>") {
+		t.Error("--no-auto-width has no effect on a workbook input")
 	}
 }
