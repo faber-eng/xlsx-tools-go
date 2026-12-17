@@ -41,19 +41,45 @@ type tsvDecoder struct {
 	joined   []byte
 	output   []byte
 	utf16    utf16Transcoder
+	table    *[128]uint32
+	legacy   legacyDecoder
 }
 
-func newTSVDecoder(encoding textEncoding) *tsvDecoder {
-	return &tsvDecoder{encoding: encoding, utf16: utf16Transcoder{bigEndian: encoding == encodingUTF16BE}}
+func newTSVDecoder(encoding textEncoding) (*tsvDecoder, error) {
+	decoder := &tsvDecoder{encoding: encoding, utf16: utf16Transcoder{bigEndian: encoding == encodingUTF16BE}}
+	switch {
+	case encoding == encodingUTF8, encoding == encodingUTF16LE, encoding == encodingUTF16BE, encoding == encodingWindows1252:
+	case isMultiByteEncoding(encoding):
+		legacyName, _ := legacyEncodingOf(encoding)
+		legacy, err := newLegacyDecoder(legacyName)
+		if err != nil {
+			return nil, err
+		}
+		decoder.legacy = legacy
+	default:
+		table, err := singleByteTable(encoding)
+		if err != nil {
+			return nil, err
+		}
+		decoder.table = table
+	}
+	return decoder, nil
 }
 
-func (d *tsvDecoder) decode(block []byte) []byte {
+func (d *tsvDecoder) decode(block []byte) ([]byte, error) {
 	d.output = d.output[:0]
-	switch d.encoding {
-	case encodingUTF16LE, encodingUTF16BE:
+	switch {
+	case d.encoding == encodingUTF16LE || d.encoding == encodingUTF16BE:
 		d.output = d.utf16.write(d.output, block)
-	case encodingWindows1252:
+	case d.encoding == encodingWindows1252:
 		d.output = appendWindows1252(d.output, block)
+	case d.table != nil:
+		d.output = appendSingleByte(d.output, block, d.table)
+	case d.legacy != nil:
+		var err error
+		if d.output, err = d.legacy.decode(d.output, block); err != nil {
+			return nil, err
+		}
 	default:
 		data := block
 		if len(d.carry) > 0 {
@@ -64,26 +90,34 @@ func (d *tsvDecoder) decode(block []byte) []byte {
 		d.output = appendUTF8Replacing(d.output, data[:len(data)-held])
 		d.carry = append(d.carry[:0], data[len(data)-held:]...)
 	}
-	return replaceNUL(d.output)
+	return replaceNUL(d.output), nil
 }
 
-func (d *tsvDecoder) end() []byte {
+func (d *tsvDecoder) end() ([]byte, error) {
 	d.output = d.output[:0]
-	switch d.encoding {
-	case encodingUTF16LE, encodingUTF16BE:
+	switch {
+	case d.encoding == encodingUTF16LE || d.encoding == encodingUTF16BE:
 		d.output = d.utf16.finish(d.output)
-	case encodingWindows1252:
+	case d.encoding == encodingWindows1252, d.table != nil:
+	case d.legacy != nil:
+		var err error
+		if d.output, err = d.legacy.finish(d.output); err != nil {
+			return nil, err
+		}
 	default:
 		d.output = appendUTF8Replacing(d.output, d.carry)
 		d.carry = d.carry[:0]
 	}
-	return replaceNUL(d.output)
+	return replaceNUL(d.output), nil
 }
 
 func (b *tsvBook) rows(options ReadOptions, _ int, yield func(ReadRow, error) bool) error {
 	typing := typingOf(options)
 	parser := newCSVParser("\t", false)
-	decoder := newTSVDecoder(b.file.encoding)
+	decoder, err := newTSVDecoder(b.file.encoding)
+	if err != nil {
+		return err
+	}
 	reader := newRangeReader(b.file.source, b.file.start, b.file.end, b.budget, b.closed)
 	number := 0
 	drain := func() error {
@@ -109,12 +143,20 @@ func (b *tsvBook) rows(options ReadOptions, _ int, yield func(ReadRow, error) bo
 		if err != nil {
 			return err
 		}
-		parser.feed(decoder.decode(block))
+		text, err := decoder.decode(block)
+		if err != nil {
+			return err
+		}
+		parser.feed(text)
 		if err := drain(); err != nil {
 			return stoppedAsNil(err)
 		}
 	}
-	parser.feed(decoder.end())
+	tail, err := decoder.end()
+	if err != nil {
+		return err
+	}
+	parser.feed(tail)
 	if err := drain(); err != nil {
 		return stoppedAsNil(err)
 	}

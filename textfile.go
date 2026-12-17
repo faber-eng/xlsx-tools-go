@@ -32,6 +32,7 @@ type textFile struct {
 	start    int64
 	end      int64
 	encoding textEncoding
+	view     viewDecoder
 	cleanup  func() error
 }
 
@@ -42,13 +43,6 @@ func (f *textFile) close() error {
 	cleanup := f.cleanup
 	f.cleanup = nil
 	return cleanup()
-}
-
-func (f *textFile) eightBit() textEncoding {
-	if f.encoding == encodingWindows1252 {
-		return encodingWindows1252
-	}
-	return encodingUTF8
 }
 
 type rangeReader struct {
@@ -166,13 +160,71 @@ func (t *utf16Transcoder) finish(destination []byte) []byte {
 	return destination
 }
 
-func openTextFile(source io.ReaderAt, size int64, detected detectedSource, budget *readBudget, closed *atomic.Bool, keepUTF16 bool, cleanup func() error) (*textFile, error) {
-	encoding := detected.encoding
-	start := int64(detected.bomLength)
-	if keepUTF16 || (encoding != encodingUTF16LE && encoding != encodingUTF16BE) {
-		return &textFile{source: source, start: start, end: size, encoding: encoding, cleanup: cleanup}, nil
+type blockTranscoder interface {
+	write(destination, block []byte) ([]byte, error)
+	finish(destination []byte) ([]byte, error)
+}
+
+type utf16BlockTranscoder struct {
+	transcoder utf16Transcoder
+}
+
+func (t *utf16BlockTranscoder) write(destination, block []byte) ([]byte, error) {
+	return t.transcoder.write(destination, block), nil
+}
+
+func (t *utf16BlockTranscoder) finish(destination []byte) ([]byte, error) {
+	return t.transcoder.finish(destination), nil
+}
+
+type legacyBlockTranscoder struct {
+	decoder legacyDecoder
+}
+
+func (t *legacyBlockTranscoder) write(destination, block []byte) ([]byte, error) {
+	return t.decoder.decode(destination, block)
+}
+
+func (t *legacyBlockTranscoder) finish(destination []byte) ([]byte, error) {
+	return t.decoder.finish(destination)
+}
+
+func transcoderFor(encoding textEncoding) (blockTranscoder, error) {
+	switch {
+	case encoding == encodingUTF16LE || encoding == encodingUTF16BE:
+		return &utf16BlockTranscoder{transcoder: utf16Transcoder{bigEndian: encoding == encodingUTF16BE}}, nil
+	case isMultiByteEncoding(encoding):
+		legacyName, _ := legacyEncodingOf(encoding)
+		decoder, err := newLegacyDecoder(legacyName)
+		if err != nil {
+			return nil, err
+		}
+		return &legacyBlockTranscoder{decoder: decoder}, nil
 	}
-	transcoded, err := transcodeUTF16(source, start, size, encoding == encodingUTF16BE, budget, closed)
+	return nil, nil
+}
+
+func openTextFile(source io.ReaderAt, size int64, detected detectedSource, budget *readBudget, closed *atomic.Bool, direct bool, cleanup func() error) (*textFile, error) {
+	encoding := detected.encoding
+	if encoding == "" {
+		encoding = encodingUTF8
+	}
+	start := int64(detected.bomLength)
+	var transcoder blockTranscoder
+	if !direct {
+		var err error
+		if transcoder, err = transcoderFor(encoding); err != nil {
+			return nil, err
+		}
+	}
+	if transcoder == nil {
+		view, err := newViewDecoder(encoding)
+		if err != nil {
+			return nil, err
+		}
+		return &textFile{source: source, start: start, end: size, encoding: encoding, view: view, cleanup: cleanup}, nil
+	}
+	transcoded, err := transcodeToUTF8(source, start, size, transcoder, budget, closed)
 	if err != nil {
 		return nil, err
 	}
@@ -195,9 +247,8 @@ func joinCleanup(first, second func() error) func() error {
 	}
 }
 
-func transcodeUTF16(source io.ReaderAt, start, end int64, bigEndian bool, budget *readBudget, closed *atomic.Bool) (*textFile, error) {
+func transcodeToUTF8(source io.ReaderAt, start, end int64, transcoder blockTranscoder, budget *readBudget, closed *atomic.Bool) (*textFile, error) {
 	reader := newRangeReader(source, start, end, budget, closed)
-	transcoder := &utf16Transcoder{bigEndian: bigEndian}
 	if end-start <= transcodeMemoryBytes {
 		var memory []byte
 		for {
@@ -208,10 +259,15 @@ func transcodeUTF16(source io.ReaderAt, start, end int64, bigEndian bool, budget
 			if err != nil {
 				return nil, err
 			}
-			memory = transcoder.write(memory, block)
+			if memory, err = transcoder.write(memory, block); err != nil {
+				return nil, err
+			}
 		}
-		memory = transcoder.finish(memory)
-		return &textFile{source: bytes.NewReader(memory), end: int64(len(memory)), encoding: encodingUTF8}, nil
+		memory, err := transcoder.finish(memory)
+		if err != nil {
+			return nil, err
+		}
+		return &textFile{source: bytes.NewReader(memory), end: int64(len(memory)), encoding: encodingUTF8, view: viewDecoder{encoding: encodingUTF8}}, nil
 	}
 	file, err := os.CreateTemp("", textTemporaryPattern)
 	if err != nil {
@@ -237,12 +293,17 @@ func transcodeUTF16(source io.ReaderAt, start, end int64, bigEndian bool, budget
 		if err != nil {
 			return abandon(err)
 		}
-		output = transcoder.write(output, block)
+		if output, err = transcoder.write(output, block); err != nil {
+			return abandon(err)
+		}
 		if err := flush(); err != nil {
 			return abandon(readErrorCause(CodeIO, "Cannot write the temporary file: "+err.Error(), err))
 		}
 	}
-	output = transcoder.finish(output)
+	output, err = transcoder.finish(output)
+	if err != nil {
+		return abandon(err)
+	}
 	if err := flush(); err != nil {
 		return abandon(readErrorCause(CodeIO, "Cannot write the temporary file: "+err.Error(), err))
 	}
@@ -253,5 +314,5 @@ func transcodeUTF16(source io.ReaderAt, start, end int64, bigEndian bool, budget
 		}
 		return closeErr
 	}
-	return &textFile{source: file, end: written, encoding: encodingUTF8, cleanup: cleanup}, nil
+	return &textFile{source: file, end: written, encoding: encodingUTF8, view: viewDecoder{encoding: encodingUTF8}, cleanup: cleanup}, nil
 }

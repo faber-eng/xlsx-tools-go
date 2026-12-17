@@ -213,16 +213,16 @@ func utf16WithoutBOM(head []byte) (textEncoding, bool) {
 		spaceLittle := high == 0 && isTextSpaceByte(low)
 		spaceBig := low == 0 && isTextSpaceByte(high)
 		if !spaceLittle && !spaceBig {
-			return 0, false
+			return "", false
 		}
 	}
-	return 0, false
+	return "", false
 }
 
 func declaredEncoding(label string) (textEncoding, error) {
 	encoding, found := labelEncoding(label)
 	if !found {
-		return 0, encodingError(label)
+		return "", encodingError(label)
 	}
 	if encoding == encodingUTF16LE || encoding == encodingUTF16BE {
 		return encodingUTF8, nil
@@ -366,24 +366,27 @@ func isXlsxWorkbookPart(lower []uint16) bool {
 		(unitsIndex(lower, "schemas.openxmlformats.org/spreadsheetml/2006/main", 0) != -1 || unitsIndex(lower, "purl.oclc.org/ooxml/spreadsheetml/main", 0) != -1)
 }
 
-func textSource(head []byte) (detectedSource, error) {
+func textSource(head []byte, requested textEncoding) (detectedSource, error) {
 	if isUTF32Mark(head) {
 		return detectedSource{}, utf32Error()
 	}
 	var encoding textEncoding
 	bomLength := 0
-	hasMark := false
 	switch {
 	case len(head) >= 3 && head[0] == 0xef && head[1] == 0xbb && head[2] == 0xbf:
-		encoding, bomLength, hasMark = encodingUTF8, 3, true
+		encoding, bomLength = encodingUTF8, 3
 	case len(head) >= 2 && head[0] == 0xff && head[1] == 0xfe:
-		encoding, bomLength, hasMark = encodingUTF16LE, 2, true
+		encoding, bomLength = encodingUTF16LE, 2
 	case len(head) >= 2 && head[0] == 0xfe && head[1] == 0xff:
-		encoding, bomLength, hasMark = encodingUTF16BE, 2, true
+		encoding, bomLength = encodingUTF16BE, 2
 	}
-	if !hasMark {
-		encoding, hasMark = utf16WithoutBOM(head)
+	if encoding == "" {
+		encoding = requested
 	}
+	if encoding == "" {
+		encoding, _ = utf16WithoutBOM(head)
+	}
+	hasMark := encoding != ""
 	text := headUnits(head, encoding, bomLength)
 	start := 0
 	for start < len(text) && isTextSpace(text[start]) {
@@ -454,7 +457,7 @@ func textSource(head []byte) (detectedSource, error) {
 	return detectedSource{}, readError(CodeNotZip, notWorkbookNotice)
 }
 
-func detectSource(head []byte) (detectedSource, error) {
+func detectSource(head []byte, requested textEncoding) (detectedSource, error) {
 	if len(head) >= 2 && head[0] == 'P' && head[1] == 'K' {
 		return detectedSource{format: formatXLSX}, nil
 	}
@@ -464,5 +467,5 @@ func detectSource(head []byte) (detectedSource, error) {
 	if startsWithOldBIFF(head) {
 		return detectedSource{}, readError(CodeUnsupported, "The file is an Excel 2.x, 3.x or 4.x workbook. The reader opens .xlsx files and Excel 97-2003 .xls files (BIFF8). "+fixItMessage)
 	}
-	return textSource(head)
+	return textSource(head, requested)
 }

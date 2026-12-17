@@ -8,32 +8,21 @@ import (
 
 const (
 	maxEncodingLabelChars   = 40
-	unsupportedEncodingHint = "The reader reads UTF-8, UTF-16 and windows-1252 (Latin-1) text. Open the file in Excel and save it as .xlsx."
+	unsupportedEncodingHint = "The reader reads UTF-8, UTF-16, all the WHATWG single-byte encodings (for example windows-1252 and ISO-8859-2), Shift_JIS, EUC-JP, GBK, GB18030, Big5 and EUC-KR text. Open the file in Excel and save it as .xlsx."
 )
 
-type textEncoding uint8
+type textEncoding = string
 
 const (
-	encodingUTF8 textEncoding = iota
-	encodingUTF16LE
-	encodingUTF16BE
-	encodingWindows1252
+	encodingUTF8        textEncoding = "utf8"
+	encodingUTF16LE     textEncoding = "utf16le"
+	encodingUTF16BE     textEncoding = "utf16be"
+	encodingWindows1252 textEncoding = "windows-1252"
 )
 
 var windows1252High = [32]rune{
 	0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008d, 0x017d, 0x008f,
 	0x0090, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x009d, 0x017e, 0x0178,
-}
-
-var textEncodingLabels = map[string]textEncoding{
-	"utf-8": encodingUTF8, "utf8": encodingUTF8, "unicode-1-1-utf-8": encodingUTF8,
-	"windows-1252": encodingWindows1252, "cp1252": encodingWindows1252, "x-cp1252": encodingWindows1252,
-	"iso-8859-1": encodingWindows1252, "iso8859-1": encodingWindows1252, "iso_8859-1": encodingWindows1252,
-	"latin1": encodingWindows1252, "l1": encodingWindows1252, "cp819": encodingWindows1252, "ibm819": encodingWindows1252,
-	"csisolatin1": encodingWindows1252, "us-ascii": encodingWindows1252, "ascii": encodingWindows1252,
-	"ansi_x3.4-1968": encodingWindows1252, "iso-ir-100": encodingWindows1252,
-	"utf-16": encodingUTF16LE, "utf-16le": encodingUTF16LE, "unicode": encodingUTF16LE, "ucs-2": encodingUTF16LE,
-	"utf-16be": encodingUTF16BE,
 }
 
 func utf32Error() error {
@@ -60,8 +49,7 @@ func encodingError(label string) error {
 }
 
 func labelEncoding(label string) (textEncoding, bool) {
-	encoding, found := textEncodingLabels[strings.ToLower(jsTrim(label))]
-	return encoding, found
+	return lookupTextEncoding(label)
 }
 
 func isValidUTF8Prefix(bytes []byte) bool {
@@ -233,14 +221,46 @@ func appendWindows1252(destination, data []byte) []byte {
 	return destination
 }
 
-func decodeBytesView(destination, data []byte, encoding textEncoding) []byte {
+type viewDecoder struct {
+	encoding textEncoding
+	table    *[128]uint32
+}
+
+func newViewDecoder(encoding textEncoding) (viewDecoder, error) {
+	view := viewDecoder{encoding: encoding}
+	if encoding == encodingUTF8 || encoding == encodingWindows1252 || !isSingleByteEncoding(encoding) {
+		return view, nil
+	}
+	table, err := singleByteTable(encoding)
+	if err != nil {
+		return viewDecoder{}, err
+	}
+	view.table = table
+	return view, nil
+}
+
+func (v viewDecoder) appendTo(destination, data []byte) []byte {
 	if !hasHighByte(data) {
 		return append(destination, data...)
 	}
-	if encoding == encodingWindows1252 {
+	switch {
+	case v.table != nil:
+		return appendSingleByte(destination, data, v.table)
+	case v.encoding == encodingWindows1252:
 		return appendWindows1252(destination, data)
 	}
 	return appendUTF8Replacing(destination, data)
+}
+
+func appendSingleByte(destination, data []byte, table *[128]uint32) []byte {
+	for _, character := range data {
+		if character < 0x80 {
+			destination = append(destination, character)
+		} else {
+			destination = appendCodePoint(destination, table[character-0x80])
+		}
+	}
+	return destination
 }
 
 func replaceNUL(data []byte) []byte {

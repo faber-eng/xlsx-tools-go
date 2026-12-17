@@ -325,7 +325,7 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	if err := readAtFull(source, 0, head); err != nil {
 		return nil, err
 	}
-	detected, err := detectSource(head)
+	detected, err := detectSource(head, limits.encoding)
 	if err != nil {
 		return nil, err
 	}

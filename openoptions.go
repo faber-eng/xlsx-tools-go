@@ -3,6 +3,7 @@ package xlsx
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 )
 
@@ -18,6 +19,8 @@ type openSettings struct {
 	textUnit             textUnit
 	maxCells             int64
 	hasMaxCells          bool
+	encoding             string
+	hasEncoding          bool
 }
 
 func WithMaxUncompressedBytes(limit int64) OpenOption {
@@ -57,7 +60,15 @@ func WithMaxCells(limit int64) OpenOption {
 	}
 }
 
+func WithEncoding(label string) OpenOption {
+	return func(settings *openSettings) {
+		settings.encoding = label
+		settings.hasEncoding = true
+	}
+}
+
 type openLimits struct {
+	encoding     textEncoding
 	cells        *cellBudget
 	inflate      *inflateBudget
 	reads        *readBudget
@@ -99,6 +110,13 @@ func resolveOpenOptions(options []OpenOption) (openLimits, error) {
 			return limits, errors.New("xlsx: MaxCells must be a number of cells, 0 or more")
 		}
 		limits.cells = &cellBudget{limit: settings.maxCells}
+	}
+	if settings.hasEncoding {
+		encoding, found := lookupTextEncoding(settings.encoding)
+		if !found {
+			return limits, errors.New("xlsx: Encoding must be one of: " + strings.Join(textEncodingNames[:], ", "))
+		}
+		limits.encoding = encoding
 	}
 	return limits, nil
 }

@@ -708,9 +708,9 @@ func (r *nulCheckReader) Read(destination []byte) (int, error) {
 	return count, nil
 }
 
-func decodeRawText(encoding textEncoding) func(destination, source []byte) []byte {
+func decodeRawText(view viewDecoder) func(destination, source []byte) []byte {
 	return func(destination, source []byte) []byte {
-		return decodeBytesView(destination, source, encoding)
+		return view.appendTo(destination, source)
 	}
 }
 
@@ -725,7 +725,7 @@ type spreadsheetMLBook struct {
 
 func openSpreadsheetMLBook(file *textFile, budget *readBudget, text *textBudget, closed *atomic.Bool) (*spreadsheetMLBook, error) {
 	index := newSMLIndexHandler()
-	scanner := newOffsetXMLScanner(index, spreadsheetMLPart, file.start, decodeRawText(file.eightBit()))
+	scanner := newOffsetXMLScanner(index, spreadsheetMLPart, file.start, decodeRawText(file.view))
 	index.scanner = scanner
 	scanner.hintSize(file.end - file.start)
 	reader := &nulCheckReader{inner: newRangeReader(file.source, file.start, file.end, budget, closed)}
@@ -759,7 +759,7 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 	}
 	handler := &smlRowsHandler{conversion: conversion, yield: yield}
 	start, end := b.index.starts[sheet], b.index.ends[sheet]
-	scanner := newOffsetXMLScanner(handler, spreadsheetMLPart, start, decodeRawText(b.file.eightBit()))
+	scanner := newOffsetXMLScanner(handler, spreadsheetMLPart, start, decodeRawText(b.file.view))
 	scanner.hintSize(end - start)
 	reader := &nulCheckReader{inner: newRangeReader(b.file.source, start, end, b.budget, b.closed)}
 	err := scanner.scan(reader)

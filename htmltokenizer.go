@@ -114,7 +114,7 @@ func referenceTailLength(buffer []byte, end, start int) int {
 
 type htmlTokenizer struct {
 	handler       htmlHandler
-	encoding      textEncoding
+	view          viewDecoder
 	attributeTags map[string]struct{}
 	pending       []byte
 	joined        []byte
@@ -139,12 +139,12 @@ type htmlTokenizer struct {
 	attributes    htmlAttributes
 }
 
-func newHTMLTokenizer(handler htmlHandler, encoding textEncoding, attributeTags []string, baseOffset int64) *htmlTokenizer {
+func newHTMLTokenizer(handler htmlHandler, view viewDecoder, attributeTags []string, baseOffset int64) *htmlTokenizer {
 	tags := make(map[string]struct{}, len(attributeTags))
 	for _, name := range attributeTags {
 		tags[name] = struct{}{}
 	}
-	return &htmlTokenizer{handler: handler, encoding: encoding, attributeTags: tags, bufferOffset: baseOffset}
+	return &htmlTokenizer{handler: handler, view: view, attributeTags: tags, bufferOffset: baseOffset}
 }
 
 func (t *htmlTokenizer) write(block []byte) error {
@@ -228,7 +228,7 @@ func (t *htmlTokenizer) scanText(buffer []byte, position int) (int, error) {
 			return length, nil
 		}
 		emitEnd := length
-		if t.encoding == encodingUTF8 {
+		if t.view.encoding == encodingUTF8 {
 			emitEnd -= utf8TailLength(buffer[position:length])
 		}
 		emitEnd = min(emitEnd, length-referenceTailLength(buffer, length, position))
@@ -510,7 +510,7 @@ func (t *htmlTokenizer) flushStyle() error {
 	if t.styleDropped || len(t.styleBuffer) == 0 {
 		return nil
 	}
-	t.decoded = decodeBytesView(t.decoded[:0], t.styleBuffer, t.encoding)
+	t.decoded = t.view.appendTo(t.decoded[:0], t.styleBuffer)
 	return t.handler.styleText(t.decoded)
 }
 
@@ -521,7 +521,7 @@ func (t *htmlTokenizer) emitText(raw []byte) error {
 func (t *htmlTokenizer) decode(raw []byte) []byte {
 	text := raw
 	if hasHighByte(raw) {
-		t.decoded = decodeBytesView(t.decoded[:0], raw, t.encoding)
+		t.decoded = t.view.appendTo(t.decoded[:0], raw)
 		text = t.decoded
 	}
 	if bytes.IndexByte(text, '&') >= 0 {

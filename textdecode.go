@@ -5,55 +5,70 @@ import "unicode/utf8"
 const replacementCharacter = "\xef\xbf\xbd"
 
 type textDecoder struct {
-	encoding string
-	carry    [4]byte
-	carryLen int
-	joined   []byte
-	high     rune
-	oddByte  int
-	hasOdd   bool
-	hasHigh  bool
+	encoding  textEncoding
+	table     *[128]uint32
+	legacy    legacyDecoder
+	bigEndian bool
+	carry     [4]byte
+	carryLen  int
+	joined    []byte
+	high      rune
+	oddByte   int
+	hasOdd    bool
+	hasHigh   bool
 }
 
-func newTextDecoder(encoding string) *textDecoder {
-	return &textDecoder{encoding: encoding}
-}
-
-func (d *textDecoder) decode(dst, chunk []byte) []byte {
-	switch d.encoding {
-	case "latin1":
-		return decodeLatin1(dst, chunk)
-	case "utf16le":
-		return d.decodeUTF16(dst, chunk)
+func newTextDecoder(encoding textEncoding) (*textDecoder, error) {
+	decoder := &textDecoder{encoding: encoding, bigEndian: encoding == encodingUTF16BE}
+	switch {
+	case encoding == encodingUTF8, encoding == encodingUTF16LE, encoding == encodingUTF16BE, encoding == encodingWindows1252:
+	case isMultiByteEncoding(encoding):
+		legacyName, _ := legacyEncodingOf(encoding)
+		legacy, err := newLegacyDecoder(legacyName)
+		if err != nil {
+			return nil, err
+		}
+		decoder.legacy = legacy
+	default:
+		table, err := singleByteTable(encoding)
+		if err != nil {
+			return nil, err
+		}
+		decoder.table = table
 	}
-	return d.decodeUTF8(dst, chunk)
+	return decoder, nil
 }
 
-func (d *textDecoder) finish(dst []byte) []byte {
-	switch d.encoding {
-	case "utf16le":
-		if d.hasHigh || d.hasOdd {
+func (d *textDecoder) decode(dst, chunk []byte) ([]byte, error) {
+	switch {
+	case d.encoding == encodingWindows1252:
+		return appendWindows1252(dst, chunk), nil
+	case d.encoding == encodingUTF16LE || d.encoding == encodingUTF16BE:
+		return d.decodeUTF16(dst, chunk), nil
+	case d.table != nil:
+		return appendSingleByte(dst, chunk, d.table), nil
+	case d.legacy != nil:
+		return d.legacy.decode(dst, chunk)
+	}
+	return d.decodeUTF8(dst, chunk), nil
+}
+
+func (d *textDecoder) finish(dst []byte) ([]byte, error) {
+	switch {
+	case d.encoding == encodingUTF16LE || d.encoding == encodingUTF16BE:
+		if d.hasHigh || (d.hasOdd && d.bigEndian) {
 			dst = append(dst, replacementCharacter...)
 		}
 		d.hasHigh, d.hasOdd = false, false
-	case "utf8":
+	case d.legacy != nil:
+		return d.legacy.finish(dst)
+	case d.encoding == encodingUTF8:
 		if d.carryLen > 0 {
 			dst = append(dst, replacementCharacter...)
 			d.carryLen = 0
 		}
 	}
-	return dst
-}
-
-func decodeLatin1(dst, chunk []byte) []byte {
-	for _, character := range chunk {
-		if character < 0x80 {
-			dst = append(dst, character)
-		} else {
-			dst = append(dst, 0xC0|character>>6, 0x80|character&0x3F)
-		}
-	}
-	return dst
+	return dst, nil
 }
 
 func (d *textDecoder) decodeUTF8(dst, chunk []byte) []byte {
@@ -97,18 +112,25 @@ func (d *textDecoder) decodeUTF16(dst, chunk []byte) []byte {
 		if len(chunk) == 0 {
 			return dst
 		}
-		dst = d.appendUnit(dst, rune(d.oddByte)|rune(chunk[0])<<8)
+		dst = d.appendUnit(dst, d.join(byte(d.oddByte), chunk[0]))
 		d.hasOdd = false
 		index = 1
 	}
 	for ; index+1 < len(chunk); index += 2 {
-		dst = d.appendUnit(dst, rune(chunk[index])|rune(chunk[index+1])<<8)
+		dst = d.appendUnit(dst, d.join(chunk[index], chunk[index+1]))
 	}
 	if index < len(chunk) {
 		d.oddByte = int(chunk[index])
 		d.hasOdd = true
 	}
 	return dst
+}
+
+func (d *textDecoder) join(first, second byte) rune {
+	if d.bigEndian {
+		return rune(first)<<8 | rune(second)
+	}
+	return rune(second)<<8 | rune(first)
 }
 
 func (d *textDecoder) appendUnit(dst []byte, unit rune) []byte {
