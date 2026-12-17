@@ -19,6 +19,8 @@ The library writes a styled `.xlsx` file in parts. Memory stays flat for any num
 | An .xlsx file to CSV or JSON | `XlsxToCSV`, `XlsxToJSON` |
 | An old .xls file to .xlsx | `XlsToXlsx` |
 | Read rows from a file | `ReadRows`, `ReadObjects`, `OpenWorkbook` |
+| Put the rows of a small sheet in a slice | `xlsx.Collect(xlsx.ReadRows(path, options), maxRows)`. 0 gives the limit of 100,000 rows. Past the limit, it returns `*ReadError` with `CodeLimit`. |
+| A hidden sheet | `Options.SheetState` for the first sheet, `WithSheetState` in `AddSheet`. At least one sheet must stay visible. |
 | Read the formula text of an .xlsx file | `ReadOptions{Formulas: true}` |
 | A picture in a cell or a logo on a sheet | `Cell.Image`, `AddImage` |
 | A column, bar, line or pie chart | `AddChart` |

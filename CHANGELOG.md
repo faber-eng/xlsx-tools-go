@@ -2,10 +2,29 @@
 
 ## Unreleased
 
+This version has the same functions as `@faber-eng/xlsx-tools` 0.25.0.
+
+### Added
+
+- `Collect(rows, maxRows)` puts the rows or the objects of an iterator in a slice. It works with `ReadRows`, `ReadObjects`, `Workbook.Rows` and `Workbook.Objects`. The signature is `func Collect[T any](rows iter.Seq2[T, error], maxRows int) ([]T, error)`. The whole sheet stays in memory. `maxRows` 0 gives the default of 100,000. A negative value, or a value above 1,048,576, is an error. Past the limit, `Collect` stops the read at once, `ReadRows` and `ReadObjects` close the file and remove their temporary files, and `Collect` returns a `*ReadError` with `CodeLimit`. The constants `DefaultCollectMaxRows` and `MaxCollectRows` give the two numbers. There are no `Load...` functions: the readers always stream. See [A small lookup sheet and a large data sheet](README.md#a-small-lookup-sheet-and-a-large-data-sheet).
+- `Options.SheetState` and `WithSheetState(state)` for `AddSheet`. The values are `SheetVisible` (default), `SheetHidden` and `SheetVeryHidden`, the same values as `SheetInfo.State` of the reader. At least one sheet must stay visible: if all sheets are hidden, `Close` returns an error and `CreateFile` removes the partial file. A value that is not one of the three states is an error. When the first tab is not visible, the writer writes `activeTab` and `firstSheet` of the workbook view for the first visible tab. A workbook with only visible sheets has the same bytes as before. A sheet that `SheetOverflow` adds is always visible. `AddSheet` before the first row names the first sheet, and its state has priority over `Options.SheetState`. `CSVToXlsx`, `JSONToXlsx` and `XlsToXlsx` write one visible sheet, so they refuse `Writer.SheetState` with `ConvertBadOption`. See [Hidden sheets](README.md#hidden-sheets).
+- Conformance cases for the sheet state, for text with `Z` and offsets in CSV, JSON, HTML, tab-separated text and `t="d"` cells, and for the limit of `Collect`. All compare with the npm package 0.25.0.
+
 ### Changed
 
+- `CSVToXlsx` and `JSONToXlsx` with types now type a date and time with `Z` or an offset. Before, they kept it as text. The reader now gives a `time.Time` for such text in an HTML table or in tab-separated text. A `t="d"` cell of an `.xlsx` file with `Z` or an offset now gives the UTC clock time. Before, it gave the exact instant. `ReadOptions.Location` decides the zone of the `time.Time`, as for all other date cells.
+- A date and time after 9999-12-31 23:59:59.999 stays text, also when it comes from a `time.Time`. The last Excel date is the upper limit now.
+- The message of a bad `Style.VerticalAlign` in a cell is `Cell style: VerticalAlign must be "top", "center" or "bottom"`, as in the npm package.
+- The README no longer lists the widths of `Convert` as a difference. `Convert` honored `AutoWidth` and `MaxColumnWidth` since 0.14.0, and the npm package 0.25.0 does the same.
 - The writer already makes almost no garbage in `WriteRows`. After warm-up it makes 0 allocations for each row. The set-up costs 3 MB for 1,000,000 rows. The 1.7 GB of garbage in the 1,000,000-row benchmark comes from the caller. Each `Cell` has 372 bytes, so a new `[]Cell` of 5 cells makes 1,860 bytes for each row. A caller that reuses its rows makes 16 garbage collections instead of 376 for 1,000,000 rows. CPU time on this PC goes from 3.6 s to 2.8 s at 1 CPU, and from 3.6 s to 2.6 s at 2 CPUs. A test (`TestWriteRowsAllocationsPerRow`) keeps the writer under 0.01 allocations for each row.
 - The compression goroutine stays. With reused rows at 2 CPUs, it gives 38% less wall time (2.7 s to 1.7 s). It uses 4% more CPU time (2.7 s to 2.8 s). See `memory/2026-12-17-writer-allocations.md`.
+
+### Fixed
+
+- Date text with `Z` or an offset (for example `2026-12-05T14:30:00Z` or `2026-12-05T14:30:00+02:00`) now gives the UTC date and time in the cell. This is also true when the computer has another time zone. Excel has no time zones. Before, the writer changed the instant to the time zone of `Options.Location`, so the cell changed with the zone. This applies to the type `TypeDate` or `TypeDateTime` of a column, a cell or a header, and to the types of `CSVToXlsx` and `JSONToXlsx`.
+- These texts stay text: a text with an invalid offset (for example `+24:00` or `+0160`), and a zone after a date without a time (`2026-12-05+05:00`). A date and time outside the range of Excel after the shift stays text too.
+- `XlsxToCSV` and `XlsxToJSON` already put the name of the sheet that they read in `ConvertSummary.Sheet`, also when a chart sheet comes first. A test now guards this.
+- A cell style with a bad `VerticalAlign` now has the same message as the npm package.
 
 ## 0.14.0 (2026-12-17)
 

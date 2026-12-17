@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.24.0. This document is for Go version v0.14.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. This document is for Go version v0.15.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -13,7 +13,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 | Capability | What it does | Main functions |
 |---|---|---|
 | Write | Makes `.xlsx` files from HTML tables, rows or objects. It writes one batch of rows at a time with flat memory. | `CreateFile`, `NewWriter`, `Convert` |
-| Read | Reads `.xlsx`, `.xls`, and the HTML, XML and text files with an `.xls` name, also in Shift_JIS, GBK, Big5, EUC-KR, ISO-8859-2, ISO-8859-15, KOI8-R and other encodings. It gives one row at a time. | `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` |
+| Read | Reads `.xlsx`, `.xls`, and the HTML, XML and text files with an `.xls` name, also in Shift_JIS, GBK, Big5, EUC-KR, ISO-8859-2, ISO-8859-15, KOI8-R and other encodings. It gives one row at a time. | `ReadRows`, `ReadObjects`, `Collect`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` |
 | Convert | Streams a workbook file to CSV, JSON or NDJSON. Streams CSV or JSON to `.xlsx`. Copies one sheet of any workbook file to `.xlsx`. | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants |
 | Command line | Converts files and lists the sheets of a file in a terminal. You write no code. | `xlsx-tools convert`, `xlsx-tools sheets` |
 
@@ -309,6 +309,24 @@ Rules:
 
 The options of `AddSheet` are in [`AddSheet`](#addsheetname-options).
 
+#### Hidden sheets
+
+A sheet can be visible, hidden or very hidden. A hidden sheet shows in the Excel menu "Unhide". A very hidden sheet shows only in the VBA editor. Use the `SheetState` option of `Options` for the first sheet. Use `WithSheetState` in `AddSheet` for the other sheets. The values are `SheetVisible` (the default), `SheetHidden` and `SheetVeryHidden`. They are the same values as `SheetInfo.State` of the reader.
+
+```go
+if err := writer.AddSheet("Lookup", xlsx.WithSheetState(xlsx.SheetHidden)); err != nil {
+	return err
+}
+```
+
+Rules:
+
+- At least one sheet must stay visible. If all sheets are hidden, `Close` returns an error, and `CreateFile` removes the partial file.
+- When the first tab is not visible, the writer makes the first visible tab the active tab. A workbook with a visible first tab has the same bytes as before.
+- `AddSheet` before the first row names the first sheet. Its `WithSheetState` has priority over `Options.SheetState`.
+- A sheet that `SheetOverflow` adds is always visible. The conversions `CSVToXlsx`, `JSONToXlsx` and `XlsToXlsx` write one visible sheet. They refuse `Writer.SheetState` with `ConvertBadOption`.
+- A value that is not one of the three states is an error.
+
 ### Sheet layout
 
 ```go
@@ -407,13 +425,14 @@ if err := writer.WriteHeader(header); err != nil {
 |---|---|
 | `number` | `1234.5`, `-3`, `1,299.50` |
 | `date` | `2026-12-05`, or ISO 8601 with a time |
-| `datetime` | `2026-12-05 14:30`, `2026-12-05T14:30:00Z` |
+| `datetime` | `2026-12-05 14:30`, `2026-12-05T14:30:00Z`, `2026-12-05T14:30:00+02:00` |
 | `boolean` | `true`, `false`, `yes`, `no`, `1`, `0` |
 | `text` | All text. Use it for IDs such as `007`. |
 
 - **Text that does not match the type stays text.** The export does not fail.
 - **Use `data-value` for formatted text.** For `$1,299.50`, write `<td data-value="1299.5">$1,299.50</td>`.
-- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly.
+- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too.
+- **A time zone gives the UTC clock time.** Excel has no time zones. A text with `Z` or an offset (`+05:30`, `-0800`) becomes the UTC date and time. For example, `2026-12-05T14:30:00+02:00` becomes 12:30 on 5 December. The time zone of the computer and `Options.Location` have no effect on it. The zone is valid only after a time. The hours of the offset are 0 to 23, and the minutes are 0 to 59. The date and time after the shift must be in the range of Excel. A text that breaks one of these rules stays text. `2026-12-05+05:00` and `2024-01-15-1234` have no time, so they stay text.
 - **A date without a format** gets `yyyy-mm-dd`. A date and time without a format gets `yyyy-mm-dd hh:mm:ss`.
 
 ### Styles
@@ -670,19 +689,89 @@ func (w *Workbook) Sheets() []SheetInfo
 func (w *Workbook) Rows(options ReadOptions) iter.Seq2[ReadRow, error]
 func (w *Workbook) Objects(options ReadOptions) iter.Seq2[ReadObject, error]
 func (w *Workbook) Close() error
+func Collect[T any](rows iter.Seq2[T, error], maxRows int) ([]T, error)
 ```
 
 `Sheets` gives a `SheetInfo` for each sheet, in tab order: `Name`, `Index`, `State` and `Type`. `Type` is `SheetWorksheet`, `SheetChartsheet` or `SheetOther`. `SheetOther` is a macro sheet, a dialog sheet or a sheet that has no part in the file. A sheet of an HTML, SpreadsheetML or tab-separated file is a worksheet. `Rows` of a sheet that is not a worksheet causes `CodeUnsupported`.
 
 `OpenWorkbookReader` reads from a file or from bytes in memory (`bytes.NewReader`). The caller owns the source. `OpenWorkbookStream` copies the stream to a temporary file and reads that file. `Format()` gives `"xlsx"`, `"xls"`, `"html"`, `"spreadsheetml"` or `"tsv"`. `Close` removes the temporary file. The open call also removes the file when it fails. The temporary file uses disk, not memory.
 
-A `break` in the loop closes the zip entry. `ReadRows` and `ReadObjects` close the file when the loop ends, breaks or fails. A `Workbook` keeps its file until `Close`. The reader starts no goroutine. Do not put all rows into one slice, because then memory grows with the file. Several loops can read one `Workbook` at the same time.
+A `break` in the loop closes the zip entry. `ReadRows` and `ReadObjects` close the file when the loop ends, breaks or fails. A `Workbook` keeps its file until `Close`. The reader starts no goroutine. To put rows into a slice, use [`Collect`](#collect-a-small-sheet) with a limit. Without a limit, memory grows with the file. Several loops can read one `Workbook` at the same time.
 
 A `ReadRow` has `Number` (the Excel row number, from 1) and `Values`. Index 0 of `Values` is column A. Each row has a new `Values` slice, so you can keep it. A row has no empty cells at its end.
 
 `ReadObject` has `Number`, `Keys`, `Values`, `Get(key)` and `Map()`. `Keys` and `Values` have the order of the header. All rows share the `Keys` slice. Do not change it. An empty header gives the column letter, for example `C`. A duplicate header gives `name_2`, `name_3`. Cells after the last header are not in the object. The reader skips rows before the header and rows with no value.
 
 The reader uses one `Value` type for each cell. See [Values](#values).
+
+#### Collect a small sheet
+
+`Collect` reads an iterator of `ReadRows`, `ReadObjects`, `Workbook.Rows` or `Workbook.Objects` into a slice. The whole result stays in memory, so use it for a small sheet.
+
+```go
+rows, err := xlsx.Collect(xlsx.ReadRows("rates.xlsx", xlsx.ReadOptions{}), 0)
+if err != nil {
+	return err
+}
+fmt.Println(len(rows), "rows")
+
+orders, err := xlsx.Collect(xlsx.ReadObjects("orders.xlsx", xlsx.ReadOptions{}), 5000)
+if err != nil {
+	return err
+}
+fmt.Println(len(orders), "orders")
+```
+
+```go
+func Collect[T any](rows iter.Seq2[T, error], maxRows int) ([]T, error)
+```
+
+Rules:
+
+- `maxRows` is the most rows that `Collect` returns. 0 gives the default of 100,000. A negative value, or a value above 1,048,576, is an error.
+- If the sheet has more rows than `maxRows`, `Collect` stops the read at once. `ReadRows` and `ReadObjects` close the file and remove their temporary files. `Collect` returns a `*ReadError` with the code `CodeLimit`. The message tells you to set a higher `maxRows`, or to use a range loop.
+- A read error stops `Collect`. It returns the error and no rows.
+- Each row has its own `Values` slice, so the slice is safe to keep.
+- `Collect` holds about 300 bytes for each row of 4 cells. 100,000 rows use about 30 MB.
+- A `Workbook` that you open yourself stays open. Close it with `Close`.
+
+#### A small lookup sheet and a large data sheet
+
+A workbook often has a small sheet with a list of codes and names, and a large sheet with the data. Collect the small sheet into a map. Then range over the large sheet from the same workbook. The workbook opens one time, and the large sheet stays out of memory.
+
+```go
+workbook, err := xlsx.OpenWorkbook("catalog.xlsx")
+if err != nil {
+	return err
+}
+defer workbook.Close()
+
+products, err := xlsx.Collect(workbook.Objects(xlsx.ReadOptions{Sheet: xlsx.SheetByName("Products")}), 0)
+if err != nil {
+	return err
+}
+names := make(map[string]string, len(products))
+for _, product := range products {
+	code, _ := product.Get("Code")
+	name, _ := product.Get("Name")
+	codeText, _ := code.AsText()
+	nameText, _ := name.AsText()
+	names[codeText] = nameText
+}
+
+for row, err := range workbook.Rows(xlsx.ReadOptions{Sheet: xlsx.SheetByName("Orders")}) {
+	if err != nil {
+		return err
+	}
+	if len(row.Values) == 0 {
+		continue
+	}
+	code, _ := row.Values[0].AsText()
+	fmt.Println(row.Number, names[code])
+}
+```
+
+The first loop holds only the small sheet. The second loop reads one row at a time, as before.
 
 #### Read a file in another encoding
 
@@ -761,6 +850,8 @@ HTML tables and tab-separated text have no cell types. By default the reader giv
 | `007`, `0012345678901234`, `123456789012` | Text. A leading zero and more than 11 digits stay text, so an account number is safe. |
 | `1.234,56`, `12%`, `(1,234.56)`, `Rp 1.000`, `1.2346E+12` | Text |
 | `2021-03-15`, `2021-03-15 13:30`, `2021-03-15T13:30:15.5` | A date (`SerialDates` gives the text) |
+| `2021-03-15T13:30:15Z`, `2021-03-15T13:30+02:00` | A date. The clock time of the `Date` is the UTC time of the text. Only an uppercase `Z` counts, and only after a time. |
+| `2021-03-15+02:00`, `2021-03-15T13:30+24:00` | Text |
 | `15/03/2021` | Text, because the order of day and month is not clear |
 
 The Excel attributes win over these rules: `x:num`, `x:str`, `x:bool` and `x:err`. So do the CSS properties `mso-number-format` and `vnd.ms-excel.numberformat` in a `style` attribute and in a `<style>` element. The format `@` keeps the text. A date format with `x:num` gives a date. The inline style wins over the class, and the class wins over `td` and `th`.
@@ -1008,6 +1099,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `Escape` | Function | Escapes one value for the HTML. | [Escape](#escapetext) |
 | `Value`, `Text`, `Number`, `Int`, `Bool`, `Date`, `Empty`, `Formula`, `Link`, `Image` | Type, functions | Make the values of cells and objects. | [Values](#values) |
 | `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` | Function | Read a workbook file row by row. | [Read files](#read-files) |
+| `Collect` | Function | Collects the rows or the objects of a sheet in a slice, with a limit. | [Collect a small sheet](#collect-a-small-sheet) |
 | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants | Function | Convert files with streams. | [Convert files](#convert-files) |
 | `LazyFile`, `NewLazyFile` | Type, function | An output file that opens at the first byte. | [Convert files](#convert-files) |
 | `ReadError`, `ConvertError`, `ImageError`, `ChartError`, `SheetRowLimitError`, `WorkbookLimitError` | Error type | The errors of the library. | [Errors](#errors) |
@@ -1049,7 +1141,8 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `ExpectedRows` | `0` | The number of data rows that you expect. If this number is more than the sheet limit, `NewWriter` fails before it writes data. |
 | `MaxRows` | `1048576` | The maximum number of rows in each sheet. Use a smaller value to test the limit. |
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
-| `Location` | `time.Local` | The time zone for a `time.Time` value, and for date text with an offset such as `Z`. Use `time.UTC` to keep UTC times. |
+| `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
+| `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
 | `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
@@ -1067,6 +1160,7 @@ Completes the open sheet and starts a new sheet. See [More than one sheet](#more
 |---|---|
 | `AtPosition(n)` | Sets the tab position, from 0. The default is after the last tab. |
 | `WithExpectedRows(n)` | Gives the number of data rows that you expect in this sheet. |
+| `WithSheetState(state)` | Sets the state of this sheet: `SheetVisible` (default), `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). |
 | `WithColumnWidths(8, 40)` | Sets the width of each column of this sheet, in characters, from column A. |
 | `WithColumns`, `WithFreezeRows`, `WithAutoFilter`, `WithMaxRowHeight`, `WithAutoWidth`, `WithMaxColumnWidth` | Set the layout of this sheet. See [Sheet layout options](#sheet-layout-options). |
 
@@ -1298,7 +1392,8 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Goroutines | One writer for one goroutine. The writer has no lock. | Not applicable. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
-| Widths in `Convert` (HTML) | `Convert` honors `AutoWidth` and `MaxColumnWidth`. | `convert` ignores `autoWidth` and `maxColumnWidth` in 0.24.0. |
+| Collect a sheet | `Collect(seq, maxRows)` on the iterator. 0 gives the default of 100,000. | `.toArray({ maxRows })` on the result of `readRows` and `readObjects`. |
+| A year below 100 in the ISO text that the reader types | The year stays as it is. `0050-06-01T00:00:00Z` is in the year 50. | JavaScript `Date.UTC` maps the years 0 to 99 to 1900 to 1999. |
 
 ### Errors
 
@@ -1314,7 +1409,7 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | | `CodeMissingPart` | A compound file with no Workbook stream. | Check the file. |
 | | `CodeBadXML` | A SpreadsheetML file that is not valid, a DOCTYPE, or an entity. A surrogate reference with no pair, or a NUL character in SpreadsheetML. An HTML file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted value. An XML token that is past the limit. A bad source name of an `.xlsx` or SpreadsheetML file in `XlsToXlsx`. | Check the file. |
 | | `CodeBadValue` | A value that the format does not allow. Examples: a shared formula without a master before it, a bad `ref`, a bad shared index, a bad array range. Also more rows in a sheet than the limit. | Check the file. |
-| | `CodeLimit` | A reader limit. Examples: more than 256 levels of XML, 16 levels of tables, 256 attributes, more than 4,096 sheets, or 65,536 styles. Also a sheet name over 1,024 bytes, a relationship attribute over 4,096 bytes, or a read past `WithMaxCells`. See [Limits](#limits). | Set the limit higher, or reject the file. |
+| | `CodeLimit` | A reader limit. Examples: more than 256 levels of XML, 16 levels of tables, 256 attributes, more than 4,096 sheets, or 65,536 styles. Also a sheet name over 1,024 bytes, a relationship attribute over 4,096 bytes, a read past `WithMaxCells`, or a sheet with more rows than the `maxRows` of `Collect`. See [Limits](#limits). | Set the limit higher, or reject the file. |
 | | `CodeUnsupported` | An XML file that is not SpreadsheetML, or an HTML page with no table. The main page of an Excel web page with frames. A file that is only the workbook part (`xl/workbook.xml`) of an `.xlsx` file. UTF-32 text or an encoding that the reader does not read. Comma-separated text, with a hint for `CSVToXlsx`. Excel 5.0 or 95 (BIFF5), or Excel 2.x to 4.x, with a message to save the file as `.xlsx`. `Rows` of a chart sheet or a macro sheet. A cell for a row that the reader already gave, with more rows between than the sort window holds. | Open the file in Excel and save it as `.xlsx`. For CSV, use `CSVToXlsx`. |
 | | `CodeUnknownSheet` | The sheet name or index does not exist. The message lists the names. | Use a name from `Sheets`. |
 | | `CodeClosed` | You used the workbook after `Close`. | Open the workbook again. |
@@ -1390,6 +1485,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Bytes inflated or read | no limit | `WithMaxUncompressedBytes` | `CodeLimit` |
 | Text given out | no limit | `WithMaxTextBytes`, `WithMaxTextChars` | `CodeLimit` |
 | Cell slots given out | no limit | `WithMaxCells` | `CodeLimit` |
+| Rows that `Collect` returns | 100,000 | `maxRows` of `Collect` (1 to 1,048,576) | `CodeLimit`. A value outside the range is an error. |
 | Shared strings | 256 MiB (268,435,456 bytes) | `MaxSharedStringBytes` | `*ReadError` |
 | Cell styles, number formats | 1,000,000, 65,536 | fixed | `*ReadError` |
 | Sheets, relationships | 4,096, 8,192 | fixed | `CodeLimit` |
@@ -1456,6 +1552,35 @@ Library version 0.13.0 and npm 0.23.0. Each row has 5 columns (a number, two tex
 "Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
 
 The library compresses the sheet in a second goroutine. Thus, the HTML parser and the compression run at the same time.
+
+#### Reuse your rows
+
+`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 372 bytes, so a new slice of 5 cells makes 1,860 bytes for each row. A batch job that writes many rows can make its row slices one time and fill them again for each batch. With 1,000,000 rows of 5 cells, this cuts the garbage collections from 376 to 16. The CPU time at 1 CPU goes from 3.6 s to 2.8 s (laptop numbers).
+
+```go
+const total = 1000000
+rows := make([]xlsx.Row, 1000)
+for index := range rows {
+	rows[index].Cells = make([]xlsx.Cell, 5)
+}
+for start := 0; start < total; start += len(rows) {
+	count := min(len(rows), total-start)
+	for offset := 0; offset < count; offset++ {
+		number := start + offset
+		cells := rows[offset].Cells
+		cells[0] = xlsx.Cell{Value: xlsx.Int(int64(number))}
+		cells[1] = xlsx.Cell{Value: xlsx.Text("Customer " + strconv.Itoa(number))}
+		cells[2] = xlsx.Cell{Value: xlsx.Text("paid")}
+		cells[3] = xlsx.Cell{Value: xlsx.Number(float64(number) * 13.37)}
+		cells[4] = xlsx.Cell{Value: xlsx.Bool(number%2 == 0)}
+	}
+	if err := writer.WriteRows(rows[:count]); err != nil {
+		return err
+	}
+}
+```
+
+The writer copies what it needs from each row during `WriteRows`. It keeps no reference to your `Row` or `[]Cell` after the call returns, so you can fill them again. A test overwrites each row after `WriteRows` and checks that the file does not change. Assign a whole `xlsx.Cell` value to each cell, as the sample does, so that no old `Link`, `Formula` or `Style` stays in the cell.
 
 #### CPU time on a server
 
@@ -1675,7 +1800,7 @@ Other agents can read the same file. It is a Markdown file.
 
 ## Roadmap
 
-Done: the writer, the reader for `.xlsx`, `.xls` and the HTML, XML and text files with an `.xls` name, the conversions, pictures, charts and formula reading. Done in 0.14: column width rules and more input encodings. Next: templates, `.ods` files, and more sheet features, with the same flat memory, then a speed pass and 1.0.0.
+Done: the writer, the reader for `.xlsx`, `.xls` and the HTML, XML and text files with an `.xls` name, the conversions, pictures, charts and formula reading. Done in 0.14: column width rules and more input encodings. Done in 0.15: `Collect`, UTC date and time for text with `Z` or an offset, and the state of a sheet. Next: templates, `.ods` files, and more sheet features, with the same flat memory, then a speed pass and 1.0.0.
 
 ```mermaid
 flowchart TB
@@ -1711,6 +1836,13 @@ The full plan is at <https://xlsx-tools-go.faberengineering.tech/roadmap/>.
 
 Read [CHANGELOG.md](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) for the full list of changes. The sections "Changed" tell you what to change in your code.
 
+### Upgrade from v0.14
+
+- **Date text with `Z` or an offset gives the UTC clock time.** Before, the writer changed the instant to the time zone of `Options.Location`. Now `2026-12-05T14:30:00+02:00` is 12:30 on 5 December in the cell, on every computer. If you relied on the local time, convert the text to a `time.Time` before you write it. `CSVToXlsx` and `JSONToXlsx` with types now make date cells from a date and time with `Z` or an offset. Before, these cells were text. To keep text, set `NoTypes` for CSV, or do not set `Types` for JSON. The reader gives a `time.Time` for such text in an HTML table or in tab-separated text, and for a `t="d"` cell of an `.xlsx` file. Its clock time is the UTC time of the text. Before, a `t="d"` cell gave the exact instant.
+- **A date and time after 9999-12-31 23:59:59.999 stays text**, also when it comes from a `time.Time`.
+- **A bad `VerticalAlign` in a cell** causes the error `Cell style: VerticalAlign must be "top", "center" or "bottom"`. The message did not have this text before.
+- **`Options.SheetState`, `WithSheetState` and `Collect` are new.** Your code does not change. The conversions refuse `Writer.SheetState`.
+
 ## Work on this repository
 
 ```sh
@@ -1725,7 +1857,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.24.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
 
 ```sh
 cd conformance
