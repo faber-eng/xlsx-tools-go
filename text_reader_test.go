@@ -502,3 +502,10 @@ func TestSeveralGoroutinesReadOneTextWorkbook(t *testing.T) {
 		workbook.Close()
 	}
 }
+
+func TestWorkbookPartOfAnXlsxFileIsUnsupported(t *testing.T) {
+	for _, namespace := range []string{"http://schemas.openxmlformats.org/spreadsheetml/2006/main", "http://purl.oclc.org/ooxml/spreadsheetml/main"} {
+		data := []byte(`<?xml version="1.0"?>` + "\n" + `<workbook xmlns="` + namespace + `"><sheets><sheet name="A" sheetId="1"/></sheets></workbook>`)
+		expectFailureCode(t, data, CodeUnsupported, "workbook part (xl/workbook.xml) of an .xlsx file", ReadOptions{})
+	}
+}
