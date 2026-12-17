@@ -14,6 +14,7 @@ const (
 	fixItMessage        = "Open the file in Excel and save it as .xlsx."
 	notWorkbookNotice   = "The file is not a workbook. The reader opens .xlsx files, .xls files (Excel 97-2003), HTML tables, SpreadsheetML 2003 files and tab-separated text."
 	xmlNotSpreadsheetML = "The file is an XML file, but not a SpreadsheetML 2003 workbook. " + fixItMessage
+	xlsxWorkbookPart    = "The file is the workbook part (xl/workbook.xml) of an .xlsx file. It has no cells. Open the .xlsx file that contains it."
 	csvNotice           = "The file is comma-separated or semicolon-separated text, not a workbook. Use CSVToXlsx, or the command convert with --from csv."
 )
 
@@ -147,7 +148,7 @@ func findFirstElement(text []uint16) (firstElement, bool) {
 				return firstElement{}, false
 			}
 			if position+9 <= length && strings.EqualFold(unitsString(text[position+2:position+9]), "doctype") {
-				fields := strings.Fields(jsTrim(unitsString(text[position+9 : end])))
+				fields := strings.FieldsFunc(jsTrim(unitsString(text[position+9:end])), isJSSpace)
 				if len(fields) > 0 {
 					doctype = strings.ToLower(fields[0])
 				} else {
@@ -360,6 +361,11 @@ func isUTF32Mark(head []byte) bool {
 		(head[0] == 0 && head[1] == 0 && head[2] == 0xfe && head[3] == 0xff)
 }
 
+func isXlsxWorkbookPart(lower []uint16) bool {
+	return unitsIndex(lower, "urn:schemas-microsoft-com:office:spreadsheet", 0) == -1 &&
+		(unitsIndex(lower, "schemas.openxmlformats.org/spreadsheetml/2006/main", 0) != -1 || unitsIndex(lower, "purl.oclc.org/ooxml/spreadsheetml/main", 0) != -1)
+}
+
 func textSource(head []byte) (detectedSource, error) {
 	if isUTF32Mark(head) {
 		return detectedSource{}, utf32Error()
@@ -389,6 +395,9 @@ func textSource(head []byte) (detectedSource, error) {
 	if len(window) > 0 && window[0] == '<' {
 		if element, found := findFirstElement(window); found {
 			if element.name == "workbook" {
+				if isXlsxWorkbookPart(lower) {
+					return detectedSource{}, readError(CodeUnsupported, xlsxWorkbookPart)
+				}
 				format = formatSpreadsheetML
 			} else if _, known := htmlElements[element.name]; known || element.doctype == "html" {
 				format = formatHTML

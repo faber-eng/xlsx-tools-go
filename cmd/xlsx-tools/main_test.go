@@ -102,7 +102,7 @@ func TestUsageErrorsExitWithTwo(t *testing.T) {
 func TestSheetsListsIndexNameAndState(t *testing.T) {
 	sample := makeSample(t, t.TempDir(), 1)
 	result := invoke(t, "", "sheets", sample)
-	if result.code != 0 || result.stdout != "0\tPeople\tvisible\n1\t2023\tvisible\n" {
+	if result.code != 0 || result.stdout != "0\tPeople\tvisible\tworksheet\n1\t2023\tvisible\tworksheet\n" {
 		t.Errorf("%+v", result)
 	}
 }
@@ -162,7 +162,7 @@ func TestConvertTextToXlsxAndBack(t *testing.T) {
 		t.Errorf("%q", back.stdout)
 	}
 	sheets := invoke(t, "", "sheets", workbook)
-	if sheets.stdout != "0\tData\tvisible\n" {
+	if sheets.stdout != "0\tData\tvisible\tworksheet\n" {
 		t.Errorf("%q", sheets.stdout)
 	}
 	json := filepath.Join(directory, "in.ndjson")
@@ -378,7 +378,7 @@ func textsOfValues(values []xlsx.Value) []string {
 
 func TestSheetsListsTheSheetsOfAnXlsFile(t *testing.T) {
 	result := invoke(t, "", "sheets", xlsFixtures+"excel.xls")
-	if result.code != 0 || result.stdout != "0\tData\tvisible\n1\tMany\tvisible\n2\tHidden\thidden\n3\tChartSheet\tvisible\n4\tVeryHidden\tveryHidden\n" {
+	if result.code != 0 || result.stdout != "0\tData\tvisible\tworksheet\n1\tMany\tvisible\tworksheet\n2\tHidden\thidden\tworksheet\n3\tChartSheet\tvisible\tchartsheet\n4\tVeryHidden\tveryHidden\tworksheet\n" {
 		t.Errorf("%+v", result)
 	}
 }
@@ -422,7 +422,7 @@ func TestTextWorkbookFormatsConvertAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheets := invoke(t, "", "sheets", html)
-	if sheets.code != 0 || sheets.stdout != "0\tTable1\tvisible\n1\tTable2\tvisible\n" {
+	if sheets.code != 0 || sheets.stdout != "0\tTable1\tvisible\tworksheet\n1\tTable2\tvisible\tworksheet\n" {
 		t.Errorf("sheets: %+v", sheets)
 	}
 	csv := invoke(t, "", "convert", html, "-", "--to", "csv", "--eol", "lf")

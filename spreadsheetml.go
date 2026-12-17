@@ -734,7 +734,7 @@ func openSpreadsheetMLBook(file *textFile, budget *readBudget, text *textBudget,
 	}
 	book := &spreadsheetMLBook{file: file, index: index, budget: budget, text: text, closed: closed}
 	for position, name := range index.names {
-		book.sheets = append(book.sheets, SheetInfo{Name: name, Index: position, State: index.states[position]})
+		book.sheets = append(book.sheets, SheetInfo{Name: name, Index: position, State: index.states[position], Type: SheetWorksheet})
 	}
 	index.resolveStyles()
 	return book, nil

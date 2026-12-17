@@ -122,7 +122,7 @@ func TestHTMLSheetsAndFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if workbook.Format() != "html" || !reflect.DeepEqual(workbook.Sheets(), []SheetInfo{{"Table1", 0, SheetVisible}, {"Table2", 1, SheetVisible}}) {
+	if workbook.Format() != "html" || !reflect.DeepEqual(workbook.Sheets(), []SheetInfo{{"Table1", 0, SheetVisible, SheetWorksheet}, {"Table2", 1, SheetVisible, SheetWorksheet}}) {
 		t.Errorf("%s %v", workbook.Format(), workbook.Sheets())
 	}
 	workbook.Close()
@@ -283,7 +283,7 @@ func TestSpreadsheetMLRowsAndSheets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []SheetInfo{{"One", 0, SheetVisible}, {"Two", 1, SheetHidden}, {"Three", 2, SheetVeryHidden}, {"Sheet4", 3, SheetVisible}}
+	want := []SheetInfo{{"One", 0, SheetVisible, SheetWorksheet}, {"Two", 1, SheetHidden, SheetWorksheet}, {"Three", 2, SheetVeryHidden, SheetWorksheet}, {"Sheet4", 3, SheetVisible, SheetWorksheet}}
 	if workbook.Format() != "spreadsheetml" || !reflect.DeepEqual(workbook.Sheets(), want) {
 		t.Errorf("%s %v", workbook.Format(), workbook.Sheets())
 	}
@@ -500,5 +500,12 @@ func TestSeveralGoroutinesReadOneTextWorkbook(t *testing.T) {
 			t.Error(err)
 		}
 		workbook.Close()
+	}
+}
+
+func TestWorkbookPartOfAnXlsxFileIsUnsupported(t *testing.T) {
+	for _, namespace := range []string{"http://schemas.openxmlformats.org/spreadsheetml/2006/main", "http://purl.oclc.org/ooxml/spreadsheetml/main"} {
+		data := []byte(`<?xml version="1.0"?>` + "\n" + `<workbook xmlns="` + namespace + `"><sheets><sheet name="A" sheetId="1"/></sheets></workbook>`)
+		expectFailureCode(t, data, CodeUnsupported, "workbook part (xl/workbook.xml) of an .xlsx file", ReadOptions{})
 	}
 }

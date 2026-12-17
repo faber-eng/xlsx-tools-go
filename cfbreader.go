@@ -208,10 +208,7 @@ func openCompoundFileWithFAT(source io.ReaderAt, size int64, closed *atomic.Bool
 		return nil, sectorError(directoryStart)
 	}
 	c.miniFatStart = binary.LittleEndian.Uint32(header[60:])
-	c.miniFatCount = binary.LittleEndian.Uint32(header[64:])
-	if int64(c.miniFatCount) > c.sectorCount {
-		return nil, headerError("the MiniFAT sector count is larger than the file")
-	}
+	c.miniFatCount = uint32(min(int64(binary.LittleEndian.Uint32(header[64:])), c.sectorCount))
 	if c.miniFatCount > 0 && int64(c.miniFatStart) >= c.sectorCount {
 		return nil, sectorError(c.miniFatStart)
 	}
@@ -503,7 +500,7 @@ func (c *compoundFile) scanDirectory(firstSector uint32, version int) error {
 	return nil
 }
 
-func (c *compoundFile) chainSectors(start uint32, count int64, chain string, stream bool) ([]uint32, error) {
+func (c *compoundFile) chainSectors(start uint32, count int64, chain string, stream bool, upToCount bool) ([]uint32, error) {
 	sectors := make([]uint32, count)
 	if count == 0 {
 		return sectors, nil
@@ -524,6 +521,9 @@ func (c *compoundFile) chainSectors(start uint32, count int64, chain string, str
 		}
 		if index+1 < count {
 			if following == cfbEndOfChain {
+				if upToCount {
+					return sectors[:index+1], nil
+				}
 				if stream {
 					return nil, shortStreamError(c.workbook)
 				}
@@ -542,7 +542,7 @@ func (c *compoundFile) cachedWorkbookSectors() ([]uint32, error) {
 		return c.workbookSectors, nil
 	}
 	count := int64((c.workbook.size + uint64(c.sectorSize) - 1) / uint64(c.sectorSize))
-	sectors, err := c.chainSectors(c.workbook.startSector, count, "Workbook", true)
+	sectors, err := c.chainSectors(c.workbook.startSector, count, "Workbook", true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -569,13 +569,13 @@ func (c *compoundFile) cachedMini() ([]byte, error) {
 func (c *compoundFile) readMini() ([]byte, error) {
 	stream := c.workbook
 	perFATSector := uint64(c.sectorSize >> 2)
-	miniFATEntries := uint64(c.miniFatCount) * perFATSector
 	miniSectorsInStream := c.rootSize / cfbMiniSectorBytes
 	needed := int((stream.size + cfbMiniSectorBytes - 1) / cfbMiniSectorBytes)
-	miniFATSectors, err := c.chainSectors(c.miniFatStart, int64(c.miniFatCount), "MiniFAT", false)
+	miniFATSectors, err := c.chainSectors(c.miniFatStart, int64(c.miniFatCount), "MiniFAT", false, true)
 	if err != nil {
 		return nil, err
 	}
+	miniFATEntries := uint64(len(miniFATSectors)) * perFATSector
 	var chain [cfbMaxMiniSectorsNeeded]uint32
 	table := make([]byte, c.sectorSize)
 	tableIndex := int64(-1)
@@ -608,7 +608,7 @@ func (c *compoundFile) readMini() ([]byte, error) {
 			mini = following
 		}
 	}
-	rootSectors, err := c.chainSectors(c.rootStart, int64(lastRootIndex)+1, "mini stream", false)
+	rootSectors, err := c.chainSectors(c.rootStart, int64(lastRootIndex)+1, "mini stream", false, false)
 	if err != nil {
 		return nil, err
 	}

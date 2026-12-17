@@ -147,7 +147,7 @@ func openHTMLBook(file *textFile, budget *readBudget, text *textBudget, closed *
 	}
 	book := &htmlBook{file: file, starts: index.starts, ends: index.ends, formats: index.formats, budget: budget, text: text, closed: closed}
 	for position := range index.starts {
-		book.sheets = append(book.sheets, SheetInfo{Name: fmt.Sprintf("Table%d", position+1), Index: position, State: SheetVisible})
+		book.sheets = append(book.sheets, SheetInfo{Name: fmt.Sprintf("Table%d", position+1), Index: position, State: SheetVisible, Type: SheetWorksheet})
 	}
 	return book, nil
 }

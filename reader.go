@@ -28,16 +28,26 @@ const (
 	SheetVeryHidden SheetState = "veryHidden"
 )
 
+type SheetType string
+
+const (
+	SheetWorksheet  SheetType = "worksheet"
+	SheetChartsheet SheetType = "chartsheet"
+	SheetOther      SheetType = "other"
+)
+
 type SheetInfo struct {
 	Name  string
 	Index int
 	State SheetState
+	Type  SheetType
 }
 
 type SheetRef struct {
-	name   string
-	index  int
-	byName bool
+	name    string
+	index   int
+	byName  bool
+	byIndex bool
 }
 
 func SheetByName(name string) SheetRef {
@@ -45,7 +55,7 @@ func SheetByName(name string) SheetRef {
 }
 
 func SheetByIndex(index int) SheetRef {
-	return SheetRef{index: index}
+	return SheetRef{index: index, byIndex: true}
 }
 
 type ReadOptions struct {
@@ -447,14 +457,18 @@ func (w *Workbook) load() error {
 	}
 	w.date1904 = handler.date1904
 	for index, sheet := range handler.sheets {
-		w.sheets = append(w.sheets, SheetInfo{Name: sheet.name, Index: index, State: sheet.state})
+		sheetType := SheetOther
 		part := ""
 		if position, exists := related.index[sheet.relationshipID]; exists {
 			item := related.items[position]
-			if !item.external && strings.HasSuffix(item.kind, "/worksheet") {
+			if !item.external {
+				sheetType = sheetTypeOf(item.kind)
+			}
+			if sheetType == SheetWorksheet {
 				part = resolveTarget(baseDirectory, item.target)
 			}
 		}
+		w.sheets = append(w.sheets, SheetInfo{Name: sheet.name, Index: index, State: sheet.state, Type: sheetType})
 		w.sheetParts = append(w.sheetParts, part)
 	}
 	for _, item := range related.items {
@@ -468,6 +482,23 @@ func (w *Workbook) load() error {
 		}
 	}
 	return nil
+}
+
+func sheetTypeOf(relationshipType string) SheetType {
+	if strings.HasSuffix(relationshipType, "/worksheet") {
+		return SheetWorksheet
+	}
+	if strings.HasSuffix(relationshipType, "/chartsheet") {
+		return SheetChartsheet
+	}
+	return SheetOther
+}
+
+func notWorksheetError(sheet SheetInfo) error {
+	if sheet.Type == SheetChartsheet {
+		return readError(CodeUnsupported, fmt.Sprintf("The sheet %q is a chart sheet. It has no rows.", sheet.Name))
+	}
+	return readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet. It is a macro sheet, a dialog sheet or a sheet with no part in the file.", sheet.Name))
 }
 
 func (w *Workbook) Sheets() []SheetInfo {
@@ -506,6 +537,14 @@ func (w *Workbook) resolveSheet(sheet SheetRef) (int, error) {
 	if len(w.sheets) == 0 {
 		return 0, readError(CodeUnknownSheet, "The workbook has no sheets")
 	}
+	if !sheet.byName && !sheet.byIndex {
+		for index := range w.sheets {
+			if w.sheets[index].Type == SheetWorksheet {
+				return index, nil
+			}
+		}
+		return 0, nil
+	}
 	if !sheet.byName {
 		if sheet.index >= 0 && sheet.index < len(w.sheets) {
 			return sheet.index, nil
@@ -542,7 +581,7 @@ func (w *Workbook) loadSharedStrings(limit int64) (*sharedStringTable, error) {
 	}
 	entry, found := w.archive.find(w.sharedStringsPart)
 	if !found {
-		return nil, readError(CodeMissingPart, fmt.Sprintf("The shared strings part %s is not in the file", w.sharedStringsPart))
+		return nil, nil
 	}
 	table := newSharedStringTable(limit)
 	if err := w.scanPart(entry, &sharedStringsHandler{table: table}); err != nil {
@@ -611,7 +650,7 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 	}
 	part := w.sheetParts[index]
 	if part == "" {
-		return nil, zipEntry{}, "", readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet (it can be a chart sheet)", w.sheets[index].Name))
+		return nil, zipEntry{}, "", notWorksheetError(w.sheets[index])
 	}
 	entry, found := w.archive.find(part)
 	if !found {
