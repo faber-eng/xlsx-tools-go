@@ -495,3 +495,17 @@ func TestNegativeSourceSizeIsNotAWorkbook(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestMissingSharedStringsAndStylesPartsAreOptional(t *testing.T) {
+	omitted := []string{"xl/sharedStrings.xml", "xl/styles.xml"}
+	options := buildOptions{sharedStrings: testSharedStrings([]string{"a"}), styles: "<styleSheet/>", omitParts: omitted}
+	numbers := collectRows(t, buildTestXLSX(t, testSheet(`<row r="1"><c r="A1"><v>1</v></c></row>`), options), ReadOptions{})
+	if len(numbers) != 1 {
+		t.Fatalf("got %d rows", len(numbers))
+	}
+	if number, ok := numbers[0].Values[0].AsNumber(); !ok || number != 1 {
+		t.Errorf("got %v", numbers[0].Values[0])
+	}
+	sharedCell := buildTestXLSX(t, testSheet(`<row r="1"><c r="A1" t="s"><v>0</v></c></row>`), options)
+	expectFailure(t, sharedCell, ReadOptions{}, CodeBadValue, "shared string 0, which does not exist")
+}

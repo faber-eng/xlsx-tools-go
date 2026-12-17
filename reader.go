@@ -542,7 +542,7 @@ func (w *Workbook) loadSharedStrings(limit int64) (*sharedStringTable, error) {
 	}
 	entry, found := w.archive.find(w.sharedStringsPart)
 	if !found {
-		return nil, readError(CodeMissingPart, fmt.Sprintf("The shared strings part %s is not in the file", w.sharedStringsPart))
+		return nil, nil
 	}
 	table := newSharedStringTable(limit)
 	if err := w.scanPart(entry, &sharedStringsHandler{table: table}); err != nil {
