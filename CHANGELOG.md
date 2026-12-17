@@ -1,13 +1,46 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2026-12-17)
+
+This version has the same functions as `@faber-eng/xlsx-tools` 0.24.0, with one difference for `Convert`. See the entry about widths in the section Changed.
+
+### Added
+
+- Column widths. `Options.AutoWidth` has three values: `AutoWidthDefault`, `AutoWidthOn` and `AutoWidthOff`. `Options.MaxColumnWidth` is a number from 1 to 255, and 0 gives the default of 50. `WithAutoWidth` and `WithMaxColumnWidth` set the two options for `AddSheet`. See [Column widths](README.md#column-widths).
+- `AutoWidthDefault` calculates the widths, unless you set fixed widths. `AutoWidthOff` calculates no width and holds back no rows. The first rows reach the output at once. `AutoWidthOn` with fixed widths writes the fixed widths. It calculates the other columns. A `MaxColumnWidth` below 10 also sets the minimum width. A bad value is an error.
+- The options work in `Convert`, `CSVToXlsx`, `JSONToXlsx` and `XlsToXlsx` (in their `Writer` options). A sheet that `SheetOverflow` adds keeps them. The command has `--no-auto-width` and `--max-column-width <n>`.
+- Text encodings. The readers for HTML, SpreadsheetML and tab-separated text read Shift_JIS, EUC-JP, GBK, GB18030, Big5 and EUC-KR. They read all single-byte encodings of the WHATWG Encoding Standard. Examples: windows-1250 to windows-1258, ISO-8859-2 to ISO-8859-16, KOI8-R and IBM866. See [Text encodings](README.md#text-encodings).
+- `WithEncoding(label)` is an `OpenOption`. `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `XlsxToCSV`, `XlsxToJSON` and `XlsToXlsx` take it. `CSVToXlsxOptions.Encoding` takes all labels. The command has `--encoding <label>` for CSV input and for HTML, SpreadsheetML and tab-separated input.
+- The order is: byte order mark, then the option, then the declaration (`<meta charset>` or the XML declaration), then the sniff of the bytes. The option also stops the check of the declaration. A file that declares UTF-32 or ISO-2022-JP then opens.
+- A label that the library does not know is an error at once, from `WithEncoding` at the open and from `CSVToXlsx` as `ConvertBadOption`. A file that declares an encoding that the reader does not read causes `CodeUnsupported` with the name of the encoding. `latin1` means windows-1252.
+- `CSVToXlsx` reads UTF-16 with a byte order mark without `Encoding`. A UTF-8, UTF-16LE or UTF-16BE byte order mark wins over `Encoding`, and the function removes it.
+- The decoders are in this module. There is no new dependency. They add about 100 KB to the size of a binary. A multi-byte or UTF-16 source goes to UTF-8 in memory (up to 1 MiB of input) or in a temporary file. A single-byte source makes no file.
+- Sheet types. `SheetInfo.Type` is `SheetWorksheet`, `SheetChartsheet` or `SheetOther`. `Sheets` gives it for `.xlsx` and `.xls` files. An HTML, SpreadsheetML or tab-separated sheet is a worksheet.
+- 51 writer cases for the width rules. A test compares 4,000 texts and 17,374 numbers with the npm rules. Conformance files cover 17 encodings in HTML, SpreadsheetML, tab-separated text and CSV. All compare with the npm package 0.24.0. `FuzzLegacyDecoders` and tests with a 64 MB Shift_JIS file check the decoders and the heap.
 
 ### Changed
 
 - The writer uses less CPU time. 1,000,000 rows of 5 columns took 5.1 s of CPU time on one core, and now they take 3.9 s (excelize 2.11.1: 4.5 s). The layout copied each cell several times. It now builds the typed cell in its slot and hands the slots to the workbook. The workbook formats each number one time for each row and writes the row number one time for each row. The files are the same bytes. The memory use does not change.
+- The widths of the columns follow the npm 0.24.0 rules. The widths can differ from 0.13 for a sheet with wide characters, number formats, font sizes or a `Colspan`. To keep the old widths, set `ColumnWidths`.
+  - East Asian wide characters (width W or F, Unicode 16.0) count 2. A surrogate pair is one character.
+  - A text counts its longest line.
+  - A number counts the text that its number format shows. A number without a format counts 11 characters at most. A format of more than 255 UTF-16 units counts as General.
+  - A font size other than 11 counts `ceil(length * fontSize / 11)`.
+  - A cell with a `Colspan` of 2 or more does not count. A `Rowspan` alone still counts.
+- The Go `Convert` (HTML) honors `AutoWidth` and `MaxColumnWidth`. The npm 0.24.0 `convert` ignores `autoWidth` and `maxColumnWidth`. npm will add them in 0.25.0.
+- The default sheet of a read is the first worksheet, not the first sheet. A workbook that starts with a chart sheet no longer fails with `CodeUnsupported`. The command `sheets` prints a fourth column, the type of the sheet.
+- `Rows` of a sheet that is not a worksheet causes `CodeUnsupported`. The message names a chart sheet. For another sheet it says that the sheet is a macro sheet, a dialog sheet or a sheet with no part in the file. The old message called each sheet with no part a chart sheet.
+- The `ConvertSummary` of `ToCSV` and `ToJSON` names the sheet that the reader read.
+- The conformance tests use the npm package 0.24.0. The npm package made the files in `testdata/read` and `testdata/convert` again, with the sheet type in the read files.
 
 ### Fixed
 
+- The `.xls` reader follows the MiniFAT chain when the header declares more MiniFAT sectors than the chain has. Some writers (ExcelLibrary) write a count that is larger than the chain and the file. The reader uses the count as an upper bound, capped at the sector count of the file. Before, it refused the file as `CodeBadXLS`.
+- The `.xlsx` reader treats a shared strings part that is not in the zip as optional. Before, `Rows` failed with `CodeMissingPart` for each sheet, also for a sheet with no string cells. Now a cell that uses a shared string causes `CodeBadValue`.
+- A file that is only the workbook part (`xl/workbook.xml`) of an `.xlsx` file causes `CodeUnsupported`. The message names the part and tells the user to open the `.xlsx` file. Before, the sniff took the file for SpreadsheetML 2003, and the open failed with `CodeBadXML`.
+- `jsTrim` and the splits of the CSS tokens, the class names and the DOCTYPE no longer treat U+0085 as white space. JavaScript does not. They now use the white space set of JavaScript.
+- `CSVToXlsx` with UTF-16LE input and an odd last byte wrote U+FFFD for the last byte. It now drops the byte, as npm does. The tab-separated reader already did this.
+- A `VerticalAlign` in a cell style that is not `"top"`, `"center"` or `"bottom"` is an error. Before, `"middle"` wrote `vertical="middle"` in `styles.xml`, which is not valid. A column setting already had this check.
 - The `UNSUPPORTED` error for a CSV file named the npm function `csvToXlsx`. It now names `CSVToXlsx`.
 
 ## 0.13.1 (2026-12-16)
