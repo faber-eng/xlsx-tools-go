@@ -1,0 +1,8 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "encoding": "euc-kr"
+  },
+  "output": "xlsx"
+}

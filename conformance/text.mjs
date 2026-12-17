@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openWorkbook } from '@faber-eng/xlsx-tools'
+import { SAMPLES } from './encoded-samples.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const npmText = join(here, '..', '..', 'xlsx-tools', 'test', 'fixtures', 'read', 'text')
@@ -43,7 +44,7 @@ const utf16be = text => {
     body.swap16()
     return Buffer.concat([Buffer.from([0xfe, 0xff]), body])
 }
-const bytesOf = (...parts) => Buffer.concat(parts.map(part => (typeof part === 'string' ? Buffer.from(part, 'latin1') : Buffer.from([part]))))
+const bytesOf = (...parts) => Buffer.concat(parts.map(part => (Buffer.isBuffer(part) ? part : typeof part === 'string' ? Buffer.from(part, 'latin1') : Buffer.from([part]))))
 const attributes = count => Array.from({ length: count }, (_, index) => ` a${index}=1`).join('')
 
 add('ok-html-simple', table('<tr><td>a</td><td>12</td><td>2021-03-15</td><td>TRUE</td></tr><tr><td>007</td><td>1,234.56</td><td>1.234,56</td><td>12%</td></tr>'))
@@ -189,7 +190,7 @@ add('bad-sml-end-tags-then-deep', `${'</a>'.repeat(300)}${xmlHead}<Worksheet ss:
 add('bad-sml-root-not-workbook', '<?xml version="1.0"?><Workbook2 xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"/>')
 add('bad-sml-budget-two-passes', sml(`<Worksheet ss:Name="s"><Table><Row>${data('String', 'cell')}</Row></Table></Worksheet>`.repeat(50)), { maxUncompressedBytes: 3000 })
 add('bad-sml-max-source-bytes', smlOne('String', 'a'), { maxSourceBytes: 50 })
-add('bad-sml-encoding-shift-jis', `<?xml version="1.0" encoding="shift_jis"?>${workbookTag}</Workbook>`)
+add('ok-sml-encoding-shift-jis-empty', `<?xml version="1.0" encoding="shift_jis"?>${workbookTag}</Workbook>`)
 
 add('ok-tsv-simple', 'a\tb\tc\n1\t2.5\tTRUE\n\n2021-03-15\t007\t"x\ty\nz"\n')
 add('ok-tsv-crlf-trailing-empties', 'a\tb\t\t\r\nc\t\t\t\r\n')
@@ -223,7 +224,7 @@ add('bad-detect-empty', Buffer.alloc(0))
 add('bad-detect-binary-noise', Buffer.from([0x01, 0x02, 0x03, 0x00, 0x04, 0xff, 0xfd]))
 add('bad-detect-utf32le-bom', Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), Buffer.from('<\0\0\0', 'latin1')]))
 add('bad-detect-utf32be-bom', Buffer.concat([Buffer.from([0, 0, 0xfe, 0xff]), Buffer.from([0, 0, 0, 0x3c])]))
-add('bad-detect-meta-shift-jis', '<meta charset=shift_jis><table><tr><td>a</td></tr></table>')
+add('ok-detect-meta-shift-jis-ascii', '<meta charset=shift_jis><table><tr><td>a</td></tr></table>')
 add('bad-detect-meta-label-with-control-chars', '<meta charset=ab\u0001cd><table><tr><td>a</td></tr></table>')
 add('bad-detect-xml-not-spreadsheetml', '<?xml version="1.0"?><data><item/></data>')
 add('bad-detect-csv-with-binary-first-line', Buffer.from([0x61, 0x2c, 0x01, 0x0a, 0x62]))
@@ -231,6 +232,88 @@ add('ok-detect-ss-prefixed-workbook', '<ss:Workbook xmlns:ss="urn:schemas-micros
 add('ok-detect-doctype-html-uppercase', '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"><table><tr><td>a</td></tr></table>')
 add('bad-detect-old-biff-0009', Buffer.concat([Buffer.from([0x09, 0x00, 6, 0, 0, 0, 0x10, 0, 0, 0]), Buffer.alloc(100)]))
 add('bad-detect-pk-only', Buffer.concat([Buffer.from('PK'), Buffer.alloc(100)]))
+
+
+const ascii = text => Buffer.from(text, 'latin1')
+const cellRows = (cell, columns = 2) => {
+    const row = parts => bytesOf('<tr>', ...parts, '</tr>')
+    return [row([...Array(columns)].flatMap(() => ['<td>', ...cell, '</td>'])), row(['<td>12</td><td>2021-03-15</td>'])]
+}
+const htmlWithMeta = (label, cell) => bytesOf(`<html><head><meta http-equiv="Content-Type" content="text/html; charset=${label}"></head><body><table>`, ...cellRows(cell), '</table></body></html>')
+const htmlCharsetMeta = (label, cell) => bytesOf(`<meta charset="${label}"><table>`, ...cellRows(cell), '</table>')
+const htmlPlain = cell => bytesOf('<table>', ...cellRows(cell), '</table>')
+const smlBody = cell => bytesOf(workbookTag, '<Worksheet ss:Name="S"><Table><Row><Cell><Data ss:Type="String">', ...cell, '</Data></Cell><Cell><Data ss:Type="Number">5</Data></Cell></Row></Table></Worksheet></Workbook>')
+const smlWithDeclaration = (label, cell) => Buffer.concat([ascii(`<?xml version="1.0" encoding="${label}"?>`), smlBody(cell)])
+const tsvOf = cell => bytesOf('name\tqty\n', ...cell, '\t12\n', ...cell, '\t2021-03-15\n')
+
+for (const sample of SAMPLES) {
+    const { tag, label, alias, bytes } = sample
+    add(`ok-html-meta-${tag}`, htmlWithMeta(label, bytes))
+    add(`ok-html-meta-alias-${tag}`, htmlCharsetMeta(alias, bytes))
+    add(`ok-html-option-${tag}`, htmlPlain(bytes), { encoding: label })
+    add(`ok-html-option-alias-${tag}`, htmlPlain(bytes), { encoding: ` ${alias} ` })
+    add(`ok-sml-declared-${tag}`, smlWithDeclaration(label, bytes))
+    add(`ok-sml-declared-alias-${tag}`, smlWithDeclaration(alias, bytes))
+    add(`ok-sml-option-${tag}`, smlBody(bytes), { encoding: label })
+    add(`ok-tsv-option-${tag}`, tsvOf(bytes), { encoding: label })
+    add(`ok-tsv-option-alias-${tag}`, tsvOf(bytes), { encoding: alias })
+}
+
+const wideCell = [0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea]
+const wideRows = count => Buffer.concat(Array.from({ length: count }, () => bytesOf('<tr><td>', ...wideCell, '</td><td>x</td></tr>')))
+add('ok-html-shift-jis-large', Buffer.concat([ascii('<meta charset=shift_jis><table>'), wideRows(40000), ascii('</table>')]))
+add('ok-html-shift-jis-block-boundaries', Buffer.concat([ascii('<meta charset=shift_jis><table><tr><td>'), Buffer.from(Array.from({ length: 70000 }, (_, index) => [0x93, 0xfa][index % 2])), ascii('</td></tr></table>')]))
+add('ok-tsv-gb18030-block-boundaries', Buffer.concat([ascii('a\tb\n'), Buffer.concat(Array.from({ length: 7000 }, () => bytesOf(0x90, 0x30, 0x81, 0x30, 0xd6, 0xd0, 0x81, 0x30, 0x81, 0x30, '\t1\n')))]), { encoding: 'gb18030' })
+add('ok-tsv-shift-jis-large', Buffer.concat([ascii('a\tb\n'), Buffer.concat(Array.from({ length: 30000 }, () => bytesOf(...wideCell, '\t7\n')))]), { encoding: 'shift_jis' })
+add('ok-tsv-euc-kr-large', Buffer.concat([ascii('a\tb\n'), Buffer.concat(Array.from({ length: 30000 }, () => bytesOf(0xc7, 0xd1, 0xb1, 0xdb, '\t7\n')))]), { encoding: 'euc-kr' })
+add('ok-html-invalid-shift-jis-bytes', htmlWithMeta('shift_jis', [0x81, 0x20, 0xff, 0x41, 0x81]))
+add('ok-html-invalid-big5-bytes', htmlWithMeta('big5', [0x81, 0x40, 0xa4, 0x20, 0xfe]))
+add('ok-tsv-invalid-euc-jp-truncated', Buffer.concat([ascii('a\tb\n1\t'), Buffer.from([0x8f, 0xb0])]), { encoding: 'euc-jp' })
+add('ok-tsv-invalid-gb18030-truncated', Buffer.concat([ascii('a\tb\n1\t'), Buffer.from([0x81, 0x30, 0x81])]), { encoding: 'gb18030' })
+add('ok-tsv-shift-jis-nul-becomes-replacement', Buffer.concat([ascii('a\tb\n'), ascii('x\ty\n'.repeat(20000)), ascii('1\tx'), Buffer.from([0x00, 0x93, 0xfa]), ascii('\n')]), { encoding: 'shift_jis' })
+add('ok-html-sniff-falls-back-to-windows-1252', htmlPlain([0x63, 0x61, 0x66, 0xe9, 0x80]))
+add('ok-sml-no-declaration-is-utf8', smlBody([0xc3, 0xa9, 0xe2, 0x82, 0xac]))
+add('ok-sml-option-without-declaration-windows-1251', smlBody([0xcf, 0xf0, 0xe8]), { encoding: 'windows-1251' })
+
+add('ok-html-bom-utf8-wins-over-meta', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), htmlWithMeta('shift_jis', [0xc3, 0xa9, 0xe2, 0x82, 0xac])]))
+add('ok-html-bom-utf8-wins-over-option', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), htmlPlain([0xc3, 0xa9, 0xe2, 0x82, 0xac])]), { encoding: 'shift_jis' })
+add('ok-html-bom-utf16le-wins-over-meta', utf16le('<meta charset=windows-1251><table><tr><td>é€</td></tr></table>'))
+add('ok-html-bom-utf16le-wins-over-option', utf16le('<table><tr><td>é€</td></tr></table>'), { encoding: 'windows-1251' })
+add('ok-html-bom-utf16be-wins-over-option', utf16be('<table><tr><td>é€</td></tr></table>'), { encoding: 'shift_jis' })
+add('ok-sml-bom-utf8-wins-over-declaration', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), smlWithDeclaration('windows-1251', [0xc3, 0xa9])]))
+add('ok-sml-bom-utf16le-wins-over-option', utf16le(smlOne('String', 'é€')), { encoding: 'euc-kr' })
+add('ok-tsv-bom-utf8-wins-over-option', bytesOf(0xef, 0xbb, 0xbf, 'a\tb\n', 0xc3, 0xa9, '\t1\n'), { encoding: 'shift_jis' })
+add('ok-tsv-bom-utf16le-wins-over-option', utf16le('a\tb\n1\té\u{1f600}\n'), { encoding: 'big5' })
+add('ok-tsv-bom-utf16be-wins-over-option', utf16be('a\tb\n1\té\u{1f600}\n'), { encoding: 'windows-1251' })
+
+add('ok-html-option-wins-over-meta-windows-1251', htmlWithMeta('windows-1251', [0x93, 0xfa, 0x96, 0x7b]), { encoding: 'shift_jis' })
+add('ok-html-option-wins-over-meta-utf8', htmlWithMeta('utf-8', [0x63, 0x61, 0x66, 0xe9]), { encoding: 'windows-1252' })
+add('ok-html-option-utf8-wins-over-meta-shift-jis', htmlWithMeta('shift_jis', [0xc3, 0xa9, 0xe2, 0x82, 0xac]), { encoding: 'utf-8' })
+add('ok-html-option-wins-over-unsupported-meta', htmlWithMeta('iso-2022-jp', [0x63, 0x61, 0x66, 0xe9]), { encoding: 'windows-1252' })
+add('ok-sml-option-wins-over-declaration', smlWithDeclaration('UTF-8', [0x93, 0xfa, 0x96, 0x7b]), { encoding: 'shift_jis' })
+add('ok-sml-option-wins-over-unsupported-declaration', smlWithDeclaration('utf-32', [0x93, 0xfa, 0x96, 0x7b]), { encoding: 'shift_jis' })
+add('ok-html-option-utf16le-without-bom', Buffer.from('<table><tr><td>é€</td></tr></table>', 'utf16le'), { encoding: 'utf-16le' })
+add('ok-html-option-utf16be-without-bom', Buffer.from('<table><tr><td>é€</td></tr></table>', 'utf16le').swap16(), { encoding: 'utf-16be' })
+add('ok-tsv-option-utf16le-without-bom', Buffer.from('a\tb\n1\té\u{1f600}\n', 'utf16le'), { encoding: 'UTF-16LE' })
+add('ok-tsv-option-utf16be-without-bom', Buffer.from('a\tb\n1\té\u{1f600}\n', 'utf16le').swap16(), { encoding: 'utf-16be' })
+add('ok-tsv-option-utf8-on-invalid-bytes', bytesOf('a\tb\n1\t', 0xe9, 0xff, '\n'), { encoding: 'utf8' })
+const xlsxFixture = readFileSync(join(here, '..', 'testdata', 'read', 'files', 'sheet-types-shared-strings-part-missing.xlsx'))
+add('ok-xlsx-ignores-encoding-option', xlsxFixture, { encoding: 'shift_jis' })
+add('bad-option-encoding-on-xlsx', xlsxFixture, { encoding: 'nope' })
+
+for (const [tag, label] of [
+    ['utf-32', 'utf-32'], ['utf-32le', 'utf-32le'], ['iso-2022-jp', 'iso-2022-jp'], ['iso-2022-kr', 'iso-2022-kr'],
+    ['hz-gb-2312', 'hz-gb-2312'], ['x-user-defined', 'x-user-defined'], ['ucs-4', 'ucs-4'], ['empty', '']
+]) {
+    if (label !== '') add(`bad-html-meta-unsupported-${tag}`, htmlWithMeta(label, [0x61]))
+    add(`bad-sml-declared-unsupported-${tag}`, smlWithDeclaration(label, [0x61]))
+}
+add('bad-html-meta-unsupported-long-label', htmlWithMeta('x'.repeat(100), [0x61]))
+add('bad-html-meta-unsupported-non-ascii-label', htmlCharsetMeta('café', [0x61]))
+for (const label of ['utf-32', 'iso-2022-jp', 'x-user-defined', 'replacement', 'hz-gb-2312', 'nope', '', ' ', 'UTF-32LE', 'ascii2']) {
+    add(`bad-option-encoding-${label === '' ? 'empty' : label === ' ' ? 'space' : label.replace(/[^a-z0-9-]/gi, '_')}`, htmlPlain([0x61]), { encoding: label })
+}
+add('bad-option-encoding-on-tsv', bytesOf('a\tb\n1\t2\n'), { encoding: 'iso-2022-jp' })
 
 const modes = [
     { name: 'utc', options: { dateTimeZone: 'utc' } },

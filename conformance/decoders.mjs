@@ -11,7 +11,7 @@ const packageRoot = dirname(require.resolve('@faber-eng/xlsx-tools/package.json'
 const { createLegacyDecoder, Utf8Sink } = require(join(packageRoot, 'dist', 'src', 'legacy-decoders.js'))
 const { TEXT_ENCODING_LABELS, TEXT_ENCODING_NAMES, labelEncoding } = require(join(packageRoot, 'dist', 'src', 'text-encoding.js'))
 
-const outputFolder = join(here, '..', 'testdata', 'conformance', 'decoders')
+const outputFolder = join(here, '..', 'testdata', 'conformance', '_decoders')
 mkdirSync(outputFolder, { recursive: true })
 
 const MULTI_BYTE = ['shift_jis', 'euc-jp', 'gb18030', 'big5', 'euc-kr']

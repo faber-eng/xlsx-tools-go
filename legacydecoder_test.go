@@ -19,7 +19,7 @@ import (
 var multiByteNames = []string{"shift_jis", "euc-jp", "gb18030", "big5", "euc-kr"}
 
 func decodersFixture(name string) string {
-	return filepath.Join("testdata", "conformance", "decoders", name)
+	return filepath.Join("testdata", "conformance", "_decoders", name)
 }
 
 func readDecodersJSON(t testing.TB, name string, target any) {

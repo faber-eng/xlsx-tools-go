@@ -1,0 +1,12 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "encoding": "utf-32"
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_OPTION"
+  }
+}

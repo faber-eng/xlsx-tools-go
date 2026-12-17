@@ -1,0 +1,9 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "dateTimeZone": "utc",
+    "encoding": "euc-kr"
+  },
+  "output": "xlsx"
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "encoding": "iso-2022-jp"
+  },
+  "output": "error",
+  "error": {
+    "name": "TypeError"
+  }
+}
