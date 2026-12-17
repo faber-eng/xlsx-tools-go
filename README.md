@@ -1143,7 +1143,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
 | `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
-| `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time on a server](#cpu-time-on-a-server). |
+| `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time with 2 CPUs](#cpu-time-with-2-cpus). |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
 | `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
@@ -1537,26 +1537,37 @@ When a method of the writer returns an error, the writer stops the export. The n
 
 ## Performance
 
-Unless a section says otherwise, the tables come from one Windows 10 laptop with an AMD Ryzen 5 4600H and Go 1.27. Each number is the median of 3 runs, unless a table says one run. "Peak memory" is the peak working set of the process: the largest memory use during the action. Each table names the version of this library that it measured. The npm numbers come from Node.js 26.
+All numbers come from one run of one setup. Each program runs in a Docker container with 1 CPU or 2 CPUs, a 2 GB memory limit and no swap. Each number is the median of 5 runs. The versions are xlsx-tools-go v0.15.0, excelize v2.11.1, tealeg/xlsx v3.3.13 and Go 1.27.5.
+
+- "Time" is the wall time that the program reports.
+- "CPU" is the user time plus the system time of the whole container.
+- "Peak memory" is the largest resident memory that the program reports.
+- "Out of memory at 2 GB" means that the container stopped the program at the memory limit.
+
+The tables show 1 CPU. The section [CPU time with 2 CPUs](#cpu-time-with-2-cpus) gives the numbers for 2 CPUs.
 
 ### Write
 
-Library version 0.13.0 and npm 0.23.0. Each row has 5 columns (a number, two texts, a decimal and a status) and the writer adds its default style to each cell. The rows and the npm numbers come from `bench/compare/run.js` of the npm package.
+All libraries write the same rows. "Reused rows" means that the program fills the same `[]Cell` slices again for each batch. "New rows" means that it makes new slices for each batch. See [Reuse your rows](#reuse-your-rows).
 
-| Rows | Library | Time | Peak memory | File size |
+| Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| 100,000 | npm 0.23.0 | 0.9 s | 107 MB | 3.4 MB |
-| 100,000 | **Go 0.13.0** | **0.3 s** | **23 MB** | **3.5 MB** |
-| 1,000,000 | npm 0.23.0 | 7.7 s | 134 MB | 33 MB |
-| 1,000,000 | **Go 0.13.0** | **3.0 s** | **24 MB** | **35 MB** |
+| 100,000 | **xlsx-tools-go (reused rows)** | **0.45 s** | **0.45 s** | **18 MB** |
+| 100,000 | **xlsx-tools-go (new rows)** | **0.61 s** | **0.63 s** | **22 MB** |
+| 100,000 | excelize (StreamWriter) | 0.58 s | 0.59 s | 73 MB |
+| 100,000 | tealeg/xlsx | 4.96 s | 4.98 s | 592 MB |
+| 1,000,000 | **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **19 MB** |
+| 1,000,000 | **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **26 MB** |
+| 1,000,000 | excelize (StreamWriter) | 5.68 s | 5.70 s | 117 MB |
+| 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
 
-"Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
+The writer is synchronous by default. It does all the work in the goroutine that calls it, and it starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine.
 
-By default, the writer does all the work in the goroutine that calls it. It starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine. See [CPU time on a server](#cpu-time-on-a-server).
+With styled cells, 1,000,000 rows at 1 CPU use 4.12 s of CPU (reused rows) or 6.06 s of CPU (new rows) in this library. excelize uses 5.80 s of CPU. The peak memory of this library is 19 MB to 23 MB, against 114 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
 
 #### Reuse your rows
 
-`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 372 bytes, so a new slice of 5 cells makes 1,860 bytes for each row. A batch job that writes many rows can make its row slices one time and fill them again for each batch. With 1,000,000 rows of 5 cells, this cuts the garbage collections from 376 to 16. The CPU time at 1 CPU goes from 3.6 s to 2.8 s (laptop numbers).
+`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time is 4.26 s with reused rows and 5.61 s with new rows.
 
 ```go
 const total = 1000000
@@ -1583,20 +1594,25 @@ for start := 0; start < total; start += len(rows) {
 
 The writer copies what it needs from each row during `WriteRows`. It keeps no reference to your `Row` or `[]Cell` after the call returns, so you can fill them again. A test overwrites each row after `WriteRows` and checks that the file does not change. Assign a whole `xlsx.Cell` value to each cell, as the sample does, so that no old `Link`, `Formula` or `Style` stays in the cell.
 
-#### CPU time on a server
+#### CPU time with 2 CPUs
 
-Library version 0.14.0 and excelize 2.11.1, on a Linux server with an AMD EPYC processor. Each program runs in Docker with 2 GB of memory, no swap, and 1 or 2 CPUs on fixed cores. Each row has 5 columns. "CPU" is the CPU time of all the cores together. Each number is the median of 3 to 9 runs.
+These numbers are for 1,000,000 rows. A second CPU does not make the work smaller. The garbage collector can use it, and then the CPU time increases.
 
-| Rows | Library | 1 CPU: time | CPU | Peak memory | 2 CPUs: time | CPU | Peak memory |
-|---|---|---|---|---|---|---|---|
-| 100,000 | **Go 0.14.0** | **0.62 s** | **0.63 s** | **25 MB** | **0.67 s** | **1.05 s** | **22 MB** |
-| 100,000 | excelize 2.11.1 | 0.61 s | 0.63 s | 74 MB | 0.71 s | 0.85 s | 73 MB |
-| 1,000,000 | **Go 0.14.0** | **5.7 s** | **5.7 s** | **23 MB** | **7.6 s** | **11.3 s** | **23 MB** |
-| 1,000,000 | excelize 2.11.1 | 5.7 s | 5.7 s | 116 MB | 6.2 s | 6.9 s | 115 MB |
+| Library | 1 CPU: time | CPU | 2 CPUs: time | CPU |
+|---|---|---|---|---|
+| **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **4.78 s** | **5.19 s** |
+| **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **7.10 s** | **8.83 s** |
+| **xlsx-tools-go (`Async: true`, reused rows)** | **4.09 s** | **4.10 s** | **4.47 s** | **6.50 s** |
+| excelize (StreamWriter) | 5.68 s | 5.70 s | 5.59 s | 6.04 s |
 
-With 1 CPU, this library uses the same CPU time as excelize and 5 times less memory. With 2 CPUs, version 0.14.0 used more CPU time. It compressed the sheet in a second goroutine, and the garbage collector used the second CPU. The time did not decrease, but the CPU time increased.
+- With reused rows, the CPU time of this library is below excelize. At 1 CPU it is 4.26 s against 5.70 s. At 2 CPUs it is 5.19 s against 6.04 s.
+- With new rows, the CPU time is below excelize at 1 CPU (5.61 s against 5.70 s). At 2 CPUs it is above excelize (8.83 s against 6.04 s). Reusing rows keeps the CPU time below excelize at 2 CPUs.
+- `Async: true` at 2 CPUs uses about 25% more CPU time than the default (6.50 s against 5.19 s). It saves about 0.3 s of wall time (4.47 s against 4.78 s).
 
-From version 0.15.0, the writer is synchronous by default. It does all the work in the goroutine that calls `WriteRows`, and it starts no goroutine. You do not need `GOMAXPROCS=1` to save CPU time. A second goroutine is now an option:
+Use `Async` only when both of these are true:
+
+- A CPU is free while the export runs.
+- Wall time is more important than CPU time.
 
 ```go
 fast, err := xlsx.NewWriter(output, xlsx.Options{Async: true})
@@ -1608,68 +1624,80 @@ if _, err := fast.Close(); err != nil {
 }
 ```
 
-Use `Async` only when both of these are true:
-
-- A CPU is free while the export runs.
-- Wall time is more important than CPU time.
-
-With `Async`, the compression runs at the same time as your code that makes the rows. The file is the same, byte for byte. The wall time decreases only when your rows are cheap to make (see [Reuse your rows](#reuse-your-rows)). The CPU time does not decrease, and it can increase. On a busy server, or with many exports at the same time, the total CPU time is the cost, so keep the default.
+With `Async`, the compression runs at the same time as your code that makes the rows. The file is the same, byte for byte. On a busy server, or with many exports at the same time, the total CPU time is the cost, so keep the default.
 
 For a batch job, the garbage collector can still use more than one CPU. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
 
 ### Read
 
-#### Read speed of .xlsx files
+Time, CPU and peak memory to read all rows of a file at 1 CPU.
 
-Library version 0.6.0, the version that added the reader. `bench/read` reads a file and prints the time and the peak memory. These numbers come from the files that `bench/compare/read.js` of the npm package makes: 5 columns, 1,000,000 rows. The first file has no shared strings. The second file comes from `exceljs` and has approximately 2,000,000 different strings. Each number is the median of 3 runs on Windows 10 (AMD Ryzen 5 4600H) with Go 1.27. The peak memory is the peak working set of the process.
+| File | Rows | Library | Time | CPU | Peak memory |
+|---|---|---|---|---|---|
+| .xlsx, plain text | 100,000 | **xlsx-tools-go** | **0.37 s** | **0.37 s** | **14 MB** |
+| .xlsx, plain text | 100,000 | excelize (Rows iterator) | 4.42 s | 4.43 s | 20 MB |
+| .xlsx, plain text | 100,000 | tealeg/xlsx | 5.73 s | 5.78 s | 404 MB |
+| .xlsx, plain text | 1,000,000 | **xlsx-tools-go** | **3.82 s** | **3.83 s** | **15 MB** |
+| .xlsx, plain text | 1,000,000 | excelize (Rows iterator) | 42.4 s | 42.4 s | 21 MB |
+| .xlsx, plain text | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
+| .xlsx, shared strings | 100,000 | **xlsx-tools-go** | **0.26 s** | **0.27 s** | **24 MB** |
+| .xlsx, shared strings | 100,000 | excelize (Rows iterator) | 2.62 s | 2.64 s | 144 MB |
+| .xlsx, shared strings | 100,000 | tealeg/xlsx | 4.13 s | 4.17 s | 409 MB |
+| .xlsx, shared strings | 1,000,000 | **xlsx-tools-go** | **2.77 s** | **2.79 s** | **117 MB** |
+| .xlsx, shared strings | 1,000,000 | excelize (Rows iterator) | 31.4 s | 31.4 s | 241 MB |
+| .xlsx, shared strings | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
 
-| File | 100,000 rows | Peak memory | 1,000,000 rows | Peak memory |
+excelize `GetRows` keeps all rows in memory. For 1,000,000 rows of plain text it takes 42.7 s and 633 MB at 1 CPU. At 2 CPUs, this library reads 1,000,000 rows of plain text in 3.46 s. It uses 3.71 s of CPU and 15 MB.
+
+#### Read .xls, HTML and SpreadsheetML files
+
+| File | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| Plain (no shared strings) | 0.27 s | 12 MB | 2.7 s | 15 MB |
-| Shared strings | 0.24 s | 19 MB | 2.4 s | 115 MB |
+| .xls, 1 sheet | 65,536 | 0.16 s | 0.16 s | 9 MB |
+| .xls, 16 sheets | 1,048,576 | 2.54 s | 2.54 s | 12 MB |
+| HTML table (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
+| SpreadsheetML 2003 (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
 
-#### Read speed of .xls files
+The run has no result for an .xls file of 16 sheets with shared strings, because the input was not made.
 
-Library version 0.8.0, the version that added the `.xls` reader. The next numbers come from the `.xls` files that the npm script `bench/compare/read-xls.js` makes with SheetJS. They have 5 columns and 65,536 rows for each sheet (the most that the format allows), with text in LABEL records. Each number is the median of 3 runs on the same machine. The peak memory is the peak working set of the process.
+#### Read and write formulas
 
-| File | Rows | Seconds | Peak memory |
-|---|---|---|---|
-| 1 sheet | 65,536 | 0.08 s | 12 MB |
-| 16 sheets | 1,048,576 | 1.26 s | 17 MB |
-
-#### Read speed of HTML, SpreadsheetML and tab-separated text
-
-Library version 0.9.0, the version that added these readers. The next numbers come from the files that `bench/compare/read-text.js` of the npm package makes: 10 columns, with text, numbers, dates and booleans. Each number is the median of 3 runs on the same machine.
-
-| File | Rows | Seconds | Peak memory |
-|---|---|---|---|
-| HTML table, 53.7 MB | 262,144 | 1.41 s | 13 MB |
-| HTML table, 217.2 MB | 1,048,576 | 5.63 s | 13 MB |
-| SpreadsheetML 2003, 596.6 MB | 1,048,576 | 4.95 s | 13 MB |
-
-#### Read speed of formulas
-
-Library version 0.12.0, the version that added the option `Formulas`. Without the option, the output and the speed do not change. `BenchmarkRead100k` gives the same time and the same allocations as in 0.11.0: 235.3 ms before and 230.9 ms after the change (median of 6 runs). `BenchmarkReadFormulas100k` and `BenchmarkReadFormulasOff100k` measure a read with and without the option.
+| Test | Rows | Time | CPU | Peak memory |
+|---|---|---|---|---|
+| Write formulas | 100,000 | 1.09 s | 1.09 s | 16 MB |
+| Write formulas | 1,000,000 | 12.0 s | 12.0 s | 17 MB |
+| Read formulas, plain text | 100,000 | 0.54 s | 0.55 s | 9 MB |
+| Read formulas, plain text | 1,000,000 | 4.94 s | 4.94 s | 10 MB |
+| Read formulas, shared strings | 100,000 | 0.49 s | 0.50 s | 10 MB |
+| Read formulas, shared strings | 1,000,000 | 5.15 s | 5.15 s | 9 MB |
 
 ### Convert
 
-Library version 0.12.0. Each test has 1,000,000 rows of 5 columns (a number, three texts and a decimal). The computer is a Windows 10 laptop (AMD Ryzen 5 4600H) with Go 1.27. Each number is one run. Memory is the peak working set of the process. The input files come from `bench/compare/convert.js` of the npm package 0.22.1 (Node.js 26). Run `go run ./bench/convert OPERATION INPUT OUTPUT` to repeat it.
-
-| Conversion | Go seconds | Go peak memory | npm 0.22.1 seconds | npm 0.22.1 peak RSS |
+| Conversion | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| .xlsx to CSV | 3.3 | 13 MB | 7.5 | 130 MB |
-| CSV to .xlsx | 2.7 | 14 MB | 7.3 | 132 MB |
-| .xlsx to NDJSON | 3.4 | 13 MB | 8.1 | 132 MB |
-| NDJSON to .xlsx | 3.3 | 16 MB | 7.9 | 130 MB |
-
-For these inputs, the CSV and NDJSON files from .xlsx are byte for byte the same as the files of the npm package. All parts of the .xlsx files from CSV and NDJSON have the same bytes.
+| .xlsx to CSV | 100,000 | 0.49 s | 0.50 s | 9 MB |
+| .xlsx to CSV | 1,000,000 | 5.00 s | 4.86 s | 10 MB |
+| CSV to .xlsx | 100,000 | 0.71 s | 0.71 s | 9 MB |
+| CSV to .xlsx | 1,000,000 | 4.77 s | 4.77 s | 9 MB |
+| .xlsx to NDJSON | 100,000 | 0.51 s | 0.52 s | 10 MB |
+| .xlsx to NDJSON | 1,000,000 | 4.54 s | 4.54 s | 10 MB |
+| NDJSON to .xlsx | 100,000 | 0.55 s | 0.56 s | 9 MB |
+| NDJSON to .xlsx | 1,000,000 | 5.47 s | 5.47 s | 10 MB |
 
 The memory tests convert 200,000 rows in each of the 4 directions. The heap after a full garbage collection stays at 0.6 MB (.xlsx to CSV and JSON) and at 2.1 MB (CSV and JSON to .xlsx). The spread is less than 0.2 MB. In a test, the destination does not accept data. The source then stops at approximately 2,300 rows.
 
 ### Pictures and charts
 
-- **Pictures** (measured with version 0.10.0). 1,000,000 rows with 10,000 different thumbnails take 4.1 s and 95 MB of peak memory. The same rows without pictures take 1.4 s and 87 MB. See `bench/images`.
-- **Charts.** A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. 1,000,000 rows with and without 4 charts take the same time. See `bench/charts`.
+These numbers are for 1,000,000 rows at 1 CPU.
+
+| Test | Time | CPU | Peak memory |
+|---|---|---|---|
+| Without pictures | 2.28 s | 2.31 s | 82 MB |
+| With pictures | 9.96 s | 8.21 s | 86 MB |
+| Without charts | 3.89 s | 3.89 s | 15 MB |
+| With 4 charts | 4.20 s | 4.20 s | 14 MB |
+
+A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. See `bench/images` and `bench/charts`.
 
 ### How memory stays flat
 
