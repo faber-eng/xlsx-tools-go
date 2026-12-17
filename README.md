@@ -1440,7 +1440,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 
 ## Performance
 
-All tables come from one Windows 10 laptop with an AMD Ryzen 5 4600H and Go 1.27. Each number is the median of 3 runs, unless a table says one run. "Peak memory" is the peak working set of the process: the largest memory use during the action. Each table names the version of this library that it measured. The npm numbers come from Node.js 26.
+Unless a section says otherwise, the tables come from one Windows 10 laptop with an AMD Ryzen 5 4600H and Go 1.27. Each number is the median of 3 runs, unless a table says one run. "Peak memory" is the peak working set of the process: the largest memory use during the action. Each table names the version of this library that it measured. The npm numbers come from Node.js 26.
 
 ### Write
 
@@ -1456,6 +1456,30 @@ Library version 0.13.0 and npm 0.23.0. Each row has 5 columns (a number, two tex
 "Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
 
 The library compresses the sheet in a second goroutine. Thus, the HTML parser and the compression run at the same time.
+
+#### CPU time on a server
+
+Library version 0.14.0 and excelize 2.11.1, on a Linux server with an AMD EPYC processor. Each program runs in Docker with 2 GB of memory, no swap, and 1 or 2 CPUs on fixed cores. Each row has 5 columns. "CPU" is the CPU time of all the cores together. Each number is the median of 3 to 9 runs.
+
+| Rows | Library | 1 CPU: time | CPU | Peak memory | 2 CPUs: time | CPU | Peak memory |
+|---|---|---|---|---|---|---|---|
+| 100,000 | **Go 0.14.0** | **0.62 s** | **0.63 s** | **25 MB** | **0.67 s** | **1.05 s** | **22 MB** |
+| 100,000 | excelize 2.11.1 | 0.61 s | 0.63 s | 74 MB | 0.71 s | 0.85 s | 73 MB |
+| 1,000,000 | **Go 0.14.0** | **5.7 s** | **5.7 s** | **23 MB** | **7.6 s** | **11.3 s** | **23 MB** |
+| 1,000,000 | excelize 2.11.1 | 5.7 s | 5.7 s | 116 MB | 6.2 s | 6.9 s | 115 MB |
+
+With 1 CPU, this library uses the same CPU time as excelize and 5 times less memory. With 2 CPUs, the Go runtime uses the second CPU for the garbage collector and for the second goroutine. The time does not decrease, but the CPU time increases.
+
+For a batch job on a computer with 2 or more CPUs, set one of these environment variables. With 2 CPUs and 1,000,000 rows, they give these results:
+
+| Setting | Time | CPU | Peak memory |
+|---|---|---|---|
+| none | 7.6 s | 11.3 s | 23 MB |
+| `GOMAXPROCS=1` | 5.7 s | 5.9 s | 22 MB |
+| `GOGC=200` | 5.9 s | 8.9 s | 30 MB |
+| `GOGC=400` | 5.1 s | 7.5 s | 42 MB |
+
+`GOMAXPROCS=1` gives the lowest CPU time. Use it when the program does only the export. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
 
 ### Read
 
