@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The writer already makes almost no garbage in `WriteRows`. After warm-up it makes 0 allocations for each row. The set-up costs 3 MB for 1,000,000 rows. The 1.7 GB of garbage in the 1,000,000-row benchmark comes from the caller. Each `Cell` has 372 bytes, so a new `[]Cell` of 5 cells makes 1,860 bytes for each row. A caller that reuses its rows makes 16 garbage collections instead of 376 for 1,000,000 rows. CPU time on this PC goes from 3.6 s to 2.8 s at 1 CPU, and from 3.6 s to 2.6 s at 2 CPUs. A test (`TestWriteRowsAllocationsPerRow`) keeps the writer under 0.01 allocations for each row.
+- The compression goroutine stays. With reused rows at 2 CPUs, it gives 38% less wall time (2.7 s to 1.7 s). It uses 4% more CPU time (2.7 s to 2.8 s). See `memory/2026-12-17-writer-allocations.md`.
+
 ## 0.14.0 (2026-12-17)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.24.0, with one difference for `Convert`. See the entry about widths in the section Changed.
