@@ -59,11 +59,13 @@ type Column struct {
 }
 
 type sheetLayout struct {
-	columnWidths []float64
-	columns      []Column
-	freezeRows   int
-	autoFilter   bool
-	maxRowHeight float64
+	columnWidths   []float64
+	columns        []Column
+	freezeRows     int
+	autoFilter     bool
+	maxRowHeight   float64
+	autoWidth      AutoWidth
+	maxColumnWidth float64
 }
 
 func validateColumnWidth(width float64, columnNumber int) error {
@@ -110,6 +112,12 @@ func validateSheetLayout(layout sheetLayout) error {
 	}
 	if layout.freezeRows < 0 || layout.freezeRows >= MaxRows {
 		return fmt.Errorf("xlsx: freeze rows must be a whole number from 0 to %d", MaxRows-1)
+	}
+	if layout.autoWidth > AutoWidthOff {
+		return errors.New("xlsx: auto width must be AutoWidthDefault, AutoWidthOn or AutoWidthOff")
+	}
+	if layout.maxColumnWidth != 0 && !(layout.maxColumnWidth >= 1 && layout.maxColumnWidth <= MaxColumnWidth) {
+		return fmt.Errorf("xlsx: the maximum column width must be a number from 1 to %d", MaxColumnWidth)
 	}
 	if layout.maxRowHeight != 0 && !(layout.maxRowHeight >= minRowHeight && layout.maxRowHeight <= maxRowHeight) {
 		return fmt.Errorf("xlsx: the maximum row height must be a number from %d to %v", minRowHeight, maxRowHeight)
@@ -222,6 +230,8 @@ type openSheet struct {
 	sampling        bool
 	pending         []byte
 	fixedWidths     []float64
+	fixedOverrides  []float64
+	maxCharacters   float64
 	rowWidths       []float64
 	widthAware      bool
 	columnOverrides []Column
@@ -446,12 +456,26 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 	}
 	stream, pending := startAsyncWriter(entry, pendingFlushLength+outputBufferSize)
 	fixedWidths := fixedColumnWidths(layout)
+	immediateWidths := fixedWidths
+	var fixedOverrides []float64
+	if layout.autoWidth == AutoWidthOn && fixedWidths != nil {
+		immediateWidths = nil
+		fixedOverrides = fixedWidths
+	} else if fixedWidths == nil && layout.autoWidth == AutoWidthOff {
+		immediateWidths = []float64{}
+	}
+	maxCharacters := float64(maxColumnCharacters)
+	if layout.maxColumnWidth != 0 {
+		maxCharacters = layout.maxColumnWidth
+	}
 	sheet := &openSheet{
 		record:          record,
 		stream:          stream,
 		pending:         pending,
 		sampling:        true,
-		fixedWidths:     fixedWidths,
+		fixedWidths:     immediateWidths,
+		fixedOverrides:  fixedOverrides,
+		maxCharacters:   maxCharacters,
 		widthAware:      fixedWidths != nil || layout.columns != nil,
 		columnOverrides: columnStyleOverrides(layout.columns),
 		maxRowHeight:    layout.maxRowHeight,
@@ -465,7 +489,7 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 	if layout.freezeRows > 0 {
 		w.append(frozenPaneXML(layout.freezeRows))
 	}
-	if fixedWidths != nil {
+	if immediateWidths != nil {
 		return w.startSheetData(sheet)
 	}
 	return nil
@@ -748,7 +772,7 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 
 	widths := sheet.fixedWidths
 	if widths == nil {
-		widths = columnWidths(rows)
+		widths = mergedWidths(columnWidths(rows, sheet.maxCharacters), sheet.fixedOverrides)
 	}
 	sheet.widths = widths
 	if sheet.widthAware {
@@ -1083,14 +1107,33 @@ func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, li
 	return math.Min(height, limit)
 }
 
-func columnWidths(rows [][]gridCell) []float64 {
+func mergedWidths(calculated, fixed []float64) []float64 {
+	if fixed == nil {
+		return calculated
+	}
+	widths := make([]float64, max(len(calculated), len(fixed)))
+	for index := range widths {
+		if index < len(fixed) && fixed[index] != 0 {
+			widths[index] = fixed[index]
+		} else if index < len(calculated) {
+			widths[index] = calculated[index]
+		}
+	}
+	return widths
+}
+
+func columnWidths(rows [][]gridCell, maxCharacters float64) []float64 {
 	var longest []int
+	var calculator widthCalculator
 	for _, row := range rows {
 		for columnIndex := range row {
 			for len(longest) <= columnIndex {
 				longest = append(longest, 0)
 			}
-			length := displayLength(&row[columnIndex], nil, columnIndex)
+			if row[columnIndex].spanned {
+				continue
+			}
+			length := calculator.cellWidth(&row[columnIndex])
 			if image := row[columnIndex].image; image != nil && image.columns == 1 {
 				length = max(length, (image.width+pixelsPerCharacter-1)/pixelsPerCharacter)
 			}
@@ -1099,7 +1142,7 @@ func columnWidths(rows [][]gridCell) []float64 {
 	}
 	widths := make([]float64, len(longest))
 	for columnIndex, characters := range longest {
-		clamped := float64(min(max(characters+2, minColumnCharacters), maxColumnCharacters))
+		clamped := math.Min(math.Max(float64(characters+2), math.Min(minColumnCharacters, maxCharacters)), maxCharacters)
 		widths[columnIndex] = math.Floor((clamped*maxDigitWidth+5)/maxDigitWidth*256) / 256
 	}
 	return widths
