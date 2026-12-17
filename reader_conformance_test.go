@@ -95,7 +95,7 @@ func conformanceResultOf(opener func() (*Workbook, error), shared int64) map[str
 	reads := []any{}
 	base := ReadOptions{Location: time.UTC, MaxSharedStringBytes: shared}
 	for _, sheet := range workbook.Sheets() {
-		sheets = append(sheets, map[string]any{"name": sheet.Name, "index": sheet.Index, "state": string(sheet.State)})
+		sheets = append(sheets, map[string]any{"name": sheet.Name, "index": sheet.Index, "state": string(sheet.State), "type": string(sheet.Type)})
 		serial := base
 		serial.SerialDates = true
 		blank := base
