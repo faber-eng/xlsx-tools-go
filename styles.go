@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -228,7 +229,7 @@ func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
 	switch style.VerticalAlign {
 	case "", "top", "center", "bottom":
 	default:
-		return "", fmt.Errorf("xlsx: vertical alignment must be \"top\", \"center\" or \"bottom\", not %q", style.VerticalAlign)
+		return "", errors.New(`xlsx: Cell style: VerticalAlign must be "top", "center" or "bottom"`)
 	}
 	fontID := r.fonts.indexOf(fontXML(style))
 	fillID := r.fills.indexOf(fillXML(style))

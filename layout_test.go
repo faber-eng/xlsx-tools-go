@@ -67,7 +67,7 @@ func TestCellVerticalAlignmentMustBeTopCenterOrBottom(t *testing.T) {
 		}
 	}
 	_, err := registry.indexOf(Style{VerticalAlign: "middle"})
-	if err == nil || !strings.Contains(err.Error(), `vertical alignment must be "top", "center" or "bottom"`) {
+	if err == nil || !strings.Contains(err.Error(), `Cell style: VerticalAlign must be "top", "center" or "bottom"`) {
 		t.Errorf("got %v", err)
 	}
 }

@@ -49,7 +49,7 @@ func optionTrue(options map[string]any, key string) bool {
 }
 
 func writerOptionsFrom(options map[string]any) Options {
-	result := Options{SheetName: optionText(options, "sheetName"), FreezeRows: optionInt(options, "freezeRows"), MaxRows: optionInt(options, "maxRows")}
+	result := Options{SheetName: optionText(options, "sheetName"), SheetState: SheetState(optionText(options, "sheetState")), FreezeRows: optionInt(options, "freezeRows"), MaxRows: optionInt(options, "maxRows")}
 	if widths, found := options["columnWidths"].([]any); found {
 		for _, width := range widths {
 			result.ColumnWidths = append(result.ColumnWidths, width.(float64))

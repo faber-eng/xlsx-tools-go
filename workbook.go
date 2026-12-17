@@ -59,6 +59,7 @@ type Column struct {
 }
 
 type sheetLayout struct {
+	state          SheetState
 	columnWidths   []float64
 	columns        []Column
 	freezeRows     int
@@ -104,6 +105,11 @@ func validateColumns(columns []Column) error {
 }
 
 func validateSheetLayout(layout sheetLayout) error {
+	switch layout.state {
+	case "", SheetVisible, SheetHidden, SheetVeryHidden:
+	default:
+		return fmt.Errorf(`xlsx: The sheet state must be "visible", "hidden" or "veryHidden". The state is %q.`, string(layout.state))
+	}
 	if err := validateColumnWidths(layout.columnWidths); err != nil {
 		return err
 	}
@@ -213,6 +219,7 @@ type sheetRecord struct {
 	filterRange   string
 	drawingNumber int
 	headerRows    int
+	state         SheetState
 }
 
 type mergeRange struct {
@@ -442,7 +449,10 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 
 func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) error {
 	w.createdSheets++
-	record := &sheetRecord{name: strings.Clone(name), sheetID: w.createdSheets}
+	record := &sheetRecord{name: strings.Clone(name), sheetID: w.createdSheets, state: SheetVisible}
+	if layout.state != "" {
+		record.state = layout.state
+	}
 	w.tabs = append(w.tabs, nil)
 	copy(w.tabs[position+1:], w.tabs[position:])
 	w.tabs[position] = record
@@ -593,7 +603,11 @@ func (w *workbook) finishWorkbook() (Result, error) {
 	if err := w.addPart("xl/styles.xml", w.styles.xml()); err != nil {
 		return Result{}, err
 	}
-	for _, part := range workbookParts(w.tabs, w.hasFormulas, mediaTypes, w.chartCount) {
+	parts, err := workbookParts(w.tabs, w.hasFormulas, mediaTypes, w.chartCount)
+	if err != nil {
+		return Result{}, err
+	}
+	for _, part := range parts {
 		if err := w.addPart(part.path, []byte(part.content)); err != nil {
 			return Result{}, err
 		}
@@ -1169,7 +1183,29 @@ func filterDefinedNames(tabs []*sheetRecord) string {
 	return "<definedNames>" + names.String() + "</definedNames>"
 }
 
-func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType, chartCount int) []workbookPart {
+func firstVisibleTab(tabs []*sheetRecord) (int, error) {
+	for index, tab := range tabs {
+		if tab.state == SheetVisible {
+			return index, nil
+		}
+	}
+	return 0, fmt.Errorf(`xlsx: At least one sheet must be visible. The workbook has %d sheets, and all of them are "hidden" or "veryHidden".`, len(tabs))
+}
+
+func bookViewsXML(tabs []*sheetRecord) (string, error) {
+	first, err := firstVisibleTab(tabs)
+	if err != nil || first == 0 {
+		return "", err
+	}
+	index := strconv.Itoa(first)
+	return `<bookViews><workbookView firstSheet="` + index + `" activeTab="` + index + `"/></bookViews>`, nil
+}
+
+func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType, chartCount int) ([]workbookPart, error) {
+	bookViews, err := bookViewsXML(tabs)
+	if err != nil {
+		return nil, err
+	}
 	calculation := ""
 	if hasFormulas {
 		calculation = `<calcPr fullCalcOnLoad="1"/>`
@@ -1188,13 +1224,17 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 		if tab.drawingNumber != 0 {
 			drawingOverrides.WriteString(`<Override PartName="/xl/drawings/drawing` + strconv.Itoa(tab.drawingNumber) + `.xml" ContentType="` + drawingContentType + `"/>`)
 		}
-		sheetElements.WriteString(`<sheet name="` + escapeXML(tab.name) + `" sheetId="` + id + `" r:id="rId` + id + `"/>`)
+		stateAttribute := ""
+		if tab.state != SheetVisible {
+			stateAttribute = ` state="` + string(tab.state) + `"`
+		}
+		sheetElements.WriteString(`<sheet name="` + escapeXML(tab.name) + `" sheetId="` + id + `"` + stateAttribute + ` r:id="rId` + id + `"/>`)
 		relationships.WriteString(`<Relationship Id="rId` + id + `" Type="` + relationshipNamespace + `/worksheet" Target="` + target + `"/>`)
 	}
 	return []workbookPart{
 		{"xl/workbook.xml", xmlDeclaration +
 			`<workbook xmlns="` + spreadsheetNamespace + `" xmlns:r="` + relationshipNamespace + `">` +
-			"<sheets>" + sheetElements.String() + "</sheets>" + filterDefinedNames(tabs) + calculation + "</workbook>"},
+			bookViews + "<sheets>" + sheetElements.String() + "</sheets>" + filterDefinedNames(tabs) + calculation + "</workbook>"},
 		{"xl/_rels/workbook.xml.rels", xmlDeclaration +
 			`<Relationships xmlns="` + packageRelationshipNS + `">` + relationships.String() +
 			`<Relationship Id="rIdStyles" Type="` + relationshipNamespace + `/styles" Target="styles.xml"/></Relationships>`},
@@ -1209,7 +1249,7 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 			`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
 			overrides.String() + drawingOverrides.String() +
 			`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
-	}
+	}, nil
 }
 
 func (l columnList) rangeEnd(lastRow int) int {

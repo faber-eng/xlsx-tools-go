@@ -14,7 +14,7 @@
     "generate:decoders": "node decoders.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.24.0",
+    "@faber-eng/xlsx-tools": "0.25.0",
     "fflate": "^0.8.2"
   }
 }

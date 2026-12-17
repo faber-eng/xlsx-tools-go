@@ -58,6 +58,9 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
+	if err := checkNoSheetState(options.Writer); err != nil {
+		return Result{}, err
+	}
 	location := options.Location
 	if location == nil {
 		location = options.Writer.Location

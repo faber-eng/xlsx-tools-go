@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openWorkbook } from '@faber-eng/xlsx-tools'
 import { SAMPLES } from './encoded-samples.mjs'
+import { zoneDateTexts } from './zone-dates.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const npmText = join(here, '..', '..', 'xlsx-tools', 'test', 'fixtures', 'read', 'text')
@@ -207,6 +208,8 @@ for (const [label, sequence] of [['c0-80', [0xc0, 0x80]], ['e2-82-41', [0xe2, 0x
 }
 add('ok-tsv-invalid-utf8-f0-9f-98-at-end', Buffer.concat([Buffer.from('a\tb\n1\t'), Buffer.from([0xf0, 0x9f, 0x98])]))
 add('ok-tsv-types', 'x\ty\n12\t2021-03-15 10:30\n')
+add('ok-html-zone-dates', table(zoneDateTexts.map(text => `<tr><td>${text}</td><td>x</td></tr>`).join('')))
+add('ok-tsv-zone-dates', 'a\tb\n' + zoneDateTexts.map(text => `${text}\tx`).join('\n') + '\n')
 add('lim-tsv-max-cells', 'a\tb\n1\t2\n', { maxCells: 4 })
 add('bad-tsv-max-cells', 'a\tb\n1\t2\n', { maxCells: 3 })
 add('bad-tsv-quote-not-closed', 'a\tb\n"1\t2\n')

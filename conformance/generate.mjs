@@ -175,6 +175,7 @@ async function runStep(writer, step) {
     if (step.call === 'addChart') return writer.addChart(toChart(step.chart))
     if (step.call === 'addSheet') return writer.addSheet(step.name, {
         position: step.position,
+        state: step.state,
         expectedRows: step.expectedRows,
         columnWidths: step.columnWidths,
         columns: step.columns,
