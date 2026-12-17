@@ -570,3 +570,33 @@ func TestWidthOptionsApplyToWorkbookInput(t *testing.T) {
 		t.Error("--no-auto-width has no effect on a workbook input")
 	}
 }
+
+func TestEncodingOptionOfTheCommand(t *testing.T) {
+	directory := t.TempDir()
+	shiftJISHTML := filepath.Join(directory, "japan.xls")
+	if err := os.WriteFile(shiftJISHTML, []byte("<table><tr><td>\x93\xfa\x96\x7b</td></tr></table>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	converted := invoke(t, "", "convert", shiftJISHTML, "-", "--to", "csv", "--eol", "lf", "--encoding", "SJIS")
+	if converted.code != 0 || converted.stdout != "日本\n" {
+		t.Errorf("html: %+v", converted)
+	}
+	toXlsx := invoke(t, "", "convert", shiftJISHTML, filepath.Join(directory, "japan.xlsx"), "--encoding", "shift_jis")
+	if toXlsx.code != 0 {
+		t.Errorf("html to xlsx: %+v", toXlsx)
+	}
+	csv := invoke(t, "\xc7\xd1\xb1\xdb,1\n", "convert", "-", "-", "--from", "csv", "--to", "xlsx", "--encoding", "euc-kr")
+	if csv.code != 0 || !strings.HasPrefix(csv.stdout, "PK") {
+		t.Errorf("csv: code %d", csv.code)
+	}
+	for _, arguments := range [][]string{
+		{"convert", shiftJISHTML, "-", "--to", "csv", "--encoding", "iso-2022-jp"},
+		{"convert", shiftJISHTML, "-", "--to", "json", "--encoding", "nope"},
+		{"convert", "-", "-", "--from", "csv", "--to", "xlsx", "--encoding", "utf-32"},
+	} {
+		result := invoke(t, "a\n", arguments...)
+		if result.code != 2 || !strings.Contains(result.stderr, "--encoding must be one of: utf-8, utf-16le, utf-16be, windows-1252") {
+			t.Errorf("%v: %+v", arguments, result)
+		}
+	}
+}

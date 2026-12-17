@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -52,6 +53,10 @@ Options for all conversions:
                              For an .xlsx output from CSV or JSON, this is the name of the sheet.
   --delimiter <character>    The CSV delimiter. Also: tab, comma, semicolon, pipe.
                              For CSV input the default is auto, for CSV output a comma.
+  --encoding <label>         The text encoding of the input. It applies to CSV input and to HTML, SpreadsheetML and tab-separated input.
+                             Labels: utf-8, utf-16le, utf-16be, windows-1250, windows-1251, windows-1252 (latin1), shift_jis (sjis, cp932), euc-jp,
+                             gbk (gb2312, cp936), gb18030, big5 (cp950) and euc-kr (cp949). A byte order mark in the file wins.
+                             For CSV the default is utf-8. For a workbook file the tool reads the declaration or the bytes.
   --sheet-overflow <mode>    error (default) or new-sheet. For .xlsx output: what to do when a sheet is full.
   --extra-keys <mode>        error (default) or ignore. For JSON input: what to do with a key that the first object does not have.
 
@@ -73,7 +78,6 @@ From a workbook file:
   --max-cells <number>       The most cell slots that the reader gives out. A row has one slot for each column up to its last cell. Stops a file of far-right cells.
 
 To .xlsx:
-  --encoding <name>          utf8 (default), latin1 or utf16le. The input encoding of CSV.
   --no-header                The first CSV record is data, not a header.
   --no-types                 Write all CSV cells as text. Without it, numbers, dates and TRUE or FALSE get types.
   --types                    JSON input: also write numbers and dates in strings as typed cells.
@@ -353,8 +357,25 @@ func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) 
 	return number, true, nil
 }
 
+func encodingOptionOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
+	label, found := arguments.value("encoding")
+	if !found {
+		return nil, nil
+	}
+	option := xlsx.WithEncoding(label)
+	_, err := xlsx.OpenWorkbookReader(bytes.NewReader(nil), 0, option)
+	var read *xlsx.ReadError
+	if err != nil && !errors.As(err, &read) {
+		return nil, usagef("--encoding %s", strings.TrimPrefix(strings.TrimPrefix(err.Error(), "xlsx: "), "Encoding "))
+	}
+	return []xlsx.OpenOption{option}, nil
+}
+
 func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
-	var options []xlsx.OpenOption
+	options, err := encodingOptionOf(arguments)
+	if err != nil {
+		return nil, err
+	}
 	if limit, found, err := byteLimitOf(arguments, "max-uncompressed-bytes"); err != nil {
 		return nil, err
 	} else if found {
@@ -384,7 +405,7 @@ type environment struct {
 	stderr io.Writer
 }
 
-func sheetOf(input string, sheet string, found bool) (xlsx.SheetRef, error) {
+func sheetOf(input string, sheet string, found bool, open []xlsx.OpenOption) (xlsx.SheetRef, error) {
 	if !found {
 		return xlsx.SheetRef{}, nil
 	}
@@ -392,7 +413,7 @@ func sheetOf(input string, sheet string, found bool) (xlsx.SheetRef, error) {
 		return xlsx.SheetByName(sheet), nil
 	}
 	if input != "-" {
-		workbook, err := xlsx.OpenWorkbook(input)
+		workbook, err := xlsx.OpenWorkbook(input, open...)
 		if err != nil {
 			return xlsx.SheetRef{}, err
 		}
@@ -493,8 +514,12 @@ func (c conversion) fromXlsx() error {
 	if err != nil {
 		return err
 	}
+	encodingOptions, err := encodingOptionOf(c.arguments)
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
-	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet, encodingOptions)
 	if err != nil {
 		return err
 	}
@@ -571,8 +596,12 @@ func (c conversion) xlsToXlsx() error {
 	if err != nil {
 		return err
 	}
+	encodingOptions, err := encodingOptionOf(c.arguments)
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
-	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet, encodingOptions)
 	if err != nil {
 		return err
 	}
@@ -619,10 +648,10 @@ func (c conversion) toXlsx() error {
 		if !hasDelimiter {
 			delimiter = "auto"
 		}
-		encoding, _, err := choice(c.arguments, "encoding", "utf8", "latin1", "utf16le")
-		if err != nil {
+		if _, err := encodingOptionOf(c.arguments); err != nil {
 			return err
 		}
+		encoding, _ := c.arguments.value("encoding")
 		_, err = xlsx.CSVToXlsx(source, target.writer, xlsx.CSVToXlsxOptions{
 			Writer:        writer,
 			Delimiter:     delimiter,
