@@ -13,6 +13,8 @@ go mod tidy
 go test -run '^$' -bench Export -benchmem
 go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
+go test -run '^$' -fuzz FuzzCSVToXlsx -fuzztime 5m
+go test -run '^$' -fuzz FuzzLegacyDecoders -fuzztime 5m
 go test -run '^$' -fuzz FuzzImageHeader -fuzztime 5m
 go test -run '^$' -fuzz FuzzChartRange -fuzztime 3m
 go test -run '^$' -fuzz FuzzFormula -fuzztime 10m
@@ -21,7 +23,7 @@ go run ./bench/images
 go run ./bench/charts
 ```
 
-Run the first four commands before each commit. `readme_samples_test.go` compiles each `go` block of `README.md` with `go vet`. A block that starts with `package` is a program. A block of only `func` lines without a body is a list of signatures, and the test skips it. A block that starts with `{` is a list of cells. A block with a `func` line that has a body is a set of declarations. Any other block is statements inside a function that returns `error`, so a sample can use `return err`. Each sample can use `writer`, `sales`, `output`, `file`, `response`, `request` and the type `Order` without a declaration. Write each sample so that it compiles, checks its errors and closes what it opens. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. Run `npm run generate` after a change of the writer files or of the image and chart cases (`conformance/image-cases.mjs`, `conformance/image-fixtures.mjs`, `conformance/chart-cases.mjs`). Run `npm run generate:image-header` after a change of the image header parser. Run `npm run generate:chart-range` after a change of the chart range parser. Run `npm run generate:formulas` after a change of the formula reader or of `conformance/formulas.mjs`. The conformance tests use the npm package 0.23.1. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
+Run the first four commands before each commit. `readme_samples_test.go` compiles each `go` block of `README.md` with `go vet`. A block that starts with `package` is a program. A block of only `func` lines without a body is a list of signatures, and the test skips it. A block that starts with `{` is a list of cells. A block with a `func` line that has a body is a set of declarations. Any other block is statements inside a function that returns `error`, so a sample can use `return err`. Each sample can use `writer`, `sales`, `output`, `file`, `response`, `request` and the type `Order` without a declaration. Write each sample so that it compiles, checks its errors and closes what it opens. Go to `conformance` and run `npm run generate:read` after a change of the reader files or of the npm version. Run `npm run generate:convert` after a change of the conversion files or of `conformance/encoded-samples.mjs`. Run `npm run generate:xls` after a change of the .xls reader files or of `conformance/build-xls.mjs`. Run `npm run generate:text` after a change of the HTML, SpreadsheetML or tab-separated reader files or of `conformance/text.mjs`. Run `npm run generate:decoders` after a change of the decoders or of the npm version. Run `npm run generate` after a change of the writer files or of the image and chart cases (`conformance/image-cases.mjs`, `conformance/image-fixtures.mjs`, `conformance/chart-cases.mjs`). Run `npm run generate:image-header` after a change of the image header parser. Run `npm run generate:chart-range` after a change of the chart range parser. Run `npm run generate:formulas` after a change of the formula reader or of `conformance/formulas.mjs`. Run `node width-corpus.mjs` after an npm bump: it writes `width-corpus.json` and needs the npm checkout as a sibling folder. The conformance tests use the npm package 0.24.0. `gofmt -l .` must print nothing. `go mod tidy` must not change `go.mod` or `go.sum`.
 
 ## Structure
 
@@ -41,9 +43,9 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `cells.go`, `isodate.go`, `value.go` | Cell types, numbers, dates and true/false values. |
 | `xml.go`, `jsparse.go` | XML escape, cell references, and number and text rules that copy JavaScript. |
 | `reader.go` | The public reader: `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `Workbook`, `ReadOptions`. It finds the format and gives the work to the .xlsx, the .xls or a text reader. It applies `WithMaxCells`. |
-| `sourcedetect.go` | Finds .xlsx, .xls, HTML, SpreadsheetML, tab-separated text and old BIFF from the first 65,536 bytes. It works on UTF-16 units of the head, as the npm code does on a JavaScript string. |
-| `textencoding.go` | The encoding labels, the windows-1252 table, the UTF-8 decoder with the WHATWG replacement rule, the UTF-8 sniff. |
-| `textfile.go` | `rangeReader` (blocks of 64 KiB of a byte range, counted against the budget), `textFile`, and the UTF-16 transcode to UTF-8. The transcode uses memory up to 1 MiB, else a temporary file. |
+| `sourcedetect.go` | Finds .xlsx, .xls, HTML, SpreadsheetML, tab-separated text and old BIFF from the first 65,536 bytes. It finds the encoding in this order: byte order mark, `WithEncoding`, `<meta charset>` or XML declaration, sniff. It works on UTF-16 units of the head, as the npm code does on a JavaScript string. |
+| `textencoding.go` | The text encoding names (`textEncoding` is a string such as `utf8`, `utf16le` or `shift_jis`), the windows-1252 table, `viewDecoder` (the decoder of a byte range for the tokenizers), the UTF-8 decoder with the WHATWG replacement rule, the UTF-8 sniff. |
+| `textfile.go` | `rangeReader` (blocks of 64 KiB of a byte range, counted against the budget), `textFile`, and the transcode of UTF-16 and multi-byte text (Shift_JIS, EUC-JP, GBK, GB18030, Big5, EUC-KR) to UTF-8. The transcode uses memory up to 1 MiB of input, else a temporary file, and removes the file on each error and on `Close`. Single-byte text makes no file. |
 | `htmltokenizer.go`, `htmlentities.go` | The HTML tokenizer with a bounded buffer, and the table of 143 named references. |
 | `htmltablerows.go` | The table rules (`htmlTableTracker`), the cell text builder and the rows of one table. |
 | `htmlnumberformats.go` | CSS classes, `mso-number-format` and the kind of a number format. |
@@ -65,10 +67,10 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `sheetformulas.go` | The `.xlsx` side of `ReadOptions.Formulas`: plain, shared and array formulas, the table of shared masters (65,536 entries, 32 MiB, 320 bytes each) and its eviction lists. It runs only for a read with `Formulas`. |
 | `smlformulas.go` | The SpreadsheetML side: `ss:Formula` and `ss:ArrayRange`. |
 | `sharedstrings.go`, `readstyles.go`, `readvalues.go` | The shared string table, the date styles, and date, number and escape rules. |
-| `openoptions.go` | `OpenOption`, `WithMaxUncompressedBytes` (one budget of bytes for a workbook) and `WithMaxSourceBytes` (the size of the source). `WithMaxTextBytes` and `WithMaxTextChars` give one counter of cell text for a workbook. `WithMaxCells` gives one counter of cell slots for a workbook. |
+| `openoptions.go` | `OpenOption`, `WithEncoding` (a label that the reader does not know is an error at once), `WithMaxUncompressedBytes` (one budget of bytes for a workbook) and `WithMaxSourceBytes` (the size of the source). `WithMaxTextBytes` and `WithMaxTextChars` give one counter of cell text for a workbook. `WithMaxCells` gives one counter of cell slots for a workbook. |
 | `converterror.go` | `ConvertError` and its codes. |
-| `textdecode.go` | Changes `utf8`, `latin1` and `utf16le` input to UTF-8 and keeps a split character. |
-| `csvparser.go`, `csvtoxlsx.go` | The CSV pull parser, the delimiter detection, the typed cells and `CSVToXlsx`. |
+| `textdecode.go` | The decoder of CSV input. It changes each supported encoding to UTF-8 and keeps a split character. |
+| `csvparser.go`, `csvtoxlsx.go` | The CSV pull parser, the delimiter detection, the typed cells and `CSVToXlsx`. A byte order mark in the first 3 bytes wins over `Encoding`. |
 | `jsonscanner.go`, `jsonvalue.go`, `jsontoxlsx.go` | The JSON object scanner, the parser that writes nested values as `JSON.stringify` does, and `JSONToXlsx`. |
 | `xlsxtotext.go`, `valuetext.go`, `textoutput.go` | `ToCSV`, `ToJSON`, the text of values, the 64 KiB output buffer and `LazyFile`. |
 | `target.go` | The .xlsx side of a conversion: the lazy writer and `SheetOverflow`. |
@@ -82,11 +84,11 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `chartpart.go` | Writes `xl/charts/chartN.xml` from a resolved chart and the size of its data sheet. No cached values. |
 | `chart.go` | `AddChart`. The map from key to column for each sheet, with the 1,048,576-unit limit for the workbook and the ambiguous-key rule. |
 | `workbookcharts.go` | The part of `workbook` for charts. It has the data sheet lookup, the limits and the chart anchor. It writes the chart parts when the sheet of the chart closes. |
-| `cmd/xlsx-tools` | The `xlsx-tools` command. |
+| `cmd/xlsx-tools` | The `xlsx-tools` command. `--encoding <label>` sets `WithEncoding` for text input and `CSVToXlsxOptions.Encoding` for CSV input. |
 | `bench/read`, `bench/convert` | Read a file or convert it, and print the time and the peak memory. |
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |
 | `xls_fuzz_test.go` | `FuzzXLS`. The seeds are the npm fixtures and the builder cases. A failing input goes to `testdata/fuzz`. |
-| `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |
+| `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. It also seeds one HTML, one tab-separated and one SpreadsheetML file for each encoding, and a second input picks `WithEncoding`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |
 | `image_header_test.go`, `image_test.go`, `image_security_test.go`, `image_review_test.go`, `image_memory_test.go`, `image_conformance_test.go` | Tests of the pictures. `FuzzImageHeader` has the seeds of the builders and of the npm corpus. `TestHeaderVerdictsMatchNpm` reads `testdata/conformance/image-header-corpus.json` (npm verdicts for 6,215 inputs). The 62 cases `image-*` of `TestConformance` compare the parts byte for byte, with the fixtures in `testdata/conformance/_fixtures` and the counts in `_results`. |
 | `bench/images` | 1,000,000 rows with 10,000 different thumbnails, and the same rows without pictures. It prints the time and the peak memory. |
 | `chart_test.go`, `chart_security_test.go`, `chart_review_test.go`, `chart_memory_test.go`, `chart_identity_test.go` | Tests of the charts. `chart_identity_test.go` pins the hashes of workbooks without charts from version 0.10.0. |
@@ -94,12 +96,19 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `chart_conformance_test.go`, `conformance/chart-cases.mjs` | The 54 cases `chart-*` of `TestConformance` compare every part with the npm package, byte for byte. |
 | `chart_excel_test.go`, `conformance/excel/check-charts.ps1` | `XLSX_CHART_FIXTURES=<folder> go test -run TestWriteExcelChartFixtures` writes the files. The script opens them in Excel through COM and checks the chart type, the series and the points. It does not run with `go test`. |
 | `bench/charts` | 1,000,000 rows with and without 4 charts. It prints the time and the peak memory. |
-| `text_conformance_test.go`, `conformance/text.mjs` | The npm package 0.19.2 makes the expected rows and error codes. The generator has the hostile cases. |
-| `formulas_conformance_test.go`, `conformance/formulas.mjs` | `TestFormulaConformance` compares the formula values of the files in `testdata/formulas/files` with the npm package 0.23.1. The files include the Excel fixtures and the hostile cases. |
+| `text_conformance_test.go`, `conformance/text.mjs`, `conformance/encoded-samples.mjs` | The npm package 0.24.0 makes the expected rows and error codes. The generator has the hostile cases and the cases for each encoding: declared, set with `encoding`, byte order mark against declaration, option against declaration, unsupported labels. |
+| `formulas_conformance_test.go`, `conformance/formulas.mjs` | `TestFormulaConformance` compares the formula values of the files in `testdata/formulas/files` with the npm package 0.24.0. The files include the Excel fixtures and the hostile cases. |
 | `formulas_read_test.go`, `formularefs_test.go`, `formulas_parity_test.go`, `formulas_write_test.go` | Unit tests of the tokenizer, the readers, the text of Excel and the writer. |
 | `formulas_safety_test.go` | The limits, and the heap tests. They check the live heap after a garbage collection, not a peak. |
 | `formulas_fuzz_test.go`, `formulas_writer_fuzz_test.go` | `FuzzFormula`, `TestFormulaMutants` and `FuzzWriterFormulaRoundTrip`. |
 | `memory_limits_test.go` | Tests of the width sample budgets, the JSON value limit and the live heap of wide CSV, JSON and .xlsx conversions. |
+| `columnwidth.go`, `eastasianwidth.go` | The width rules and the Unicode 16.0 East Asian Width table. |
+| `width_conformance_test.go` | The width-* cases and `TestWidthRulesMatchNpm`. `conformance/width-corpus.mjs` writes `width-corpus.json`. It needs the npm checkout as a sibling folder. Run it with `node width-corpus.mjs` after an npm bump. |
+| `legacydecoder.go` | The decoders for Shift_JIS, EUC-JP, GB18030 (and GBK), Big5, EUC-KR and the single-byte encodings. They append UTF-8, hold at most 3 bytes between calls, and check the output bound once each call. |
+| `legacytable.go`, `legacytables.go` | The table inflate code and the generated tables (`go run ./tools/gentables <npm encoding-tables folder> legacytables.go`). |
+| `legacylabels.go`, `legacyencodings.go` | The 224 WHATWG labels, the 37 names and the lookup. |
+| `legacydecoder_test.go` | The tests of the decoders against the npm vectors in `testdata/conformance/_decoders` (made by `conformance/decoders.mjs`), and `FuzzLegacyDecoders`. |
+| `encoding_test.go`, `text_encoding_memory_test.go`, `csv_fuzz_test.go` | The tests of `WithEncoding` and of the temporary files, the heap tests for 64 MB Shift_JIS files, and `FuzzCSVToXlsx`. |
 | `text_safety_test.go`, `text_reader_test.go`, `max_cells_test.go`, `xml_scanner_test.go`, `xlsx_hardening_test.go` | Tests of the text readers, the limits, the memory and the XML scanner. |
 
 ## Rules
