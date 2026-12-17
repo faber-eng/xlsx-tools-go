@@ -121,6 +121,9 @@ func openOptionsFrom(options map[string]any) []OpenOption {
 	if limit, found := options["maxCells"].(float64); found {
 		result = append(result, WithMaxCells(int64(limit)))
 	}
+	if label, found := options["encoding"].(string); found {
+		result = append(result, WithEncoding(label))
+	}
 	return result
 }
 
@@ -198,6 +201,9 @@ func describeConvertError(err error) convertCaseError {
 		return convertCaseError{Name: "XlsxReadError", Code: string(read.Code)}
 	case errors.As(err, &limit):
 		return convertCaseError{Name: "SheetRowLimitError"}
+	}
+	if strings.HasPrefix(err.Error(), "xlsx: Encoding must be one of: ") {
+		return convertCaseError{Name: "TypeError"}
 	}
 	return convertCaseError{Name: "Error: " + err.Error()}
 }

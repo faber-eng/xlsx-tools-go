@@ -500,3 +500,28 @@ type readerFunc func([]byte) (int, error)
 func (f readerFunc) Read(buffer []byte) (int, error) {
 	return f(buffer)
 }
+
+func TestMiniFATCountAboveTheChainReadsTheMiniStream(t *testing.T) {
+	small := withWorkbookStream(buildWorkbookStream(xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: [][]byte{xNumber(0, 0, 7, 0)}}}}))
+	if le.Uint32(small[64:]) == 0 {
+		t.Fatal("the file has no MiniFAT")
+	}
+	for _, declared := range []uint32{17, 0xffffffff} {
+		rows := collectRows(t, patchUint32(small, 64, declared), ReadOptions{})
+		if len(rows) != 1 {
+			t.Fatalf("declared %d: got %d rows", declared, len(rows))
+		}
+		if number, ok := rows[0].Values[0].AsNumber(); !ok || number != 7 {
+			t.Errorf("declared %d: got %v", declared, rows[0].Values[0])
+		}
+	}
+}
+
+func TestBrokenMiniFATStillFailsWithBadXLS(t *testing.T) {
+	small := withWorkbookStream(buildWorkbookStream(xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: [][]byte{xNumber(0, 0, 7, 0)}}}}))
+	broken := patchUint32(small, 60, 0xfffffff0)
+	failure := xlsFailure(t, broken, ReadOptions{})
+	if failure.Code != CodeBadXLS {
+		t.Errorf("got %s %q", failure.Code, failure.Message)
+	}
+}

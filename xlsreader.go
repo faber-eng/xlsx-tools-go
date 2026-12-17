@@ -50,7 +50,7 @@ func (w *Workbook) readXLSRows(options ReadOptions, yield func(ReadRow, error) b
 	}
 	name := w.sheets[index].Name
 	if book.globals.sheetKinds[index] != sheetKindWorksheet {
-		return readError(CodeUnsupported, fmt.Sprintf("The sheet %q is not a worksheet (it can be a chart sheet)", name))
+		return notWorksheetError(w.sheets[index])
 	}
 	data, err := book.loadData(limit)
 	if err != nil {

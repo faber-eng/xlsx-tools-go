@@ -295,7 +295,7 @@ func TestOptionErrors(t *testing.T) {
 			return err
 		}, ConvertBadOption},
 		{"csv encoding", func() error {
-			_, err := CSVToXlsx(strings.NewReader("a"), io.Discard, CSVToXlsxOptions{Encoding: "ascii"})
+			_, err := CSVToXlsx(strings.NewReader("a"), io.Discard, CSVToXlsxOptions{Encoding: "iso-2022-jp"})
 			return err
 		}, ConvertBadOption},
 		{"json max record", func() error {

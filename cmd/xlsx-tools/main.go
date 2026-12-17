@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -42,16 +43,20 @@ Commands:
             The tool does not write .xls, HTML or XML files.
             A conversion from CSV to JSON is not supported. Convert to .xlsx first.
             Use - for standard input or standard output. Then --from or --to is required.
-  sheets    Print one line for each sheet: index, name and state, separated by tabs.
+  sheets    Print one line for each sheet: index, name, state and type, separated by tabs.
 
 Options for all conversions:
   --from <format>            xlsx, xls, html, xml, spreadsheetml, csv, tsv, json or ndjson. Overrides the extension of the input.
                              The names xls, html, xml and spreadsheetml all mean a workbook file.
   --to <format>              The same list. Overrides the extension of the output.
-  --sheet <name|index>       The sheet to read from a workbook file. An HTML file has the sheets Table1, Table2 and so on. The default is the first sheet.
+  --sheet <name|index>       The sheet to read from a workbook file. An HTML file has the sheets Table1, Table2 and so on. The default is the first worksheet.
                              For an .xlsx output from CSV or JSON, this is the name of the sheet.
   --delimiter <character>    The CSV delimiter. Also: tab, comma, semicolon, pipe.
                              For CSV input the default is auto, for CSV output a comma.
+  --encoding <label>         The text encoding of the input. It applies to CSV input and to HTML, SpreadsheetML and tab-separated input.
+                             Labels: utf-8, utf-16le, utf-16be, windows-1250, windows-1251, windows-1252 (latin1), shift_jis (sjis, cp932), euc-jp,
+                             gbk (gb2312, cp936), gb18030, big5 (cp950) and euc-kr (cp949). A byte order mark in the file wins.
+                             For CSV the default is utf-8. For a workbook file the tool reads the declaration or the bytes.
   --sheet-overflow <mode>    error (default) or new-sheet. For .xlsx output: what to do when a sheet is full.
   --extra-keys <mode>        error (default) or ignore. For JSON input: what to do with a key that the first object does not have.
 
@@ -73,15 +78,16 @@ From a workbook file:
   --max-cells <number>       The most cell slots that the reader gives out. A row has one slot for each column up to its last cell. Stops a file of far-right cells.
 
 To .xlsx:
-  --encoding <name>          utf8 (default), latin1 or utf16le. The input encoding of CSV.
   --no-header                The first CSV record is data, not a header.
   --no-types                 Write all CSV cells as text. Without it, numbers, dates and TRUE or FALSE get types.
   --types                    JSON input: also write numbers and dates in strings as typed cells.
+  --no-auto-width            Do not calculate the column widths. The tool then holds back no rows, so the first rows reach the file sooner.
+  --max-column-width <n>     The largest calculated column width, in characters, from 1 to 255. The default is 50.
 
 From a workbook file to .xlsx:
   The tool copies the values of one sheet. It copies no formulas, styles or other sheets.
   These options work: --sheet (the sheet to read; the new sheet has the same name), --utc, --serial-dates,
-  --no-header, --no-types, --sheet-overflow, --max-uncompressed-bytes, --max-source-bytes, --max-text-chars and --max-cells.
+  --no-header, --no-types, --no-auto-width, --max-column-width, --sheet-overflow, --max-uncompressed-bytes, --max-source-bytes, --max-text-chars and --max-cells.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error.
 `
@@ -102,6 +108,8 @@ var optionSpecs = map[string]optionSpec{
 	"no-types":               {},
 	"types":                  {},
 	"no-header":              {},
+	"no-auto-width":          {},
+	"max-column-width":       {takesValue: true},
 	"header-row":             {takesValue: true},
 	"format":                 {takesValue: true},
 	"arrays":                 {},
@@ -302,6 +310,34 @@ func headerRowOf(arguments parsedArguments) (int, error) {
 	return number, nil
 }
 
+func maxColumnWidthOf(arguments parsedArguments) (float64, error) {
+	value, found := arguments.value("max-column-width")
+	if !found {
+		return 0, nil
+	}
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || !decimalNumber(value) || !(width >= 1 && width <= xlsx.MaxColumnWidth) {
+		return 0, usagef("--max-column-width must be a number from 1 to %d", xlsx.MaxColumnWidth)
+	}
+	return width, nil
+}
+
+func decimalNumber(text string) bool {
+	whole, fraction, hasPoint := strings.Cut(text, ".")
+	return allDigits(whole) && (!hasPoint || allDigits(fraction))
+}
+
+func (c conversion) widthOptions() (xlsx.AutoWidth, float64, error) {
+	maxWidth, err := maxColumnWidthOf(c.arguments)
+	if err != nil {
+		return xlsx.AutoWidthDefault, 0, err
+	}
+	if c.arguments.flags["no-auto-width"] {
+		return xlsx.AutoWidthOff, maxWidth, nil
+	}
+	return xlsx.AutoWidthDefault, maxWidth, nil
+}
+
 func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) {
 	value, found := arguments.value(option)
 	if !found {
@@ -321,8 +357,25 @@ func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) 
 	return number, true, nil
 }
 
+func encodingOptionOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
+	label, found := arguments.value("encoding")
+	if !found {
+		return nil, nil
+	}
+	option := xlsx.WithEncoding(label)
+	_, err := xlsx.OpenWorkbookReader(bytes.NewReader(nil), 0, option)
+	var read *xlsx.ReadError
+	if err != nil && !errors.As(err, &read) {
+		return nil, usagef("--encoding %s", strings.TrimPrefix(strings.TrimPrefix(err.Error(), "xlsx: "), "Encoding "))
+	}
+	return []xlsx.OpenOption{option}, nil
+}
+
 func budgetOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
-	var options []xlsx.OpenOption
+	options, err := encodingOptionOf(arguments)
+	if err != nil {
+		return nil, err
+	}
 	if limit, found, err := byteLimitOf(arguments, "max-uncompressed-bytes"); err != nil {
 		return nil, err
 	} else if found {
@@ -352,7 +405,7 @@ type environment struct {
 	stderr io.Writer
 }
 
-func sheetOf(input string, sheet string, found bool) (xlsx.SheetRef, error) {
+func sheetOf(input string, sheet string, found bool, open []xlsx.OpenOption) (xlsx.SheetRef, error) {
 	if !found {
 		return xlsx.SheetRef{}, nil
 	}
@@ -360,7 +413,7 @@ func sheetOf(input string, sheet string, found bool) (xlsx.SheetRef, error) {
 		return xlsx.SheetByName(sheet), nil
 	}
 	if input != "-" {
-		workbook, err := xlsx.OpenWorkbook(input)
+		workbook, err := xlsx.OpenWorkbook(input, open...)
 		if err != nil {
 			return xlsx.SheetRef{}, err
 		}
@@ -461,8 +514,12 @@ func (c conversion) fromXlsx() error {
 	if err != nil {
 		return err
 	}
+	encodingOptions, err := encodingOptionOf(c.arguments)
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
-	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet, encodingOptions)
 	if err != nil {
 		return err
 	}
@@ -535,13 +592,22 @@ func (c conversion) xlsToXlsx() error {
 	if err != nil {
 		return err
 	}
+	autoWidth, maxColumnWidth, err := c.widthOptions()
+	if err != nil {
+		return err
+	}
+	encodingOptions, err := encodingOptionOf(c.arguments)
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
-	sheet, err := sheetOf(c.input, sheetValue, hasSheet)
+	sheet, err := sheetOf(c.input, sheetValue, hasSheet, encodingOptions)
 	if err != nil {
 		return err
 	}
 	options := xlsx.XlsToXlsxOptions{
 		ReadOptions:   xlsx.ReadOptions{Sheet: sheet, SerialDates: c.arguments.flags["serial-dates"], NoTypes: c.arguments.flags["no-types"], Location: c.location()},
+		Writer:        xlsx.Options{AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth},
 		NoHeader:      c.arguments.flags["no-header"],
 		SheetOverflow: overflow,
 	}
@@ -562,8 +628,12 @@ func (c conversion) toXlsx() error {
 	if err != nil {
 		return err
 	}
+	autoWidth, maxColumnWidth, err := c.widthOptions()
+	if err != nil {
+		return err
+	}
 	sheetName, _ := c.arguments.value("sheet")
-	writer := xlsx.Options{SheetName: sheetName, Location: c.location()}
+	writer := xlsx.Options{SheetName: sheetName, Location: c.location(), AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth}
 	source, closeSource, err := openSource(c.input, c.env)
 	if err != nil {
 		return err
@@ -578,10 +648,10 @@ func (c conversion) toXlsx() error {
 		if !hasDelimiter {
 			delimiter = "auto"
 		}
-		encoding, _, err := choice(c.arguments, "encoding", "utf8", "latin1", "utf16le")
-		if err != nil {
+		if _, err := encodingOptionOf(c.arguments); err != nil {
 			return err
 		}
+		encoding, _ := c.arguments.value("encoding")
 		_, err = xlsx.CSVToXlsx(source, target.writer, xlsx.CSVToXlsxOptions{
 			Writer:        writer,
 			Delimiter:     delimiter,
@@ -665,7 +735,7 @@ func runSheets(arguments parsedArguments, env environment) error {
 	}
 	var text strings.Builder
 	for _, sheet := range workbook.Sheets() {
-		fmt.Fprintf(&text, "%d\t%s\t%s\n", sheet.Index, sheet.Name, sheet.State)
+		fmt.Fprintf(&text, "%d\t%s\t%s\t%s\n", sheet.Index, sheet.Name, sheet.State, sheet.Type)
 	}
 	closeErr := workbook.Close()
 	if _, err := io.WriteString(env.stdout, text.String()); err != nil {

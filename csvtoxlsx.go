@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -47,14 +48,27 @@ func checkDelimiterCharacter(delimiter string, orAuto bool) error {
 	return nil
 }
 
-func checkEncoding(encoding string) (string, error) {
-	switch encoding {
-	case "", "utf8":
-		return "utf8", nil
-	case "latin1", "utf16le":
-		return encoding, nil
+func checkEncoding(encoding string) (textEncoding, error) {
+	if encoding == "" {
+		return encodingUTF8, nil
 	}
-	return "", convertError(ConvertBadOption, 0, `The encoding must be "utf8", "latin1" or "utf16le"`)
+	resolved, found := lookupTextEncoding(encoding)
+	if !found {
+		return "", convertError(ConvertBadOption, 0, "The encoding must be one of: %s", strings.Join(textEncodingNames[:], ", "))
+	}
+	return resolved, nil
+}
+
+func byteOrderMarkOf(head []byte) (textEncoding, int) {
+	switch {
+	case len(head) >= 3 && head[0] == 0xef && head[1] == 0xbb && head[2] == 0xbf:
+		return encodingUTF8, 3
+	case len(head) >= 2 && head[0] == 0xff && head[1] == 0xfe:
+		return encodingUTF16LE, 2
+	case len(head) >= 2 && head[0] == 0xfe && head[1] == 0xff:
+		return encodingUTF16BE, 2
+	}
+	return "", 0
 }
 
 var candidateDelimiters = [4]byte{',', ';', '\t', '|'}
@@ -114,17 +128,16 @@ func (p *delimiterProbe) delimiter() string {
 type csvSource struct {
 	reader    io.Reader
 	delimiter string
-	encoding  string
+	encoding  textEncoding
 	skipEmpty bool
 }
 
 func (s csvSource) records(onRecord func(*csvParser) error) error {
-	decoder := newTextDecoder(s.encoding)
 	input := make([]byte, readChunkBytes)
-	var decoded, head []byte
+	var decoder *textDecoder
+	var decoded, head, sniffed []byte
 	var parser *csvParser
 	var probe delimiterProbe
-	atStart := true
 	if s.delimiter != "auto" {
 		parser = newCSVParser(s.delimiter, s.skipEmpty)
 	}
@@ -143,15 +156,6 @@ func (s csvSource) records(onRecord func(*csvParser) error) error {
 			}
 		}
 	}
-	strip := func(data []byte) []byte {
-		if atStart && len(data) > 0 {
-			atStart = false
-			if len(data) >= len(byteOrderMark) && string(data[:len(byteOrderMark)]) == byteOrderMark {
-				return data[len(byteOrderMark):]
-			}
-		}
-		return data
-	}
 	accept := func(text []byte) error {
 		if parser != nil {
 			return drain(text)
@@ -166,12 +170,40 @@ func (s csvSource) records(onRecord func(*csvParser) error) error {
 		head = nil
 		return drain(buffered)
 	}
+	decode := func(chunk []byte) error {
+		var err error
+		if decoded, err = decoder.decode(decoded[:0], chunk); err != nil {
+			return err
+		}
+		return accept(decoded)
+	}
+	start := func() error {
+		encoding, length := byteOrderMarkOf(sniffed)
+		if encoding == "" {
+			encoding = s.encoding
+		}
+		var err error
+		if decoder, err = newTextDecoder(encoding); err != nil {
+			return err
+		}
+		first := sniffed[length:]
+		sniffed = nil
+		return decode(first)
+	}
 	for {
 		count, readErr := s.reader.Read(input)
 		if count > 0 {
-			decoded = decoder.decode(decoded[:0], input[:count])
-			if err := accept(strip(decoded)); err != nil {
-				return err
+			if decoder != nil {
+				if err := decode(input[:count]); err != nil {
+					return err
+				}
+			} else {
+				sniffed = append(sniffed, input[:count]...)
+				if len(sniffed) >= len(byteOrderMark) {
+					if err := start(); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		if readErr == io.EOF {
@@ -181,7 +213,16 @@ func (s csvSource) records(onRecord func(*csvParser) error) error {
 			return fmt.Errorf("xlsx: cannot read the CSV input: %w", readErr)
 		}
 	}
-	if err := accept(strip(decoder.finish(decoded[:0]))); err != nil {
+	if decoder == nil {
+		if err := start(); err != nil {
+			return err
+		}
+	}
+	tail, err := decoder.finish(decoded[:0])
+	if err != nil {
+		return err
+	}
+	if err := accept(tail); err != nil {
 		return err
 	}
 	if parser == nil {

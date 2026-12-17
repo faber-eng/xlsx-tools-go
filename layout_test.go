@@ -58,3 +58,16 @@ func TestAddSheetBeforeTheFirstRowCanTurnOffTheWriterLayout(t *testing.T) {
 		t.Fatalf("want no filter and no frozen pane, got %s", sheet)
 	}
 }
+
+func TestCellVerticalAlignmentMustBeTopCenterOrBottom(t *testing.T) {
+	registry := newStyleRegistry()
+	for _, valid := range []string{"", "top", "center", "bottom"} {
+		if _, err := registry.indexOf(Style{VerticalAlign: valid}); err != nil {
+			t.Errorf("%q: %v", valid, err)
+		}
+	}
+	_, err := registry.indexOf(Style{VerticalAlign: "middle"})
+	if err == nil || !strings.Contains(err.Error(), `vertical alignment must be "top", "center" or "bottom"`) {
+		t.Errorf("got %v", err)
+	}
+}

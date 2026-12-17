@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"io"
 	"os"
@@ -102,7 +103,7 @@ func TestUsageErrorsExitWithTwo(t *testing.T) {
 func TestSheetsListsIndexNameAndState(t *testing.T) {
 	sample := makeSample(t, t.TempDir(), 1)
 	result := invoke(t, "", "sheets", sample)
-	if result.code != 0 || result.stdout != "0\tPeople\tvisible\n1\t2023\tvisible\n" {
+	if result.code != 0 || result.stdout != "0\tPeople\tvisible\tworksheet\n1\t2023\tvisible\tworksheet\n" {
 		t.Errorf("%+v", result)
 	}
 }
@@ -162,7 +163,7 @@ func TestConvertTextToXlsxAndBack(t *testing.T) {
 		t.Errorf("%q", back.stdout)
 	}
 	sheets := invoke(t, "", "sheets", workbook)
-	if sheets.stdout != "0\tData\tvisible\n" {
+	if sheets.stdout != "0\tData\tvisible\tworksheet\n" {
 		t.Errorf("%q", sheets.stdout)
 	}
 	json := filepath.Join(directory, "in.ndjson")
@@ -378,7 +379,7 @@ func textsOfValues(values []xlsx.Value) []string {
 
 func TestSheetsListsTheSheetsOfAnXlsFile(t *testing.T) {
 	result := invoke(t, "", "sheets", xlsFixtures+"excel.xls")
-	if result.code != 0 || result.stdout != "0\tData\tvisible\n1\tMany\tvisible\n2\tHidden\thidden\n3\tChartSheet\tvisible\n4\tVeryHidden\tveryHidden\n" {
+	if result.code != 0 || result.stdout != "0\tData\tvisible\tworksheet\n1\tMany\tvisible\tworksheet\n2\tHidden\thidden\tworksheet\n3\tChartSheet\tvisible\tchartsheet\n4\tVeryHidden\tveryHidden\tworksheet\n" {
 		t.Errorf("%+v", result)
 	}
 }
@@ -422,7 +423,7 @@ func TestTextWorkbookFormatsConvertAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheets := invoke(t, "", "sheets", html)
-	if sheets.code != 0 || sheets.stdout != "0\tTable1\tvisible\n1\tTable2\tvisible\n" {
+	if sheets.code != 0 || sheets.stdout != "0\tTable1\tvisible\tworksheet\n1\tTable2\tvisible\tworksheet\n" {
 		t.Errorf("sheets: %+v", sheets)
 	}
 	csv := invoke(t, "", "convert", html, "-", "--to", "csv", "--eol", "lf")
@@ -487,5 +488,115 @@ func TestMaxCellsOption(t *testing.T) {
 	xlsxOutput := filepath.Join(directory, "o.xlsx")
 	if failed := invoke(t, "", "convert", html, xlsxOutput, "--max-cells", "3"); failed.code != 1 {
 		t.Errorf("to xlsx: %+v", failed)
+	}
+}
+
+func sheetXMLOf(t *testing.T, path string) string {
+	t.Helper()
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	for _, file := range archive.File {
+		if file.Name != "xl/worksheets/sheet1.xml" {
+			continue
+		}
+		reader, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		content, err := io.ReadAll(reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+	t.Fatal("no sheet1.xml")
+	return ""
+}
+
+func TestWidthOptionsOfTheCommand(t *testing.T) {
+	directory := t.TempDir()
+	csv := filepath.Join(directory, "wide.csv")
+	if err := os.WriteFile(csv, []byte("name,note\n"+strings.Repeat("a", 60)+",b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		arguments []string
+		want      string
+		absent    string
+	}{
+		{nil, `<col min="1" max="1" width="50.83203125"`, ""},
+		{[]string{"--max-column-width", "20"}, `<col min="1" max="1" width="20.83203125"`, ""},
+		{[]string{"--max-column-width", "12.5"}, `<col min="1" max="1" width="13.33203125"`, ""},
+		{[]string{"--no-auto-width"}, `<sheetData>`, "<cols>"},
+		{[]string{"--no-auto-width", "--max-column-width", "20"}, `<sheetData>`, "<cols>"},
+	}
+	for _, test := range cases {
+		output := filepath.Join(directory, "out.xlsx")
+		arguments := append([]string{"convert", csv, output}, test.arguments...)
+		if result := invoke(t, "", arguments...); result.code != 0 {
+			t.Fatalf("%v: %+v", test.arguments, result)
+		}
+		content := sheetXMLOf(t, output)
+		if !strings.Contains(content, test.want) {
+			t.Errorf("%v: want %s in %s", test.arguments, test.want, content)
+		}
+		if test.absent != "" && strings.Contains(content, test.absent) {
+			t.Errorf("%v: found %s", test.arguments, test.absent)
+		}
+	}
+	for _, value := range []string{"0", "0.5", "256", "abc", "1e2", ".5", "5."} {
+		result := invoke(t, "", "convert", csv, filepath.Join(directory, "bad.xlsx"), "--max-column-width", value)
+		if result.code != 2 || !strings.Contains(result.stderr, "--max-column-width must be a number from 1 to 255") {
+			t.Errorf("%q: %+v", value, result)
+		}
+	}
+}
+
+func TestWidthOptionsApplyToWorkbookInput(t *testing.T) {
+	directory := t.TempDir()
+	plain := filepath.Join(directory, "plain.xlsx")
+	limited := filepath.Join(directory, "limited.xlsx")
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", plain, "--utc"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	if result := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", limited, "--utc", "--no-auto-width"); result.code != 0 {
+		t.Fatalf("%+v", result)
+	}
+	if !strings.Contains(sheetXMLOf(t, plain), "<cols>") || strings.Contains(sheetXMLOf(t, limited), "<cols>") {
+		t.Error("--no-auto-width has no effect on a workbook input")
+	}
+}
+
+func TestEncodingOptionOfTheCommand(t *testing.T) {
+	directory := t.TempDir()
+	shiftJISHTML := filepath.Join(directory, "japan.xls")
+	if err := os.WriteFile(shiftJISHTML, []byte("<table><tr><td>\x93\xfa\x96\x7b</td></tr></table>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	converted := invoke(t, "", "convert", shiftJISHTML, "-", "--to", "csv", "--eol", "lf", "--encoding", "SJIS")
+	if converted.code != 0 || converted.stdout != "日本\n" {
+		t.Errorf("html: %+v", converted)
+	}
+	toXlsx := invoke(t, "", "convert", shiftJISHTML, filepath.Join(directory, "japan.xlsx"), "--encoding", "shift_jis")
+	if toXlsx.code != 0 {
+		t.Errorf("html to xlsx: %+v", toXlsx)
+	}
+	csv := invoke(t, "\xc7\xd1\xb1\xdb,1\n", "convert", "-", "-", "--from", "csv", "--to", "xlsx", "--encoding", "euc-kr")
+	if csv.code != 0 || !strings.HasPrefix(csv.stdout, "PK") {
+		t.Errorf("csv: code %d", csv.code)
+	}
+	for _, arguments := range [][]string{
+		{"convert", shiftJISHTML, "-", "--to", "csv", "--encoding", "iso-2022-jp"},
+		{"convert", shiftJISHTML, "-", "--to", "json", "--encoding", "nope"},
+		{"convert", "-", "-", "--from", "csv", "--to", "xlsx", "--encoding", "utf-32"},
+	} {
+		result := invoke(t, "a\n", arguments...)
+		if result.code != 2 || !strings.Contains(result.stderr, "--encoding must be one of: utf-8, utf-16le, utf-16be, windows-1252") {
+			t.Errorf("%v: %+v", arguments, result)
+		}
 	}
 }

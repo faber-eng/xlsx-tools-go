@@ -21,6 +21,8 @@ type Options struct {
 	FreezeRows      int
 	AutoFilter      bool
 	MaxRowHeight    float64
+	AutoWidth       AutoWidth
+	MaxColumnWidth  float64
 	WidthSampleRows int
 	ExpectedRows    int
 	MaxRows         int
@@ -41,16 +43,18 @@ type Options struct {
 }
 
 type sheetSettings struct {
-	position      int
-	hasPosition   bool
-	expectedRows  int
-	columnWidths  []float64
-	columns       []Column
-	freezeRows    int
-	hasFreezeRows bool
-	autoFilter    bool
-	hasAutoFilter bool
-	maxRowHeight  float64
+	position       int
+	hasPosition    bool
+	expectedRows   int
+	columnWidths   []float64
+	columns        []Column
+	freezeRows     int
+	hasFreezeRows  bool
+	autoFilter     bool
+	hasAutoFilter  bool
+	maxRowHeight   float64
+	autoWidth      AutoWidth
+	maxColumnWidth float64
 }
 
 type SheetOption func(*sheetSettings)
@@ -93,6 +97,18 @@ func WithAutoFilter(enabled bool) SheetOption {
 func WithMaxRowHeight(points float64) SheetOption {
 	return func(settings *sheetSettings) {
 		settings.maxRowHeight = points
+	}
+}
+
+func WithAutoWidth(mode AutoWidth) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.autoWidth = mode
+	}
+}
+
+func WithMaxColumnWidth(characters float64) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.maxColumnWidth = characters
 	}
 }
 
@@ -151,11 +167,13 @@ func resolveOptions(options Options) (workbookOptions, error) {
 	settings := workbookOptions{
 		sheetName: options.SheetName,
 		layout: sheetLayout{
-			columnWidths: options.ColumnWidths,
-			columns:      options.Columns,
-			freezeRows:   options.FreezeRows,
-			autoFilter:   options.AutoFilter,
-			maxRowHeight: options.MaxRowHeight,
+			columnWidths:   options.ColumnWidths,
+			columns:        options.Columns,
+			freezeRows:     options.FreezeRows,
+			autoFilter:     options.AutoFilter,
+			maxRowHeight:   options.MaxRowHeight,
+			autoWidth:      options.AutoWidth,
+			maxColumnWidth: options.MaxColumnWidth,
 		},
 		widthSampleRows: options.WidthSampleRows,
 		maxRows:         options.MaxRows,
@@ -347,11 +365,13 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 
 func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayout {
 	layout := sheetLayout{
-		columnWidths: s.columnWidths,
-		columns:      s.columns,
-		freezeRows:   s.freezeRows,
-		autoFilter:   s.autoFilter,
-		maxRowHeight: s.maxRowHeight,
+		columnWidths:   s.columnWidths,
+		columns:        s.columns,
+		freezeRows:     s.freezeRows,
+		autoFilter:     s.autoFilter,
+		maxRowHeight:   s.maxRowHeight,
+		autoWidth:      s.autoWidth,
+		maxColumnWidth: s.maxColumnWidth,
 	}
 	if !useFallback {
 		return layout
@@ -370,6 +390,12 @@ func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayou
 	}
 	if layout.maxRowHeight == 0 {
 		layout.maxRowHeight = fallback.maxRowHeight
+	}
+	if layout.autoWidth == AutoWidthDefault {
+		layout.autoWidth = fallback.autoWidth
+	}
+	if layout.maxColumnWidth == 0 {
+		layout.maxColumnWidth = fallback.maxColumnWidth
 	}
 	return layout
 }

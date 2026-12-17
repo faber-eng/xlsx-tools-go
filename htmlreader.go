@@ -119,7 +119,7 @@ type htmlBook struct {
 
 func openHTMLBook(file *textFile, budget *readBudget, text *textBudget, closed *atomic.Bool) (*htmlBook, error) {
 	index := newHTMLIndexHandler()
-	tokenizer := newHTMLTokenizer(index, file.eightBit(), []string{"meta", "frameset"}, file.start)
+	tokenizer := newHTMLTokenizer(index, file.view, []string{"meta", "frameset"}, file.start)
 	reader := newRangeReader(file.source, file.start, file.end, budget, closed)
 	for {
 		block, err := reader.next()
@@ -147,7 +147,7 @@ func openHTMLBook(file *textFile, budget *readBudget, text *textBudget, closed *
 	}
 	book := &htmlBook{file: file, starts: index.starts, ends: index.ends, formats: index.formats, budget: budget, text: text, closed: closed}
 	for position := range index.starts {
-		book.sheets = append(book.sheets, SheetInfo{Name: fmt.Sprintf("Table%d", position+1), Index: position, State: SheetVisible})
+		book.sheets = append(book.sheets, SheetInfo{Name: fmt.Sprintf("Table%d", position+1), Index: position, State: SheetVisible, Type: SheetWorksheet})
 	}
 	return book, nil
 }
@@ -159,7 +159,7 @@ func (b *htmlBook) sheetList() []SheetInfo {
 func (b *htmlBook) rows(options ReadOptions, sheet int, yield func(ReadRow, error) bool) error {
 	handler := newHTMLRowsHandler(htmlConversion{text: b.text, typing: typingOf(options), formats: b.formats}, yield)
 	start, end := b.starts[sheet], b.ends[sheet]
-	tokenizer := newHTMLTokenizer(handler, b.file.eightBit(), []string{"td", "th", "tr"}, start)
+	tokenizer := newHTMLTokenizer(handler, b.file.view, []string{"td", "th", "tr"}, start)
 	reader := newRangeReader(b.file.source, start, end, b.budget, b.closed)
 	for {
 		block, err := reader.next()

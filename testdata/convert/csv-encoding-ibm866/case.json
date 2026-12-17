@@ -1,0 +1,8 @@
+{
+  "kind": "csvToXlsx",
+  "input": "input.bin",
+  "options": {
+    "encoding": "ibm866"
+  },
+  "output": "xlsx"
+}

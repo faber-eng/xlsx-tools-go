@@ -1,1 +1,1 @@
-{"sheets":[{"name":"Data","index":0,"state":"visible"}],"reads":[{"sheet":0,"mode":"utc","error":"MISSING_PART"},{"sheet":0,"mode":"serial","error":"MISSING_PART"},{"sheet":0,"mode":"blank","error":"MISSING_PART"},{"sheet":0,"mode":"objects","error":"MISSING_PART"}],"options":{}}
+{"sheets":[{"name":"Data","index":0,"state":"visible","type":"worksheet"}],"reads":[{"sheet":0,"mode":"utc","error":"MISSING_PART"},{"sheet":0,"mode":"serial","error":"MISSING_PART"},{"sheet":0,"mode":"blank","error":"MISSING_PART"},{"sheet":0,"mode":"objects","error":"MISSING_PART"}],"options":{}}

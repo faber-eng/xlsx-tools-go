@@ -12,6 +12,7 @@ const (
 	biff8Version       = 0x0600
 	bofGlobals         = 0x0005
 	sheetKindWorksheet = 0
+	sheetKindChart     = 2
 )
 
 type xlsGlobals struct {
@@ -155,7 +156,14 @@ func (h *xlsOpenHandler) boundSheet(body []byte, streamOffset int64) error {
 	name := appendCharacters(nil, body[8:8+byteCount], high)
 	h.globals.sheetOffsets = append(h.globals.sheetOffsets, binary.LittleEndian.Uint32(body))
 	h.globals.sheetKinds = append(h.globals.sheetKinds, kind)
-	h.globals.sheets = append(h.globals.sheets, SheetInfo{Name: string(name), Index: len(h.globals.sheets), State: state})
+	sheetType := SheetOther
+	switch kind {
+	case sheetKindWorksheet:
+		sheetType = SheetWorksheet
+	case sheetKindChart:
+		sheetType = SheetChartsheet
+	}
+	h.globals.sheets = append(h.globals.sheets, SheetInfo{Name: string(name), Index: len(h.globals.sheets), State: state, Type: sheetType})
 	return nil
 }
 

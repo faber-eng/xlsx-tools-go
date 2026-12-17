@@ -113,7 +113,7 @@ func TestRoundTripSeveralSheetsFormulasAndLinks(t *testing.T) {
 	}
 	defer workbook.Close()
 	sheets := workbook.Sheets()
-	if len(sheets) != 2 || sheets[1] != (SheetInfo{Name: "Second", Index: 1, State: SheetVisible}) {
+	if len(sheets) != 2 || sheets[1] != (SheetInfo{Name: "Second", Index: 1, State: SheetVisible, Type: SheetWorksheet}) {
 		t.Fatalf("sheets: %+v", sheets)
 	}
 	var first [][]Value

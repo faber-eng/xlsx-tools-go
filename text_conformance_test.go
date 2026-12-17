@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -48,6 +49,10 @@ func readExpectedText(t *testing.T, name string) map[string]any {
 func textConformanceResult(opener func() (*Workbook, error)) map[string]any {
 	workbook, err := opener()
 	if err != nil {
+		var failure *ReadError
+		if !errors.As(err, &failure) {
+			return map[string]any{"openError": "TypeError"}
+		}
 		return map[string]any{"openError": errorCode(err)}
 	}
 	defer workbook.Close()
@@ -91,6 +96,9 @@ func textOpenOptions(options map[string]any) []OpenOption {
 	}
 	if limit, found := options["maxCells"].(float64); found {
 		open = append(open, WithMaxCells(int64(limit)))
+	}
+	if label, found := options["encoding"].(string); found {
+		open = append(open, WithEncoding(label))
 	}
 	return open
 }

@@ -1,0 +1,7602 @@
+[
+ {
+  "name": "width-cjk",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "日本語のテキスト"
+       },
+       {
+        "value": "中文"
+       },
+       {
+        "value": "한국어 텍스트"
+       },
+       {
+        "value": "abc"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "ＡＢＣ１２３"
+       },
+       {
+        "value": "ｱｲｳ half"
+       },
+       {
+        "value": "mixed 日本 text"
+       },
+       {
+        "value": "abcdefghijkl"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "ああああああああああああああああああああああああああああああ"
+       },
+       {
+        "value": "中中中中中中中中中中"
+       },
+       {
+        "value": "가가가가"
+       },
+       {
+        "value": "x"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "　"
+       },
+       {
+        "value": "éè"
+       },
+       {
+        "value": "กข"
+       },
+       {
+        "value": "あ゙"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-cjk-header-and-html",
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th>名前</th><th>部署名前のテスト</th><th>Status</th></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>田中</td><td>開発部</td><td>OK</td></tr><tr><td>山田太郎子</td><td>営業</td><td>保留中</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "width-emoji",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "😀"
+       },
+       {
+        "value": "😀😀😀"
+       },
+       {
+        "value": "👍🏽"
+       },
+       {
+        "value": "❤️"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "🇯🇵"
+       },
+       {
+        "value": "👨‍👩‍👧‍👦"
+       },
+       {
+        "value": "⌚"
+       },
+       {
+        "value": "⚡"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "© ® ™"
+       },
+       {
+        "value": "☀"
+       },
+       {
+        "value": "🔥 fire"
+       },
+       {
+        "value": "a😀b😀c😀d"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+       },
+       {
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+       },
+       {
+        "value": "🌍"
+       },
+       {
+        "value": "𝐀"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-multi-line",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "short\na much longer second line\nx"
+       },
+       {
+        "value": "a\r\nbb\r\nccc"
+       },
+       {
+        "value": "trailing\n"
+       },
+       {
+        "value": "\n\nonly breaks"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "日本語\nabc"
+       },
+       {
+        "value": "one line only"
+       },
+       {
+        "value": "x\nx\nx\nx\nx\n"
+       },
+       {
+        "value": "line one is the longest of the lot\nb"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nb"
+       },
+       {
+        "value": "\r"
+       },
+       {
+        "value": "\r\n"
+       },
+       {
+        "value": "a\rb"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-number-formats-numeric",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 7,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 42.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": -1234567.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 0.05,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 0.005,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 99.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 999.5,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 0.999,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 12345678901234567000,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 1e+21,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 1e-7,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": -0.4,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "General"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#,##0"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.0%"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0%"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.00E+00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0E+0"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#,##0.00;[Red]-#,##0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#,##0;(#,##0);\"zero\""
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "\"$\"#,##0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "[$EUR] 0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.00,\"K\""
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0,"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0,,\"M\""
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#,##0.0,,"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "00000"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "#.#"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "?/?"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0 \"units\""
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "\\$0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "_(* #,##0_)"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.00_);(0.00)"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "General\" kg\""
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "\"Total: \"0.00"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0;;;"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": ";;;"
+        }
+       },
+       {
+        "value": 1e+300,
+        "style": {
+         "numberFormat": "0.000000000000"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-number-formats-dates",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 36526.5,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 60,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 59.9999,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "yyyy-mm-dd"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "yyyy-mm-dd hh:mm:ss"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "dd/mm/yy"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "m/d"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "mmmm d, yyyy"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "mmm"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "mmmmm"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "dddd"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "ddd mmm d"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "yy"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "yyy"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "ss"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "h:mm AM/PM"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "h:mm A/P"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "[h]:mm:ss"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "[mm]:ss"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "[ss]"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "hh:mm:ss.000"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "hh:mm:ss.0"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "[$-409]d mmmm yyyy"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "d \"of\" mmmm"
+        }
+       },
+       {
+        "value": 2958465,
+        "style": {
+         "numberFormat": "YYYY-MM-DD"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-number-formats-literals",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": 0,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": 1,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": -1,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": 1234.5,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": 0.5,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": 45123.75,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\"Total: \"@"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "@\" units\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[$¥-411] #,##0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[$€] #,##0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\"日本語\" 0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\"😀\"0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0\\"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0_"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0*"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\\"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "_"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "*"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[$"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "["
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "\""
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0;"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": ";0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0;-0;0;@"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[Red]0.00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[Color10]0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "[>100]0;0.0"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.0?"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "#,##0.00_-"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.00%;-0.00%"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0.0E-00"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "e+"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "GENERAL"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "General;General"
+        }
+       },
+       {
+        "value": -45123.75,
+        "style": {
+         "numberFormat": "0 General 0"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-number-formats-text-cells-ignore-format",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abc",
+        "style": {
+         "numberFormat": "0.00000000000"
+        }
+       },
+       {
+        "value": "abc",
+        "style": {
+         "numberFormat": "@"
+        }
+       },
+       {
+        "value": true,
+        "style": {
+         "numberFormat": "0.0000000"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-number-without-format",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": 1
+       },
+       {
+        "value": 123456789012
+       },
+       {
+        "value": 1234567.891234
+       },
+       {
+        "value": -0.000001234
+       },
+       {
+        "value": 1e+21
+       },
+       {
+        "value": 1e-7
+       },
+       {
+        "value": 0.30000000000000004
+       },
+       {
+        "value": -123456789.123
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-dates",
+  "options": {
+   "dateTimeZone": "utc"
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": {
+         "date": "2026-12-17T00:00:00.000Z"
+        }
+       },
+       {
+        "value": {
+         "date": "2026-12-17T13:45:10.000Z"
+        }
+       },
+       {
+        "value": {
+         "date": "1900-01-01T00:00:00.000Z"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-booleans",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": true
+       },
+       {
+        "value": false
+       },
+       {
+        "value": true,
+        "style": {
+         "fontSize": 20
+        }
+       },
+       {
+        "value": false,
+        "style": {
+         "fontSize": 20
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-font-sizes",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "Heading",
+        "style": {
+         "fontSize": 24
+        }
+       },
+       {
+        "value": "Heading",
+        "style": {
+         "fontSize": 18
+        }
+       },
+       {
+        "value": "Heading",
+        "style": {
+         "fontSize": 14
+        }
+       },
+       {
+        "value": "Heading",
+        "style": {
+         "fontSize": 11
+        }
+       },
+       {
+        "value": "Heading",
+        "style": {
+         "fontSize": 8
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "Half",
+        "style": {
+         "fontSize": 9.5
+        }
+       },
+       {
+        "value": 1234567.5,
+        "style": {
+         "fontSize": 16,
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": "日本語",
+        "style": {
+         "fontSize": 20
+        }
+       },
+       {
+        "value": 12,
+        "style": {
+         "fontSize": 12
+        }
+       },
+       {
+        "value": "Bold text",
+        "style": {
+         "fontWeight": "bold"
+        }
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "x",
+        "style": {
+         "fontSize": 100
+        }
+       },
+       {
+        "value": "x",
+        "style": {
+         "fontSize": 1
+        }
+       },
+       {
+        "value": "plain"
+       },
+       {
+        "value": "line\nbreak is long",
+        "style": {
+         "fontSize": 15
+        }
+       },
+       {
+        "value": "",
+        "style": {
+         "fontSize": 40
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-colspan-title",
+  "steps": [
+   {
+    "call": "header",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "Sales Report for the whole year 2026",
+        "colspan": 4
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "A"
+       },
+       {
+        "value": "B"
+       },
+       {
+        "value": "C"
+       },
+       {
+        "value": "D"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "x"
+       },
+       {
+        "value": "y"
+       },
+       {
+        "value": "z"
+       },
+       {
+        "value": "w"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-colspan-only-row",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "A very long title that spans three columns",
+        "colspan": 3
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-colspan-mixed",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "wide cell over two columns",
+        "colspan": 2
+       },
+       {
+        "value": "plain"
+       },
+       {
+        "value": "wide again",
+        "colspan": 3
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "a"
+       },
+       {
+        "value": "b"
+       },
+       {
+        "value": "c"
+       },
+       {
+        "value": "d"
+       },
+       {
+        "value": "e"
+       },
+       {
+        "value": "f"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "rowspan only counts",
+        "rowspan": 2
+       },
+       {
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "c"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": 12345,
+        "colspan": 2,
+        "style": {
+         "numberFormat": "#,##0.00"
+        }
+       },
+       {
+        "value": "z"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "colspan 1 counts",
+        "colspan": 1
+       },
+       {
+        "value": "zz"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-colspan-html",
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th colspan=\"4\">Quarterly numbers for the department</th></tr><tr><th>Name</th><th>Q1</th><th>Q2</th><th>Total for the year</th></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>North</td><td>1</td><td>2</td><td>3</td></tr><tr><td colspan=\"2\">Merged body cell text</td><td>5</td><td>6</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "width-convert-styles-and-formats",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><th colspan=\"3\">Report 日本語</th></tr><tr><th>Item</th><th data-type=\"number\" data-format=\"#,##0.00\">Amount</th><th data-type=\"date\">Date</th></tr><tr><td style=\"font-size: 20px\">Large text</td><td data-type=\"number\" data-format=\"#,##0.00\">1234567.5</td><td data-type=\"date\">2026-12-17</td></tr><tr><td>multi<br>line text here</td><td data-type=\"number\" data-format=\"0.00%\">0.256</td><td data-type=\"datetime\">2026-12-17 13:45:10</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "width-long-text-clamps",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       },
+       {
+        "value": "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+       },
+       {
+        "value": "short"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-column-fixed-and-wrap",
+  "options": {
+   "columns": [
+    {
+     "wrap": true
+    },
+    {},
+    {
+     "wrap": false
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+       },
+       {
+        "value": "a"
+       },
+       {
+        "value": "日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "b"
+       },
+       {
+        "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+       },
+       {
+        "value": "d"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-true",
+  "options": {
+   "autoWidth": true
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnop"
+       },
+       {
+        "value": "x"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-false",
+  "options": {
+   "autoWidth": false
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnopqrstuvwxyz"
+       },
+       {
+        "value": "x"
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "value": "日本語"
+       },
+       {
+        "value": "y"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-false-empty",
+  "options": {
+   "autoWidth": false
+  },
+  "steps": []
+ },
+ {
+  "name": "width-auto-width-false-header-and-chunk",
+  "options": {
+   "autoWidth": false,
+   "freezeRows": 1,
+   "autoFilter": true
+  },
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th>Name</th><th>Description of the item</th></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>one</td><td>a long description that is long</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-false-with-fixed",
+  "options": {
+   "autoWidth": false,
+   "columnWidths": [
+    12,
+    30
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnop"
+       },
+       {
+        "value": "x"
+       },
+       {
+        "value": "long text for the third column"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-false-with-columns",
+  "options": {
+   "autoWidth": false,
+   "columns": [
+    {
+     "wrap": true
+    },
+    {
+     "width": 20
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnop words words words words words words"
+       },
+       {
+        "value": "x"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-false-wrap-rows",
+  "options": {
+   "autoWidth": false,
+   "columns": [
+    {
+     "wrap": true
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-true-with-fixed",
+  "options": {
+   "autoWidth": true,
+   "columnWidths": [
+    12
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnopqrstuvwxyz"
+       },
+       {
+        "value": "short"
+       },
+       {
+        "value": "a long third column text that is long"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-true-with-fixed-columns",
+  "options": {
+   "autoWidth": true,
+   "columns": [
+    {},
+    {
+     "width": 30
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abc"
+       },
+       {
+        "value": "short text"
+       },
+       {
+        "value": "third"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-true-fixed-past-calculated",
+  "options": {
+   "autoWidth": true,
+   "columnWidths": [
+    12,
+    14,
+    16
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abc"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-default-with-fixed",
+  "options": {
+   "columnWidths": [
+    12
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "abcdefghijklmnopqrstuvwxyz"
+       },
+       {
+        "value": "short"
+       },
+       {
+        "value": "third"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-auto-width-true-image-free-wrap",
+  "options": {
+   "autoWidth": true,
+   "columns": [
+    {
+     "wrap": true
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-20",
+  "options": {
+   "maxColumnWidth": 20
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bbbbbbbbbbbbbbb"
+       },
+       {
+        "value": "c"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-5",
+  "options": {
+   "maxColumnWidth": 5
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       },
+       {
+        "value": "c"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-1",
+  "options": {
+   "maxColumnWidth": 1
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       },
+       {
+        "value": "c"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-fraction",
+  "options": {
+   "maxColumnWidth": 12.5
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-fraction-below-10",
+  "options": {
+   "maxColumnWidth": 7.25
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-100",
+  "options": {
+   "maxColumnWidth": 100
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       },
+       {
+        "value": "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-255",
+  "options": {
+   "maxColumnWidth": 255
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bb"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-with-fixed",
+  "options": {
+   "maxColumnWidth": 15,
+   "columnWidths": [
+    30
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-with-merge",
+  "options": {
+   "maxColumnWidth": 15,
+   "autoWidth": true,
+   "columnWidths": [
+    30
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       },
+       {
+        "value": "cccccccccccccccccccccccccccccccccccccccc"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-wrap-rows",
+  "options": {
+   "maxColumnWidth": 12,
+   "columns": [
+    {
+     "wrap": true
+    }
+   ]
+  },
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-add-sheet-options",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Off",
+    "autoWidth": false
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Narrow",
+    "maxColumnWidth": 15
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Merge",
+    "autoWidth": true,
+    "columnWidths": [
+     30
+    ],
+    "maxColumnWidth": 25
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Default"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-add-sheet-inherits-first-sheet-options",
+  "options": {
+   "maxColumnWidth": 18,
+   "autoWidth": true,
+   "columnWidths": [
+    20
+   ]
+  },
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Named first"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Second"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-add-sheet-inherits-auto-width-false",
+  "options": {
+   "autoWidth": false
+  },
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Named first"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "call": "addSheet",
+    "name": "Second"
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-add-sheet-before-rows-overrides-first",
+  "options": {
+   "maxColumnWidth": 18
+  },
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "Renamed",
+    "maxColumnWidth": 30
+   },
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       },
+       {
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-objects-widths",
+  "steps": [
+   {
+    "call": "objects",
+    "objects": [
+     {
+      "name": "田中太郎",
+      "amount": 1234567.5,
+      "note": "a\nlonger line here",
+      "ok": true
+     },
+     {
+      "name": "x",
+      "amount": 0.5,
+      "note": "b",
+      "ok": false
+     }
+    ],
+    "objectColumns": [
+     {
+      "key": "name",
+      "header": "Name"
+     },
+     {
+      "key": "amount",
+      "header": "Amount",
+      "format": "#,##0.00"
+     },
+     {
+      "key": "note",
+      "header": "Note"
+     },
+     {
+      "key": "ok",
+      "header": "OK"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-too-large-error",
+  "options": {
+   "maxColumnWidth": 256
+  },
+  "error": "Error",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "a"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-negative-error",
+  "options": {
+   "maxColumnWidth": -1
+  },
+  "error": "Error",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "a"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-max-column-width-below-one-error",
+  "options": {
+   "maxColumnWidth": 0.5
+  },
+  "error": "Error",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": "a"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "width-add-sheet-max-column-width-error",
+  "error": "Error",
+  "steps": [
+   {
+    "call": "addSheet",
+    "name": "B",
+    "maxColumnWidth": 256
+   }
+  ]
+ },
+ {
+  "name": "width-number-format-too-long-error",
+  "error": "Error",
+  "steps": [
+   {
+    "call": "rows",
+    "rows": [
+     {
+      "cells": [
+       {
+        "value": 12345,
+        "style": {
+         "numberFormat": "[$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

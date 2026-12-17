@@ -40,6 +40,10 @@ function buildXlsx(sheet, options = {}) {
         relationships += `<Relationship Id="rId2" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/>`
         parts['xl/sharedStrings.xml'] = toBytes(options.sharedStrings)
     }
+    if (options.sharedStringsRelationshipOnly) relationships += `<Relationship Id="rId2" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/>`
+    if (options.workbookXml !== undefined) parts['xl/workbook.xml'] = strToU8(options.workbookXml)
+    relationships += options.extraRelationships ?? ''
+    for (const [part, content] of Object.entries(options.extraParts ?? {})) parts[part] = toBytes(content)
     parts['xl/_rels/workbook.xml.rels'] = strToU8(`<?xml version="1.0"?><Relationships xmlns="${PACKAGE_REL}">${relationships}</Relationships>`)
     return Buffer.from(zipSync(parts, { level: 6, mtime: FIXED_TIME }))
 }
@@ -131,7 +135,7 @@ function zipWriterCase(directory) {
 }
 
 for (const name of readdirSync(filesRoot)) {
-    if (name.startsWith('writer-') || name.startsWith('invalid-utf8-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
+    if (name.startsWith('writer-') || name.startsWith('invalid-utf8-') || name.startsWith('sheet-types-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
 }
 rmSync(expectedRoot, { recursive: true, force: true })
 mkdirSync(expectedRoot, { recursive: true })
@@ -142,7 +146,20 @@ for (const name of readdirSync(writerRoot).sort()) {
     if (listFiles(directory).some(path => path.endsWith('error.txt'))) continue
     writeFileSync(join(filesRoot, `writer-${name}.xlsx`), zipWriterCase(directory))
 }
+const chartFirstWorkbook = `<?xml version="1.0"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="Chart1" sheetId="1" r:id="rId9"/><sheet name="Data" sheetId="2" r:id="rId1"/><sheet name=" " sheetId="3" state="veryHidden" r:id=""/></sheets></workbook>`
+const sheetTypeFiles = {
+    'bad-sheet-types-chart-first': {
+        bytes: buildXlsx(sheetXml('<row r="1"><c r="A1"><v>5</v></c></row>'), {
+            workbookXml: chartFirstWorkbook,
+            extraRelationships: `<Relationship Id="rId9" Type="${REL}/chartsheet" Target="chartsheets/sheet1.xml"/>`,
+            extraParts: { 'xl/chartsheets/sheet1.xml': `<chartsheet xmlns="${MAIN}"/>` },
+        }),
+    },
+    'sheet-types-shared-strings-part-missing': { bytes: buildXlsx(simpleSheet, { sharedStringsRelationshipOnly: true }) },
+    'bad-sheet-types-shared-strings-part-missing-cell': { bytes: buildXlsx(sheetXml('<row r="1"><c r="A1" t="s"><v>0</v></c></row>'), { sharedStringsRelationshipOnly: true }) },
+}
 const goodBudgets = {
+    ...sheetTypeFiles,
     ...invalidUtf8Files,
     'budget-ok-large': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 10000000 } },
     'budget-ok-small-file': { bytes: goodFile, options: { maxUncompressedBytes: 100000 } },
@@ -192,7 +209,7 @@ async function expectedFor(file, options) {
         return { openError: error.code ?? error.name }
     }
     try {
-        const result = { sheets: workbook.sheets.map(sheet => ({ name: sheet.name, index: sheet.index, state: sheet.state })), reads: [] }
+        const result = { sheets: workbook.sheets.map(sheet => ({ name: sheet.name, index: sheet.index, state: sheet.state, type: sheet.type })), reads: [] }
         for (const sheet of workbook.sheets) {
             for (const mode of modes) {
                 const read = await collectRows(workbook, sheet.index, { ...mode.options, ...options }, 'rows')

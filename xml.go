@@ -7,22 +7,30 @@ import (
 )
 
 func appendEscapedXML(dst []byte, text string) []byte {
+	runStart := 0
 	for index := 0; index < len(text); {
 		character := text[index]
 		if character < utf8.RuneSelf {
+			if character >= 0x20 && character != '&' && character != '<' && character != '>' && character != '"' {
+				index++
+				continue
+			}
+			dst = append(dst, text[runStart:index]...)
 			dst = appendEscapedASCII(dst, character)
 			index++
+			runStart = index
 			continue
 		}
 		r, size := utf8.DecodeRuneInString(text[index:])
 		if !isXMLRune(r, size) {
+			dst = append(dst, text[runStart:index]...)
 			index += size
+			runStart = index
 			continue
 		}
-		dst = append(dst, text[index:index+size]...)
 		index += size
 	}
-	return dst
+	return append(dst, text[runStart:]...)
 }
 
 func appendEscapedASCII(dst []byte, character byte) []byte {
@@ -72,6 +80,8 @@ func appendCellReference(dst []byte, rowIndex, columnIndex int) []byte {
 	return strconv.AppendInt(dst, int64(rowIndex+1), 10)
 }
 
+const maxFastInteger = 1e15
+
 func appendJSNumber(dst []byte, value float64) []byte {
 	switch {
 	case math.IsNaN(value):
@@ -84,6 +94,9 @@ func appendJSNumber(dst []byte, value float64) []byte {
 		return append(dst, '0')
 	}
 	magnitude := math.Abs(value)
+	if magnitude < maxFastInteger && value == math.Trunc(value) {
+		return strconv.AppendInt(dst, int64(value), 10)
+	}
 	if magnitude >= 1e21 || magnitude < 1e-6 {
 		return appendJSExponent(dst, value)
 	}
@@ -113,6 +126,17 @@ func jsNumberText(value float64) string {
 
 func utf16Length(text string) int {
 	length := 0
+	for index := 0; index < len(text); index++ {
+		if text[index] >= utf8.RuneSelf {
+			return length + utf16LengthSlow(text[index:])
+		}
+		length++
+	}
+	return length
+}
+
+func utf16LengthSlow(text string) int {
+	length := 0
 	for _, r := range text {
 		if r > 0xFFFF {
 			length += 2
@@ -124,6 +148,9 @@ func utf16Length(text string) int {
 }
 
 func truncateUTF16(text string, maxUnits int) string {
+	if len(text) <= maxUnits {
+		return text
+	}
 	units := 0
 	for index, r := range text {
 		width := 1

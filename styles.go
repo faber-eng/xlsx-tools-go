@@ -122,7 +122,7 @@ func (l *internedList) appendTo(dst []byte) []byte {
 	return dst
 }
 
-func fontSizeOf(style Style) float64 {
+func fontSizeOf(style *Style) float64 {
 	if style.FontSize == 0 {
 		return defaultFontSize
 	}
@@ -139,7 +139,7 @@ func fontXML(style Style) string {
 		builder.WriteString("<u/>")
 	}
 	builder.WriteString(`<sz val="`)
-	builder.WriteString(jsNumberText(fontSizeOf(style)))
+	builder.WriteString(jsNumberText(fontSizeOf(&style)))
 	builder.WriteString(`"/>`)
 	if color := toARGB(style.Color); color != "" {
 		builder.WriteString(`<color rgb="` + color + `"/>`)
@@ -225,6 +225,11 @@ func (r *styleRegistry) indexOf(style Style) (int, error) {
 }
 
 func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
+	switch style.VerticalAlign {
+	case "", "top", "center", "bottom":
+	default:
+		return "", fmt.Errorf("xlsx: vertical alignment must be \"top\", \"center\" or \"bottom\", not %q", style.VerticalAlign)
+	}
 	fontID := r.fonts.indexOf(fontXML(style))
 	fillID := r.fills.indexOf(fillXML(style))
 	borderID := r.borders.indexOf(borderXML(style))

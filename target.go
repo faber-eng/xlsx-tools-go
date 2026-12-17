@@ -101,6 +101,12 @@ func (t *xlsxTarget) layoutOptions() []SheetOption {
 	if t.options.MaxRowHeight > 0 {
 		options = append(options, WithMaxRowHeight(t.options.MaxRowHeight))
 	}
+	if t.options.AutoWidth != AutoWidthDefault {
+		options = append(options, WithAutoWidth(t.options.AutoWidth))
+	}
+	if t.options.MaxColumnWidth != 0 {
+		options = append(options, WithMaxColumnWidth(t.options.MaxColumnWidth))
+	}
 	return options
 }
 

@@ -45,11 +45,6 @@ type openRowspan struct {
 	style       Style
 }
 
-type slot struct {
-	cell   gridCell
-	filled bool
-}
-
 type tableLayout struct {
 	target         layoutTarget
 	options        typingOptions
@@ -58,17 +53,11 @@ type tableLayout struct {
 	bodyRowWritten bool
 	nextRow        int
 	width          int
-	slots          []slot
+	cells          []gridCell
+	filled         []bool
 	rowMerges      []mergeRange
 	rowCells       []gridCell
 	arrayAreas     arrayAreas
-}
-
-func (l *tableLayout) slotCell(index int) gridCell {
-	if index < len(l.slots) && l.slots[index].filled {
-		return l.slots[index].cell
-	}
-	return gridCell{}
 }
 
 func newTableLayout(target layoutTarget, options typingOptions, minimumColumnCount int) *tableLayout {
@@ -86,21 +75,21 @@ func (l *tableLayout) columnCount() int {
 	return l.width
 }
 
-func (l *tableLayout) slot(column int) *slot {
-	for len(l.slots) <= column {
-		l.slots = append(l.slots, slot{})
+func (l *tableLayout) slot(column int) *gridCell {
+	for len(l.cells) <= column {
+		l.cells = append(l.cells, gridCell{})
+		l.filled = append(l.filled, false)
 	}
-	return &l.slots[column]
+	return &l.cells[column]
 }
 
 func (l *tableLayout) isFilled(column int) bool {
-	return column < len(l.slots) && l.slots[column].filled
+	return column < len(l.filled) && l.filled[column]
 }
 
 func (l *tableLayout) fill(column int, cell gridCell) {
-	target := l.slot(column)
-	target.cell = cell
-	target.filled = true
+	*l.slot(column) = cell
+	l.filled[column] = true
 }
 
 func (l *tableLayout) addRow(row Row) error {
@@ -117,7 +106,8 @@ func (l *tableLayout) addRow(row Row) error {
 	}
 	l.bodyRowWritten = !row.Header
 	rowIndex := l.nextRow
-	l.slots = l.slots[:0]
+	l.cells = l.cells[:0]
+	l.filled = l.filled[:0]
 
 	for _, span := range l.openRowspans {
 		for offset := 0; offset < span.columnCount; offset++ {
@@ -126,26 +116,28 @@ func (l *tableLayout) addRow(row Row) error {
 	}
 
 	column := 0
-	for _, input := range row.Cells {
-		next, err := l.placeCell(row.Header, input, rowIndex, column)
+	for index := range row.Cells {
+		next, err := l.placeCell(row.Header, &row.Cells[index], rowIndex, column)
 		if err != nil {
 			return err
 		}
 		column = next
 	}
 
-	l.width = max(l.width, len(l.slots))
-	cells := l.rowCells[:0]
+	l.width = max(l.width, len(l.cells))
+	var cells []gridCell
 	if row.Sparse {
-		for index := range l.slots {
+		cells = l.rowCells[:0]
+		for index := range l.cells {
 			cells = append(cells, l.sparseSlotCell(index))
 		}
+		l.rowCells = cells
 	} else {
-		for index := 0; index < l.width; index++ {
-			cells = append(cells, l.slotCell(index))
+		if l.width > 0 {
+			l.slot(l.width - 1)
 		}
+		cells = l.cells[:l.width]
 	}
-	l.rowCells = cells
 
 	if err := l.target.writeRow(cells); err != nil {
 		return err
@@ -161,7 +153,7 @@ func (l *tableLayout) addRow(row Row) error {
 }
 
 func (l *tableLayout) sparseSlotCell(index int) gridCell {
-	cell := l.slotCell(index)
+	cell := l.cells[index]
 	if cell.kind == kindEmpty && cell.style == (Style{}) && cell.formula == "" && cell.image == nil {
 		return gridCell{omitted: true}
 	}
@@ -184,7 +176,7 @@ func (l *tableLayout) skipRows(count int) error {
 	return nil
 }
 
-func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (int, error) {
+func (l *tableLayout) placeCell(header bool, input *Cell, rowIndex, column int) (int, error) {
 	for l.isFilled(column) {
 		column++
 	}
@@ -197,16 +189,20 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 		columnSpan++
 	}
 
-	var cell gridCell
-	var err error
+	cell := l.slot(column)
 	if input.Value.kind == ValueFormula {
-		cell, err = l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+		built, err := l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+		if err != nil {
+			return 0, err
+		}
+		*cell = built
 	} else if header {
-		cell, err = l.headerCell(input, rowIndex, column, columnSpan)
-	} else {
-		cell, err = l.bodyCell(input, rowIndex, column, input.Type)
-	}
-	if err != nil {
+		built, err := l.headerCell(input, rowIndex, column, columnSpan)
+		if err != nil {
+			return 0, err
+		}
+		*cell = built
+	} else if err := l.bodyCell(cell, input, rowIndex, column, input.Type); err != nil {
 		return 0, err
 	}
 	if cell.formula != "" {
@@ -218,11 +214,16 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 		input.placed.columns = columnSpan
 		cell.image = input.placed
 	}
-	l.fill(column, cell)
+	cell.spanned = columnSpan > 1
+	l.filled[column] = true
+	if columnSpan == 1 && input.Rowspan <= 1 {
+		return column + 1, nil
+	}
+	style, listFormula, listLastRow := cell.style, cell.listFormula, cell.listLastRow
 	for offset := 1; offset < columnSpan; offset++ {
-		filler := emptyCell(cell.style)
-		filler.listFormula = cell.listFormula
-		filler.listLastRow = cell.listLastRow
+		filler := emptyCell(style)
+		filler.listFormula = listFormula
+		filler.listLastRow = listLastRow
 		l.fill(column+offset, filler)
 	}
 
@@ -230,7 +231,7 @@ func (l *tableLayout) placeCell(header bool, input Cell, rowIndex, column int) (
 	switch {
 	case rowSpan > 1:
 		l.openRowspans = append(l.openRowspans, openRowspan{
-			firstRow: rowIndex, firstColumn: column, columnCount: columnSpan, rowsLeft: rowSpan, style: cell.style,
+			firstRow: rowIndex, firstColumn: column, columnCount: columnSpan, rowsLeft: rowSpan, style: style,
 		})
 	case columnSpan > 1:
 		l.rowMerges = append(l.rowMerges, mergeRange{rowIndex, column, rowIndex, column + columnSpan - 1})
@@ -264,7 +265,7 @@ func (l *tableLayout) columnFormatAt(column int) columnFormat {
 	return columnFormat{}
 }
 
-func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+func (l *tableLayout) headerCell(input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
 	numberFormat := input.Style.NumberFormat
 	if input.Type != "" || numberFormat != "" {
 		for offset := 0; offset < columnSpan; offset++ {
@@ -277,10 +278,12 @@ func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (
 	if input.Value.kind == ValueText {
 		cellType = TypeText
 	}
-	cell, err := l.withFeatures(toGridCell(input.Value, style, cellType, columnFormat{}, l.options), input, rowIndex)
-	if err != nil {
+	var cell gridCell
+	fillGridCell(&cell, &input.Value, &style, cellType, columnFormat{}, l.options)
+	if err := l.withFeatures(&cell, input, rowIndex); err != nil {
 		return cell, err
 	}
+	var err error
 	if input.List != nil && input.ListFormula != "" {
 		return cell, fmt.Errorf("xlsx: the header cell in row %d, column %d has List and ListFormula. Use one of them", rowIndex+1, column+1)
 	}
@@ -310,28 +313,29 @@ func (l *tableLayout) headerCell(input Cell, rowIndex, column, columnSpan int) (
 	return cell, nil
 }
 
-func (l *tableLayout) bodyCell(input Cell, rowIndex, column int, cellType CellType) (gridCell, error) {
-	cell := toGridCell(input.Value, input.Style, cellType, l.columnFormatAt(column), l.options)
-	return l.withFeatures(cell, input, rowIndex)
+func (l *tableLayout) bodyCell(dst *gridCell, input *Cell, rowIndex, column int, cellType CellType) error {
+	fillGridCell(dst, &input.Value, &input.Style, cellType, l.columnFormatAt(column), l.options)
+	return l.withFeatures(dst, input, rowIndex)
 }
 
-func (l *tableLayout) formulaValueCell(header bool, input Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+func (l *tableLayout) formulaValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
 	formulaValue := *input.Value.formula
 	if input.Formula != "" {
 		return gridCell{}, fmt.Errorf("xlsx: the cell in row %d has a formula value and a formula. Use one of them", rowIndex+1)
 	}
-	input.Value = formulaValue.Result
-	input.Formula = formulaValue.Formula
+	resolved := *input
+	resolved.Value = formulaValue.Result
+	resolved.Formula = formulaValue.Formula
 	var cell gridCell
 	var err error
 	if header {
-		cell, err = l.headerCell(input, rowIndex, column, columnSpan)
+		cell, err = l.headerCell(&resolved, rowIndex, column, columnSpan)
 	} else {
-		cellType := input.Type
+		cellType := resolved.Type
 		if formulaValue.Result.kind == ValueText {
 			cellType = TypeText
 		}
-		cell, err = l.bodyCell(input, rowIndex, column, cellType)
+		err = l.bodyCell(&cell, &resolved, rowIndex, column, cellType)
 	}
 	if err != nil || cell.formula == "" {
 		return cell, err
@@ -345,7 +349,7 @@ func (l *tableLayout) formulaValueCell(header bool, input Cell, rowIndex, column
 	return cell, nil
 }
 
-func (l *tableLayout) placeFormula(cell gridCell, rowIndex, column int) error {
+func (l *tableLayout) placeFormula(cell *gridCell, rowIndex, column int) error {
 	if cell.array == nil || cell.array.rangeText == "" {
 		if problem := l.arrayAreas.formulaProblem(rowIndex, column); problem != "" {
 			return fmt.Errorf("xlsx: the formula in row %d, column %d %s", rowIndex+1, column+1, problem)
@@ -370,28 +374,32 @@ func normalizeArrayRange(rangeText string, rowIndex, column int) (string, error)
 	return strings.ToUpper(rangeText), nil
 }
 
-func (l *tableLayout) withFeatures(cell gridCell, input Cell, rowIndex int) (gridCell, error) {
+func (l *tableLayout) withFeatures(cell *gridCell, input *Cell, rowIndex int) error {
 	if input.Formula == "" && input.Link == "" {
-		return cell, nil
+		return nil
 	}
 	rowNumber := rowIndex + 1
 	formula := formulaText(input.Formula)
 	target, hasTarget := safeLink(input.Link)
 	switch {
 	case formula != "" && hasTarget:
-		return cell, fmt.Errorf("xlsx: the cell in row %d has a formula and a link. Use one of them", rowNumber)
+		return fmt.Errorf("xlsx: the cell in row %d has a formula and a link. Use one of them", rowNumber)
 	case formula != "":
 		if err := checkFormulaLength(formula, rowNumber); err != nil {
-			return cell, err
+			return err
 		}
 		cell.formula = formula
 	case hasTarget:
-		return linkCell(cell, input, target, rowNumber)
+		linked, err := linkCell(*cell, input, target, rowNumber)
+		if err != nil {
+			return err
+		}
+		*cell = linked
 	}
-	return cell, nil
+	return nil
 }
 
-func linkCell(cell gridCell, input Cell, target string, rowNumber int) (gridCell, error) {
+func linkCell(cell gridCell, input *Cell, target string, rowNumber int) (gridCell, error) {
 	shown := ""
 	if input.Value.kind == ValueText {
 		shown = input.Value.text

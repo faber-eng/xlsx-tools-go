@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { createXlsxWriter, csvToXlsx, jsonToXlsx, xlsToXlsx, xlsxToCsv, xlsxToJson } from '@faber-eng/xlsx-tools'
 import { buildXls, cell, sstRecords } from './build-xls.mjs'
+import { SAMPLES } from './encoded-samples.mjs'
 
 const FIXED_TIME = new Date(2026, 0, 1)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -197,7 +198,22 @@ const csvCases = [
     { name: 'csv-auto-default-comma', input: 'abc\ndef\n' },
     { name: 'csv-explicit-pipe', input: 'a|b,c\n1|2,3\n', options: { delimiter: '|' } },
     { name: 'csv-latin1', input: Buffer.from('nom;prix\ncafé;1,5\nüñî;2\n', 'latin1'), options: { encoding: 'latin1' } },
-    { name: 'csv-latin1-bom-bytes-stay', input: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('a,b\n1,2\n', 'latin1')]), options: { encoding: 'latin1' } },
+    { name: 'csv-latin1-bom-wins-over-option', input: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('a,b\n1,2\n', 'latin1')]), options: { encoding: 'latin1' } },
+    { name: 'csv-latin1-is-windows-1252', input: raw('a,b\n\x80,\x82\x83\x84\x85\x93\x94\x99\n\xe9,\xff\n\x81\x8d\x8f\x90\x9d,x\n'), options: { encoding: 'latin1' } },
+    { name: 'csv-latin1-label-iso-8859-1', input: raw('a,b\n\x80\xe9,\x93\n'), options: { encoding: 'ISO-8859-1' } },
+    { name: 'csv-utf16le-bom-no-option', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('name;qty\r\néa;1\r\n😀;2\r\n', 'utf16le')]) },
+    { name: 'csv-utf16be-bom-no-option', input: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('name;qty\r\néa;1\r\n😀;2\r\n', 'utf16le').swap16()]) },
+    { name: 'csv-utf16le-bom-wins-over-utf8-option', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a,b\n1,é\n', 'utf16le')]), options: { encoding: 'utf8' } },
+    { name: 'csv-utf16be-bom-wins-over-latin1-option', input: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('a,b\n1,é\n', 'utf16le').swap16()]), options: { encoding: 'latin1' } },
+    { name: 'csv-utf16le-bom-wins-over-shift-jis-option', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a,b\n1,日本\n', 'utf16le')]), options: { encoding: 'shift_jis' } },
+    { name: 'csv-utf16be-no-bom-option', input: Buffer.from('a,b\n1,é\n', 'utf16le').swap16(), options: { encoding: 'utf-16be' } },
+    { name: 'csv-utf16le-no-bom-option-label', input: Buffer.from('a,b\n1,é😀\n', 'utf16le'), options: { encoding: 'UTF-16LE' } },
+    { name: 'csv-utf16le-odd-length', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a,b\n1,2\n', 'utf16le'), Buffer.from([0x41])]) },
+    { name: 'csv-utf16be-odd-length', input: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('a,b\n1,2\n', 'utf16le').swap16(), Buffer.from([0x41])]) },
+    { name: 'csv-bom-only-one-byte-input', input: Buffer.from([0xef]) },
+    { name: 'csv-bom-only-two-byte-input-utf16', input: Buffer.from([0xff, 0xfe]) },
+    { name: 'csv-bom-only-utf8', input: Buffer.from([0xef, 0xbb, 0xbf]) },
+    { name: 'csv-bom-utf8-then-quote', input: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('"a","b"\n1,2\n')]) },
     { name: 'csv-utf16le', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('name;qty\r\néa;1\r\n😀;2\r\n', 'utf16le')]), options: { encoding: 'utf16le' } },
     { name: 'csv-types', input: typeRows },
     { name: 'csv-types-off', input: typeRows, options: { types: false } },
@@ -240,9 +256,30 @@ const csvCases = [
     ...boundaryCases('csv', (position, bad, after) => 'a,b\n' + csvPadding(position - 4) + bad + after + ',1\n'),
     { name: 'csv-error-bad-delimiter-option', input: 'a\n', options: { delimiter: ';;' } },
     { name: 'csv-error-quote-delimiter-option', input: 'a\n', options: { delimiter: '"' } },
-    { name: 'csv-error-encoding-option', input: 'a\n', options: { encoding: 'ascii' } },
+    { name: 'csv-encoding-ascii-is-windows-1252', input: raw('a,b\n\x80,\x9f\n'), options: { encoding: 'ascii' } },
+    { name: 'csv-error-encoding-option', input: 'a\n', options: { encoding: 'iso-2022-jp' } },
+    { name: 'csv-error-encoding-option-utf32', input: 'a\n', options: { encoding: 'utf-32' } },
+    { name: 'csv-error-encoding-option-unknown', input: 'a\n', options: { encoding: 'nope' } },
     { name: 'csv-error-overflow-option', input: 'a\n', options: { sheetOverflow: 'many' } },
 ]
+
+for (const sample of SAMPLES) {
+    const csv = Buffer.concat([Buffer.from('name,qty\n', 'latin1'), Buffer.from(sample.bytes), Buffer.from(',12\n', 'latin1'), Buffer.from(sample.bytes), Buffer.from(',2021-03-15\n', 'latin1')])
+    csvCases.push({ name: `csv-encoding-${sample.tag}`, input: csv, options: { encoding: sample.label } })
+    csvCases.push({ name: `csv-encoding-alias-${sample.tag}`, input: csv, options: { encoding: ` ${sample.alias} ` } })
+}
+const wideCell = [0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea]
+csvCases.push({ name: 'csv-encoding-shift-jis-large', input: Buffer.concat([Buffer.from('a,b\n'), Buffer.concat(Array.from({ length: 30000 }, () => Buffer.from([...wideCell, 0x2c, 0x37, 0x0a])))]), options: { encoding: 'shift_jis' } })
+csvCases.push({ name: 'csv-encoding-gb18030-block-boundaries', input: Buffer.concat([Buffer.from('a,b\n'), Buffer.concat(Array.from({ length: 7000 }, () => Buffer.from([0x90, 0x30, 0x81, 0x30, 0xd6, 0xd0, 0x81, 0x30, 0x81, 0x30, 0x2c, 0x31, 0x0a])))]), options: { encoding: 'gb18030' } })
+csvCases.push({ name: 'csv-encoding-euc-kr-quoted', input: Buffer.from([0x22, 0xc7, 0xd1, 0x0a, 0xb1, 0xdb, 0x22, 0x2c, 0x31, 0x0a]), options: { encoding: 'euc-kr' } })
+csvCases.push({ name: 'csv-encoding-shift-jis-delimiter-auto', input: Buffer.concat([Buffer.from('a;b\n'), Buffer.from(wideCell), Buffer.from(';1\n')]), options: { encoding: 'shift_jis' } })
+csvCases.push({ name: 'csv-encoding-shift-jis-invalid-bytes', input: Buffer.from([0x61, 0x2c, 0x62, 0x0a, 0x81, 0x20, 0x2c, 0xff, 0x41, 0x0a, 0x81]), options: { encoding: 'shift_jis' } })
+csvCases.push({ name: 'csv-encoding-big5-invalid-bytes', input: Buffer.from([0x61, 0x2c, 0x62, 0x0a, 0x81, 0x40, 0x2c, 0xa4, 0x20, 0xfe, 0x0a]), options: { encoding: 'big5' } })
+csvCases.push({ name: 'csv-encoding-gb18030-truncated-at-end', input: Buffer.from([0x61, 0x0a, 0x81, 0x30, 0x81]), options: { encoding: 'gb18030' } })
+csvCases.push({ name: 'csv-encoding-euc-jp-truncated-at-end', input: Buffer.from([0x61, 0x0a, 0x8f, 0xb0]), options: { encoding: 'euc-jp' } })
+csvCases.push({ name: 'csv-encoding-utf8-label-case', input: 'a,b\n1,é\n', options: { encoding: ' UTF-8 ' } })
+csvCases.push({ name: 'csv-encoding-utf8-explicit-invalid', input: raw('a,b\n1,\xe9\xff\n'), options: { encoding: 'utf8' } })
+csvCases.push({ name: 'csv-encoding-nul-stays', input: Buffer.from('a,b\n1,x\u0000y\n'), options: { encoding: 'windows-1251' } })
 
 const jsonLines = [
     '{"id":1,"name":"Ann","ok":true,"score":1.5,"note":null}',
@@ -495,6 +532,16 @@ textFormatCases.push(xlsText('xlsxToJson', 'text-json', 'error-max-cells', tsvTe
 textFormatCases.push({ name: 'text-xlsx-error-max-cells', kind: 'xlsToXlsx', input: smlText, options: { maxCells: 3 } })
 textFormatCases.push({ name: 'text-xlsx-error-frames', kind: 'xlsToXlsx', input: readFileSync(join(npmTextFixtures, 'excel-web', 'excel-web.htm')), options: {} })
 textFormatCases.push({ name: 'text-xlsx-error-csv-text', kind: 'xlsToXlsx', input: Buffer.from('a,b\n1,2\n'), options: {} })
+
+for (const sample of SAMPLES.slice(0, 6)) {
+    const html = Buffer.concat([Buffer.from('<table><tr><th>name</th><th>qty</th></tr><tr><td>'), Buffer.from(sample.bytes), Buffer.from('</td><td>12</td></tr></table>')])
+    const tsv = Buffer.concat([Buffer.from('name\tqty\n'), Buffer.from(sample.bytes), Buffer.from('\t12\n')])
+    textFormatCases.push({ name: `text-html-${sample.tag}-xlsx`, kind: 'xlsToXlsx', input: html, options: { dateTimeZone: 'utc', encoding: sample.label } })
+    textFormatCases.push(xlsText('xlsxToCsv', 'text-csv', `html-${sample.tag}`, html, { encoding: sample.label }))
+    textFormatCases.push(xlsText('xlsxToJson', 'text-json', `tsv-${sample.tag}`, tsv, { encoding: sample.label }))
+}
+textFormatCases.push({ name: 'text-xlsx-error-encoding-option', kind: 'xlsToXlsx', input: htmlText, options: { encoding: 'iso-2022-jp' } })
+textFormatCases.push(xlsText('xlsxToCsv', 'text-csv', 'error-encoding-option', htmlText, { encoding: 'nope' }))
 
 const allCases = []
 for (const entry of csvCases) allCases.push({ kind: 'csvToXlsx', ...entry })

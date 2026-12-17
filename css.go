@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 const (
@@ -188,7 +187,7 @@ func splitCSSValue(value string) []string {
 		if character == ')' {
 			depth = max(0, depth-1)
 		}
-		if unicode.IsSpace(character) && depth == 0 {
+		if isJSSpace(character) && depth == 0 {
 			if current.Len() > 0 {
 				tokens = append(tokens, current.String())
 			}
@@ -369,7 +368,7 @@ func parseCellStyle(styleAttribute, classAttribute string) Style {
 			applyDeclaration(&style, property, value)
 		}
 	}
-	for _, className := range strings.FieldsFunc(classAttribute, unicode.IsSpace) {
+	for _, className := range strings.FieldsFunc(classAttribute, isJSSpace) {
 		applyClass(&style, className)
 	}
 	return style

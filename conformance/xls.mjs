@@ -234,6 +234,10 @@ for (let row = 0; row < 40; row++) {
 add('ok-cfb-v3.xls', xls(dataRecords, {}, { version: 3 }))
 add('ok-cfb-v4.xls', xls(dataRecords, {}, { version: 4 }))
 const miniStream = buildWorkbookStream({ sheets: [{ name: 'Data', records: dataRecords }] })
+const miniFatBase = withWorkbook(buildWorkbookStream({ sheets: [{ name: 'Data', records: [cell.number(0, 0, 7)] }] }))
+add('ok-minifat-count-above-chain.xls', patchUint32(miniFatBase, 64, 17))
+add('ok-minifat-count-max.xls', patchUint32(miniFatBase, 64, 0xffffffff))
+add('bad-minifat-start-outside-file.xls', patchUint32(miniFatBase, 60, 0xfffffff0))
 add('ok-cfb-mini-stream.xls', buildCfb([{ name: 'Other', data: pattern(130) }, { name: 'Workbook', data: miniStream }], { minimumStreamSize: 0 }))
 const largeRecords = [...dataRecords, ...filler(8)]
 add('ok-cfb-reverse-sectors.xls', xls(largeRecords, {}, { reverseSectors: true }))
@@ -410,7 +414,7 @@ async function expectedFor(file, options) {
         return { openError: error.code ?? error.name }
     }
     try {
-        const result = { format: workbook.format, sheets: workbook.sheets.map(sheet => ({ name: sheet.name, index: sheet.index, state: sheet.state })), reads: [] }
+        const result = { format: workbook.format, sheets: workbook.sheets.map(sheet => ({ name: sheet.name, index: sheet.index, state: sheet.state, type: sheet.type })), reads: [] }
         const readOptions = readOptionsOf(options)
         for (const sheet of workbook.sheets) {
             for (const mode of modes) {

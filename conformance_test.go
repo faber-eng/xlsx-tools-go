@@ -53,6 +53,19 @@ type conformanceLayout struct {
 	FreezeRows   *int                 `json:"freezeRows"`
 	AutoFilter   *bool                `json:"autoFilter"`
 	MaxRowHeight float64              `json:"maxRowHeight"`
+
+	AutoWidth      *bool   `json:"autoWidth"`
+	MaxColumnWidth float64 `json:"maxColumnWidth"`
+}
+
+func (l conformanceLayout) autoWidthMode() AutoWidth {
+	switch {
+	case l.AutoWidth == nil:
+		return AutoWidthDefault
+	case *l.AutoWidth:
+		return AutoWidthOn
+	}
+	return AutoWidthOff
 }
 
 func (l conformanceLayout) goColumns() []Column {
@@ -91,6 +104,12 @@ func (l conformanceLayout) sheetOptions() []SheetOption {
 	}
 	if l.MaxRowHeight != 0 {
 		options = append(options, WithMaxRowHeight(l.MaxRowHeight))
+	}
+	if l.AutoWidth != nil {
+		options = append(options, WithAutoWidth(l.autoWidthMode()))
+	}
+	if l.MaxColumnWidth != 0 {
+		options = append(options, WithMaxColumnWidth(l.MaxColumnWidth))
 	}
 	return options
 }
@@ -253,6 +272,8 @@ func (o conformanceOptions) toOptions() Options {
 		ColumnWidths:    o.ColumnWidths,
 		Columns:         o.goColumns(),
 		MaxRowHeight:    o.MaxRowHeight,
+		AutoWidth:       o.autoWidthMode(),
+		MaxColumnWidth:  o.MaxColumnWidth,
 		WidthSampleRows: o.WidthSampleRows,
 		ExpectedRows:    o.ExpectedRows,
 		MaxRows:         o.MaxRows,
@@ -496,6 +517,7 @@ func comparePart(t *testing.T, name string, want, got []byte) {
 func TestConformance(t *testing.T) {
 	cases := append(loadConformanceCases(t), loadConformanceImageCases(t)...)
 	cases = append(cases, loadConformanceChartCases(t)...)
+	cases = append(cases, loadConformanceWidthCases(t)...)
 	for _, testCase := range cases {
 		t.Run(testCase.Name, func(t *testing.T) {
 			content, result, err := runConformanceCase(testCase)

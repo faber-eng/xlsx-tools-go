@@ -25,6 +25,9 @@ type buildOptions struct {
 	date1904      bool
 	stored        bool
 	workbook      string
+	omitParts     []string
+	relationships string
+	extraParts    [][2]string
 }
 
 func testSheet(rows string) string {
@@ -64,7 +67,17 @@ func buildTestXLSX(t testing.TB, sheet string, options buildOptions) []byte {
 		relationships += `<Relationship Id="rId3" Type="` + relNamespace + `/styles" Target="styles.xml"/>`
 		parts = append(parts, [2]string{"xl/styles.xml", options.styles})
 	}
+	relationships += options.relationships
+	parts = append(parts, options.extraParts...)
 	parts = append(parts, [2]string{"xl/_rels/workbook.xml.rels", `<?xml version="1.0"?><Relationships xmlns="` + packageNamespace + `">` + relationships + `</Relationships>`})
+	for _, omitted := range options.omitParts {
+		for index, part := range parts {
+			if part[0] == omitted {
+				parts = append(parts[:index], parts[index+1:]...)
+				break
+			}
+		}
+	}
 	return zipTestParts(t, parts, options.stored)
 }
 

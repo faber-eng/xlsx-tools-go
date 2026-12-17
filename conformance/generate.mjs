@@ -8,6 +8,7 @@ import { FormulaValue, convertToBuffer, createXlsxWriter, image, link } from '@f
 import { buildFixtures } from './image-fixtures.mjs'
 import { imageCases } from './image-cases.mjs'
 import { chartCases } from './chart-cases.mjs'
+import { widthCases } from './width-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
 const fixtureRoot = join(root, '_fixtures')
@@ -15,7 +16,8 @@ const resultRoot = join(root, '_results')
 const baseCases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
 const extraCases = imageCases()
 const chartExtra = chartCases()
-const cases = [...baseCases, ...extraCases, ...chartExtra]
+const widthExtra = widthCases()
+const cases = [...baseCases, ...extraCases, ...chartExtra, ...widthExtra]
 const fixtures = buildFixtures()
 
 rmSync(fixtureRoot, { recursive: true, force: true })
@@ -25,6 +27,7 @@ mkdirSync(resultRoot, { recursive: true })
 for (const [name, bytes] of Object.entries(fixtures)) writeFileSync(join(fixtureRoot, name), bytes)
 writeFileSync(join(root, 'image-cases.json'), JSON.stringify(extraCases, null, 1) + '\n')
 writeFileSync(join(root, 'chart-cases.json'), JSON.stringify(chartExtra, null, 1) + '\n')
+writeFileSync(join(root, 'width-cases.json'), JSON.stringify(widthExtra, null, 1) + '\n')
 
 function fixturePath(name) {
     return join(fixtureRoot, name)
@@ -178,6 +181,8 @@ async function runStep(writer, step) {
         freezeRows: step.freezeRows,
         autoFilter: step.autoFilter,
         maxRowHeight: step.maxRowHeight,
+        autoWidth: step.autoWidth,
+        maxColumnWidth: step.maxColumnWidth,
     })
     throw new Error(`Unknown step: ${step.call}`)
 }
