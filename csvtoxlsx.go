@@ -267,19 +267,40 @@ func isoDateKind(text []byte) CellType {
 	if len(text) < 16 || !digitsAt(text, 11, 2) || text[13] != ':' || !digitsAt(text, 14, 2) {
 		return ""
 	}
-	switch len(text) {
-	case 16:
-		return TypeDateTime
-	case 19:
-		if text[16] == ':' && digitsAt(text, 17, 2) {
-			return TypeDateTime
+	end := 16
+	if len(text) > 16 && text[16] == ':' {
+		if len(text) < 19 || !digitsAt(text, 17, 2) {
+			return ""
 		}
-	case 21, 22, 23:
-		if text[16] == ':' && digitsAt(text, 17, 2) && text[19] == '.' && digitsAt(text, 20, len(text)-20) {
-			return TypeDateTime
+		end = 19
+		if len(text) > 19 && text[19] == '.' {
+			fraction := 0
+			for end = 20; end < len(text) && isDigitByte(text[end]); end++ {
+				fraction++
+			}
+			if fraction < 1 || fraction > 3 {
+				return ""
+			}
 		}
 	}
+	if isoZoneSuffix(text[end:]) {
+		return TypeDateTime
+	}
 	return ""
+}
+
+func isoZoneSuffix(suffix []byte) bool {
+	switch len(suffix) {
+	case 0:
+		return true
+	case 1:
+		return suffix[0] == 'Z'
+	case 5:
+		return (suffix[0] == '+' || suffix[0] == '-') && digitsAt(suffix, 1, 4)
+	case 6:
+		return (suffix[0] == '+' || suffix[0] == '-') && digitsAt(suffix, 1, 2) && suffix[3] == ':' && digitsAt(suffix, 4, 2)
+	}
+	return false
 }
 
 func typedCSVCell(field []byte, text string) Cell {
@@ -335,6 +356,9 @@ func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, 
 	}
 	overflow, err := checkSheetOverflow(options.SheetOverflow)
 	if err != nil {
+		return Result{}, err
+	}
+	if err := checkNoSheetState(options.Writer); err != nil {
 		return Result{}, err
 	}
 	hasHeader := !options.NoHeader

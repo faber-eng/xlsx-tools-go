@@ -207,6 +207,9 @@ func JSONToXlsx(src io.Reader, dst io.Writer, options JSONToXlsxOptions) (Result
 	if err != nil {
 		return Result{}, err
 	}
+	if err := checkNoSheetState(options.Writer); err != nil {
+		return Result{}, err
+	}
 	extraKeys, err := checkExtraKeys(options.ExtraKeys)
 	if err != nil {
 		return Result{}, err

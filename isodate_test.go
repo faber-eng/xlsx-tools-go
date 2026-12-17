@@ -3,18 +3,20 @@ package xlsx
 import (
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 var (
-	referenceDatePattern   = regexp.MustCompile(`(?i)^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?(Z|[+-]\d{2}:?\d{2})?$`)
+	referenceDatePattern   = regexp.MustCompile(`(?i)^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?)?$`)
 	referenceNumberPattern = regexp.MustCompile(`^-?(0|[1-9]\d*)(\.\d+)?$`)
 )
 
 func dateCandidates() []string {
 	dates := []string{"2026-12-05", "2026-1-05", "202-12-05", "2026/12/05", "2026-12-5", ""}
 	clocks := []string{"", "T14:30", "t14:30", " 14:30", "T14:30:15", "T14:30:15.1", "T14:30:15.123456", "T14:30:15.", "T14:3", "T14:30:", "T1430", "X14:30"}
-	zones := []string{"", "Z", "z", "+07:00", "-0130", "+07:", "+7:00", "+07:0", "Zx", " "}
+	zones := []string{"", "Z", "z", "+07:00", "-0130", "+07:", "+7:00", "+07:0", "Zx", " ", "+24:00", "-2359", "+0160", "+23:59"}
 	var candidates []string
 	for _, date := range dates {
 		for _, clock := range clocks {
@@ -26,9 +28,19 @@ func dateCandidates() []string {
 	return candidates
 }
 
+func referenceOffsetIsValid(offset string) bool {
+	digits := strings.ReplaceAll(strings.TrimLeft(offset, "+-"), ":", "")
+	if len(digits) != 4 {
+		return true
+	}
+	hours, _ := strconv.Atoi(digits[:2])
+	minutes, _ := strconv.Atoi(digits[2:])
+	return hours <= 23 && minutes <= 59
+}
+
 func referenceDate(text string) (dateParts, bool) {
 	match := referenceDatePattern.FindStringSubmatch(text)
-	if match == nil {
+	if match == nil || !referenceOffsetIsValid(match[8]) {
 		return dateParts{}, false
 	}
 	number := func(value string) int {
@@ -61,7 +73,7 @@ func TestScanISODateMatchesTheReferencePattern(t *testing.T) {
 }
 
 func TestScanISODateOffsets(t *testing.T) {
-	cases := map[string]int{"2026-12-05T10:00Z": 0, "2026-12-05T10:00+07:00": 25200, "2026-12-05T10:00-0130": -5400}
+	cases := map[string]int{"2026-12-05T10:00Z": 0, "2026-12-05T10:00:00.5z": 0, "2026-12-05T10:00+07:00": 25200, "2026-12-05T10:00-0130": -5400}
 	for text, want := range cases {
 		_, got, hasOffset, valid := scanISODate(text)
 		if !valid || !hasOffset || got != want {
@@ -77,4 +89,43 @@ func TestIsPlainNumberMatchesTheReferencePattern(t *testing.T) {
 			t.Errorf("%q: want %v, got %v", candidate, want, got)
 		}
 	}
+}
+
+var referenceTypedPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$`)
+
+func FuzzISODate(f *testing.F) {
+	for _, candidate := range dateCandidates() {
+		f.Add(candidate)
+	}
+	for _, c := range zoneDateCases() {
+		f.Add(c.text)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		wantParts, wantValid := referenceDate(text)
+		gotParts, _, _, gotValid := scanISODate(text)
+		if gotValid != wantValid || (wantValid && gotParts != wantParts) {
+			t.Fatalf("%q: scan %+v %v, reference %+v %v", text, gotParts, gotValid, wantParts, wantValid)
+		}
+		kind := isoDateKind([]byte(text))
+		if (kind != "") != referenceTypedPattern.MatchString(text) {
+			t.Fatalf("%q: kind %q, pattern %v", text, kind, referenceTypedPattern.MatchString(text))
+		}
+		if kind == TypeDate && len(text) != 10 {
+			t.Fatalf("%q: a date without a time must have 10 bytes", text)
+		}
+		_, trimmedValid := referenceDate(jsTrim(text))
+		serial, valid := parseDateText(text)
+		if valid {
+			milliseconds := (serial - excelEpochOffsetDays) * millisecondsPerDay
+			if milliseconds < float64(firstSafeExcelDate)-1 || milliseconds > float64(lastExcelDate)+1 {
+				t.Fatalf("%q: serial %v is outside the range of Excel", text, serial)
+			}
+			if !trimmedValid {
+				t.Fatalf("%q: parsed, but the reference pattern does not match", text)
+			}
+		}
+		if moment, readValid := parseISODate(text, time.UTC); readValid && !trimmedValid {
+			t.Fatalf("%q: the reader gave %v, but the reference pattern does not match", text, moment)
+		}
+	})
 }

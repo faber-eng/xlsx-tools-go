@@ -1,0 +1,1 @@
+At least one sheet must be visible. The workbook has 2 sheets, and all of them are "hidden" or "veryHidden".

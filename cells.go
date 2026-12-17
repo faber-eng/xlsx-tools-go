@@ -29,6 +29,7 @@ const (
 
 var (
 	firstSafeExcelDate   = time.Date(1900, time.March, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+	lastExcelDate        = time.Date(9999, time.December, 31, 23, 59, 59, 999000000, time.UTC).UnixMilli()
 	groupedNumberPattern = regexp.MustCompile(`^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$`)
 )
 
@@ -138,15 +139,15 @@ type dateParts struct {
 	hours, minutes, seconds, milliseconds int
 }
 
-func serialFromParts(parts dateParts) (float64, bool) {
+func serialFromParts(parts dateParts, offsetSeconds int) (float64, bool) {
 	if parts.hours > 23 || parts.minutes > 59 || parts.seconds > 59 {
 		return 0, false
 	}
 	moment := time.Date(parts.year, time.Month(parts.month), parts.day,
 		parts.hours, parts.minutes, parts.seconds, parts.milliseconds*int(time.Millisecond), time.UTC)
 	partsAreValid := moment.Year() == parts.year && int(moment.Month()) == parts.month && moment.Day() == parts.day
-	milliseconds := moment.UnixMilli()
-	if !partsAreValid || milliseconds < firstSafeExcelDate {
+	milliseconds := moment.UnixMilli() - int64(offsetSeconds)*1000
+	if !partsAreValid || milliseconds < firstSafeExcelDate || milliseconds > lastExcelDate {
 		return 0, false
 	}
 	return float64(milliseconds)/millisecondsPerDay + excelEpochOffsetDays, true
@@ -158,24 +159,15 @@ func dateToSerial(moment time.Time, location *time.Location) (float64, bool) {
 		year: local.Year(), month: int(local.Month()), day: local.Day(),
 		hours: local.Hour(), minutes: local.Minute(), seconds: local.Second(),
 		milliseconds: local.Nanosecond() / int(time.Millisecond),
-	})
+	}, 0)
 }
 
-func parseDateText(text string, location *time.Location) (float64, bool) {
-	parts, offset, hasOffset, valid := scanISODate(jsTrim(text))
+func parseDateText(text string) (float64, bool) {
+	parts, offset, _, valid := scanISODate(jsTrim(text))
 	if !valid {
 		return 0, false
 	}
-	if !hasOffset {
-		return serialFromParts(parts)
-	}
-	if _, valid := serialFromParts(parts); !valid {
-		return 0, false
-	}
-	zone := time.FixedZone("", offset)
-	moment := time.Date(parts.year, time.Month(parts.month), parts.day,
-		parts.hours, parts.minutes, parts.seconds, parts.milliseconds*int(time.Millisecond), zone)
-	return dateToSerial(moment, location)
+	return serialFromParts(parts, offset)
 }
 
 func parseBooleanText(text string) (value bool, ok bool) {
@@ -275,7 +267,7 @@ func fillTextCell(dst *gridCell, text string, style *Style, effectiveType CellTy
 		dst.setNumber(number, style, column.numberFormat)
 		return
 	case TypeDate, TypeDateTime:
-		serial, valid := parseDateText(text, options.location)
+		serial, valid := parseDateText(text)
 		if !valid {
 			dst.setText(text, style)
 			return

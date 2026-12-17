@@ -75,32 +75,32 @@ func (s *textScanner) date(parts *dateParts) bool {
 	return valid == [5]bool{true, true, true, true, true}
 }
 
-func (s *textScanner) clock(parts *dateParts) bool {
+func (s *textScanner) clock(parts *dateParts) (hasTime bool, valid bool) {
 	if !s.accept("Tt ") {
-		return true
+		return false, true
 	}
 	var hoursValid, minutesValid bool
 	parts.hours, hoursValid = s.fixedNumber(2)
 	separatorValid := s.accept(":")
 	parts.minutes, minutesValid = s.fixedNumber(2)
 	if !hoursValid || !separatorValid || !minutesValid {
-		return false
+		return true, false
 	}
 	if !s.accept(":") {
-		return true
+		return true, true
 	}
 	var secondsValid bool
 	parts.seconds, secondsValid = s.fixedNumber(2)
 	if !secondsValid {
-		return false
+		return true, false
 	}
 	if s.accept(".") {
 		if !isDigit(s.peek()) {
-			return false
+			return true, false
 		}
 		parts.milliseconds = s.fraction()
 	}
-	return true
+	return true, true
 }
 
 func (s *textScanner) zone() (offsetSeconds int, hasOffset bool, valid bool) {
@@ -121,13 +121,21 @@ func (s *textScanner) zone() (offsetSeconds int, hasOffset bool, valid bool) {
 	if sign == '-' {
 		offsetSeconds = -offsetSeconds
 	}
-	return offsetSeconds, true, hoursValid && minutesValid
+	valid = hoursValid && minutesValid && hours <= 23 && minutes <= 59
+	return offsetSeconds, true, valid
 }
 
 func scanISODate(text string) (parts dateParts, offsetSeconds int, hasOffset bool, valid bool) {
 	scanner := textScanner{text: text}
-	if !scanner.date(&parts) || !scanner.clock(&parts) {
+	if !scanner.date(&parts) {
 		return parts, 0, false, false
+	}
+	hasTime, clockValid := scanner.clock(&parts)
+	if !clockValid {
+		return parts, 0, false, false
+	}
+	if !hasTime {
+		return parts, 0, false, scanner.done()
 	}
 	offsetSeconds, hasOffset, valid = scanner.zone()
 	return parts, offsetSeconds, hasOffset, valid && scanner.done()

@@ -6,6 +6,7 @@ import { strToU8, unzipSync, zipSync } from 'fflate'
 import { createXlsxWriter, csvToXlsx, jsonToXlsx, xlsToXlsx, xlsxToCsv, xlsxToJson } from '@faber-eng/xlsx-tools'
 import { buildXls, cell, sstRecords } from './build-xls.mjs'
 import { SAMPLES } from './encoded-samples.mjs'
+import { zoneDateTexts } from './zone-dates.mjs'
 
 const FIXED_TIME = new Date(2026, 0, 1)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -217,6 +218,8 @@ const csvCases = [
     { name: 'csv-utf16le', input: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('name;qty\r\néa;1\r\n😀;2\r\n', 'utf16le')]), options: { encoding: 'utf16le' } },
     { name: 'csv-types', input: typeRows },
     { name: 'csv-types-off', input: typeRows, options: { types: false } },
+    { name: 'csv-types-zone-dates', input: 'text,value\n' + zoneDateTexts.map(text => `"${text}",${text}`).join('\n') + '\n' },
+    { name: 'csv-types-off-zone-dates', input: 'text,value\n' + zoneDateTexts.map(text => `"${text}",${text}`).join('\n') + '\n', options: { types: false } },
     { name: 'csv-no-header', input: '1,2\n3,4\n', options: { header: false } },
     { name: 'csv-no-header-types-off', input: '007,x\n3,4\n', options: { header: false, types: false } },
     { name: 'csv-ragged', input: 'a,b,c\n1\n1,2,3,4\n\n5,6\n' },
@@ -261,6 +264,9 @@ const csvCases = [
     { name: 'csv-error-encoding-option-utf32', input: 'a\n', options: { encoding: 'utf-32' } },
     { name: 'csv-error-encoding-option-unknown', input: 'a\n', options: { encoding: 'nope' } },
     { name: 'csv-error-overflow-option', input: 'a\n', options: { sheetOverflow: 'many' } },
+    { name: 'csv-error-sheet-state-option', input: 'a\n', options: { sheetState: 'hidden' } },
+    { name: 'csv-error-sheet-state-visible-option', input: 'a\n', options: { sheetState: 'visible' } },
+    { name: 'csv-error-sheet-state-bad-value-option', input: 'a\n', options: { sheetState: 'secret' } },
 ]
 
 for (const sample of SAMPLES) {
@@ -305,6 +311,11 @@ const jsonCases = [
     { name: 'json-types-off-iso-strings', input: '[{"d":"2024-01-31","t":"2024-01-31 10:30:00","n":"12","z":"007"}]' },
     { name: 'json-types-on', input: '[{"d":"2024-01-31","t":"2024-01-31T10:30:00","n":"12","z":"007","big":"12345678901234","b":"TRUE"},{"d":"2024-02-01","t":"2024-02-01 11:00","n":"13.5","z":"008","big":"1","b":"x"}]', options: { types: true } },
     { name: 'json-types-on-text-first-string', input: '[{"d":"hello"},{"d":"2024-01-31"}]', options: { types: true } },
+    { name: 'json-types-on-zone-dates', input: JSON.stringify(zoneDateTexts.map(text => ({ when: text, text: 'x' }))), options: { types: true } },
+    { name: 'json-types-on-zone-date-first', input: JSON.stringify([{ when: '2026-12-05T14:30:00+05:30' }, { when: '2026-12-05T14:30:00Z' }, { when: '2026-12-05' }, { when: '2026-12-05T14:30:00+24:00' }]), options: { types: true } },
+    { name: 'json-types-on-bad-offset-first', input: JSON.stringify([{ when: '2026-12-05T14:30:00+24:00' }, { when: '2026-12-05T14:30:00Z' }]), options: { types: true } },
+    { name: 'json-types-off-zone-dates', input: JSON.stringify(zoneDateTexts.map(text => ({ when: text }))) },
+    { name: 'json-error-sheet-state-option', input: '[{"a":1}]', options: { sheetState: 'hidden' } },
     { name: 'json-big-numbers', input: '[{"a":12345678901234567890,"b":1e21,"c":1e-7,"d":-0,"e":0.30000000000000004,"f":9007199254740993,"g":1E2}]' },
     { name: 'json-infinity-number', input: '[{"a":1e999,"b":1}]' },
     { name: 'json-extra-keys-error', input: '[{"a":1},{"a":2},{"a":3,"b":4}]' },
@@ -477,6 +488,7 @@ const xlsToXlsxCases = [
     { name: 'xls-xlsx-sheet-by-name', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 'Two', header: false } },
     { name: 'xls-xlsx-sheet-by-index-renamed', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 1, sheetName: 'Renamed' } },
     { name: 'xls-xlsx-error-unknown-sheet', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheet: 'None' } },
+    { name: 'xls-xlsx-error-sheet-state', kind: 'xlsToXlsx', input: twoSheetXls, options: { sheetState: 'veryHidden' } },
     { name: 'xls-xlsx-early-date-and-time-as-text', kind: 'xlsToXlsx', input: xlsOf([cell.number(0, 0, 0.5, 1), cell.number(0, 1, 30, 1), cell.number(0, 2, 61, 1)], { xfFormats: [0, 14] }), options: { dateTimeZone: 'utc', header: false } },
     { name: 'xls-xlsx-overflow-newsheet', kind: 'xlsToXlsx', input: tenRowsXls, options: { maxRows: 4, sheetOverflow: 'newSheet' } },
     { name: 'xls-xlsx-gap-newsheet', kind: 'xlsToXlsx', input: xlsOf([cell.number(0, 0, 1), cell.number(65535, 0, 2)]), options: { maxRows: 2, sheetOverflow: 'newSheet' } },

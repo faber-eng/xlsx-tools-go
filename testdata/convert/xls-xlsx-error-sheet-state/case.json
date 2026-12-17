@@ -1,0 +1,12 @@
+{
+  "kind": "xlsToXlsx",
+  "input": "input.bin",
+  "options": {
+    "sheetState": "veryHidden"
+  },
+  "output": "error",
+  "error": {
+    "name": "ConvertError",
+    "code": "BAD_OPTION"
+  }
+}

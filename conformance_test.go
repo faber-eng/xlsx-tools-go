@@ -147,6 +147,7 @@ type conformanceStep struct {
 	Rows       []conformanceRow       `json:"rows"`
 	Name       string                 `json:"name"`
 	Position   *int                   `json:"position"`
+	State      SheetState             `json:"state"`
 
 	Chart         *conformanceChart         `json:"chart"`
 	Objects       []map[string]any          `json:"objects"`
@@ -229,12 +230,13 @@ func (s conformanceStep) objects() ([]map[string]any, error) {
 
 type conformanceOptions struct {
 	conformanceLayout
-	SheetName       string `json:"sheetName"`
-	WidthSampleRows int    `json:"widthSampleRows"`
-	ExpectedRows    int    `json:"expectedRows"`
-	MaxRows         int    `json:"maxRows"`
-	DetectNumbers   bool   `json:"detectNumbers"`
-	DateTimeZone    string `json:"dateTimeZone"`
+	SheetName       string     `json:"sheetName"`
+	WidthSampleRows int        `json:"widthSampleRows"`
+	ExpectedRows    int        `json:"expectedRows"`
+	MaxRows         int        `json:"maxRows"`
+	DetectNumbers   bool       `json:"detectNumbers"`
+	DateTimeZone    string     `json:"dateTimeZone"`
+	SheetState      SheetState `json:"sheetState"`
 
 	OnImageError       ImageErrorMode                 `json:"onImageError"`
 	MaxImages          int                            `json:"maxImages"`
@@ -269,6 +271,7 @@ func loadConformanceCases(t *testing.T) []conformanceCase {
 func (o conformanceOptions) toOptions() Options {
 	options := Options{
 		SheetName:       o.SheetName,
+		SheetState:      o.SheetState,
 		ColumnWidths:    o.ColumnWidths,
 		Columns:         o.goColumns(),
 		MaxRowHeight:    o.MaxRowHeight,
@@ -413,6 +416,9 @@ func runConformanceStep(writer *Writer, step conformanceStep) error {
 		var options []SheetOption
 		if step.Position != nil {
 			options = append(options, AtPosition(*step.Position))
+		}
+		if step.State != "" {
+			options = append(options, WithSheetState(step.State))
 		}
 		options = append(options, step.sheetOptions()...)
 		return writer.AddSheet(step.Name, options...)

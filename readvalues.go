@@ -290,29 +290,16 @@ func serialToDate(serial float64, date1904 bool, location *time.Location) (time.
 	return fromUTCParts(time.UnixMilli(int64(milliseconds)).UTC(), location), true
 }
 
-func daysInMonth(year, month int) int {
-	return time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day()
-}
-
 func parseISODate(text string, location *time.Location) (time.Time, bool) {
 	trimmed := jsTrim(text)
-	parts, offset, hasOffset, valid := scanISODate(trimmed)
+	parts, offset, _, valid := scanISODate(trimmed)
 	if !valid {
 		return time.Time{}, false
-	}
-	if hasOffset {
-		if parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > daysInMonth(parts.year, parts.month) ||
-			parts.hours > 23 || parts.minutes > 59 || parts.seconds > 59 {
-			return time.Time{}, false
-		}
-		zone := time.FixedZone("", offset)
-		return time.Date(parts.year, time.Month(parts.month), parts.day, parts.hours, parts.minutes, parts.seconds,
-			parts.milliseconds*int(time.Millisecond), zone), true
 	}
 	utc := time.Date(parts.year, time.Month(parts.month), parts.day, parts.hours, parts.minutes, parts.seconds,
 		parts.milliseconds*int(time.Millisecond), time.UTC)
 	if int(utc.Month()) != parts.month {
 		return time.Time{}, false
 	}
-	return fromUTCParts(utc, location), true
+	return fromUTCParts(utc.Add(-time.Duration(offset)*time.Second), location), true
 }

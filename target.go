@@ -17,6 +17,13 @@ const maxSheetNameUnits = 31
 
 var boldHeaderStyle = Style{FontWeight: "bold"}
 
+func checkNoSheetState(options Options) error {
+	if options.SheetState != "" {
+		return convertError(ConvertBadOption, 0, "A conversion writes one visible sheet. Remove the SheetState option.")
+	}
+	return nil
+}
+
 func checkSheetOverflow(value SheetOverflow) (SheetOverflow, error) {
 	switch value {
 	case "", OverflowError:

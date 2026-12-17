@@ -3,11 +3,13 @@ package xlsx
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +31,12 @@ func encodeConformanceValue(value Value) any {
 		return flag
 	case ValueDate:
 		moment, _ := value.AsTime()
-		return map[string]any{"date": moment.UTC().Format("2006-01-02T15:04:05.000Z")}
+		moment = moment.UTC()
+		text := moment.Format("2006-01-02T15:04:05.000Z")
+		if moment.Year() > 9999 {
+			text = fmt.Sprintf("+%06d", moment.Year()) + text[len(strconv.Itoa(moment.Year())):]
+		}
+		return map[string]any{"date": text}
 	}
 	return nil
 }

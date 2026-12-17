@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { strToU8, zipSync } from 'fflate'
 const FIXED_TIME = new Date(2026, 0, 1)
 import { openWorkbook } from '@faber-eng/xlsx-tools'
+import { zoneDateTexts } from './zone-dates.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const writerRoot = join(here, '..', 'testdata', 'conformance')
@@ -135,7 +136,7 @@ function zipWriterCase(directory) {
 }
 
 for (const name of readdirSync(filesRoot)) {
-    if (name.startsWith('writer-') || name.startsWith('invalid-utf8-') || name.startsWith('sheet-types-') || name.startsWith('bad-') || name.startsWith('budget-')) rmSync(join(filesRoot, name))
+    if (name.startsWith('writer-') || name.startsWith('invalid-utf8-') || name.startsWith('sheet-types-') || name.startsWith('bad-') || name.startsWith('budget-') || name.startsWith('iso-date-')) rmSync(join(filesRoot, name))
 }
 rmSync(expectedRoot, { recursive: true, force: true })
 mkdirSync(expectedRoot, { recursive: true })
@@ -158,8 +159,13 @@ const sheetTypeFiles = {
     'sheet-types-shared-strings-part-missing': { bytes: buildXlsx(simpleSheet, { sharedStringsRelationshipOnly: true }) },
     'bad-sheet-types-shared-strings-part-missing-cell': { bytes: buildXlsx(sheetXml('<row r="1"><c r="A1" t="s"><v>0</v></c></row>'), { sharedStringsRelationshipOnly: true }) },
 }
+const zoneDateRows = zoneDateTexts.map((text, index) => `<row r="${index + 1}"><c r="A${index + 1}" t="d"><v>${text}</v></c><c r="B${index + 1}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c></row>`).join('')
+const zoneDateFiles = {
+    'iso-date-zone-t-d-cells': { bytes: buildXlsx(sheetXml(zoneDateRows)) },
+}
 const goodBudgets = {
     ...sheetTypeFiles,
+    ...zoneDateFiles,
     ...invalidUtf8Files,
     'budget-ok-large': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 10000000 } },
     'budget-ok-small-file': { bytes: goodFile, options: { maxUncompressedBytes: 100000 } },

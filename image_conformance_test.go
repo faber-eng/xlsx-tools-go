@@ -168,6 +168,11 @@ func checkConformanceError(testCase conformanceCase, err error) error {
 		if !errors.Is(err, ErrSheetRowLimit) {
 			return fmt.Errorf("want %s, got %v", testCase.Error, err)
 		}
+	case "Error":
+		message, readErr := os.ReadFile(filepath.Join("testdata", "conformance", testCase.Name, "message.txt"))
+		if readErr == nil && !strings.Contains(err.Error(), string(message)) {
+			return fmt.Errorf("want the message %q, got %v", message, err)
+		}
 	case "ChartError":
 		return checkChartError(testCase, err)
 	case "ImageError":

@@ -7,6 +7,39 @@ import (
 
 const asyncBufferCount = 3
 
+type sheetSink interface {
+	send(full []byte) []byte
+	hasFailed() bool
+	finish(last []byte) error
+}
+
+type syncWriter struct {
+	target  io.Writer
+	failure error
+}
+
+func startSyncWriter(target io.Writer, bufferSize int) (*syncWriter, []byte) {
+	return &syncWriter{target: target}, make([]byte, 0, bufferSize)
+}
+
+func (s *syncWriter) send(full []byte) []byte {
+	if s.failure == nil {
+		_, s.failure = s.target.Write(full)
+	}
+	return full[:0]
+}
+
+func (s *syncWriter) hasFailed() bool {
+	return s.failure != nil
+}
+
+func (s *syncWriter) finish(last []byte) error {
+	if len(last) > 0 {
+		s.send(last)
+	}
+	return s.failure
+}
+
 type asyncWriter struct {
 	target  io.Writer
 	work    chan []byte

@@ -16,6 +16,7 @@ var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"
 
 type Options struct {
 	SheetName       string
+	SheetState      SheetState
 	ColumnWidths    []float64
 	Columns         []Column
 	FreezeRows      int
@@ -29,6 +30,7 @@ type Options struct {
 	DetectNumbers   bool
 	Location        *time.Location
 	Logger          func(message string)
+	Async           bool
 
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
@@ -44,6 +46,7 @@ type Options struct {
 
 type sheetSettings struct {
 	position       int
+	state          SheetState
 	hasPosition    bool
 	expectedRows   int
 	columnWidths   []float64
@@ -112,6 +115,12 @@ func WithMaxColumnWidth(characters float64) SheetOption {
 	}
 }
 
+func WithSheetState(state SheetState) SheetOption {
+	return func(settings *sheetSettings) {
+		settings.state = state
+	}
+}
+
 func WithExpectedRows(rows int) SheetOption {
 	return func(settings *sheetSettings) {
 		settings.expectedRows = rows
@@ -167,6 +176,7 @@ func resolveOptions(options Options) (workbookOptions, error) {
 	settings := workbookOptions{
 		sheetName: options.SheetName,
 		layout: sheetLayout{
+			state:          options.SheetState,
 			columnWidths:   options.ColumnWidths,
 			columns:        options.Columns,
 			freezeRows:     options.FreezeRows,
@@ -179,6 +189,7 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		maxRows:         options.MaxRows,
 		maxZipBytes:     options.maxZipBytes,
 		maxEntryBytes:   options.maxEntryBytes,
+		async:           options.Async,
 	}
 	images, err := resolveImageOptions(options)
 	if err != nil {
@@ -365,6 +376,7 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 
 func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayout {
 	layout := sheetLayout{
+		state:          s.state,
 		columnWidths:   s.columnWidths,
 		columns:        s.columns,
 		freezeRows:     s.freezeRows,
@@ -375,6 +387,9 @@ func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayou
 	}
 	if !useFallback {
 		return layout
+	}
+	if layout.state == "" {
+		layout.state = fallback.state
 	}
 	if layout.columnWidths == nil {
 		layout.columnWidths = fallback.columnWidths
