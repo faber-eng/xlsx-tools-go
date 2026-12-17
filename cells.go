@@ -79,6 +79,7 @@ type gridCell struct {
 	listFormula string
 	listLastRow int
 	omitted     bool
+	spanned     bool
 	image       *placedImage
 }
 

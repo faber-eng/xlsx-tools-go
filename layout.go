@@ -214,6 +214,7 @@ func (l *tableLayout) placeCell(header bool, input *Cell, rowIndex, column int) 
 		input.placed.columns = columnSpan
 		cell.image = input.placed
 	}
+	cell.spanned = columnSpan > 1
 	l.filled[column] = true
 	if columnSpan == 1 && input.Rowspan <= 1 {
 		return column + 1, nil
