@@ -1143,6 +1143,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
 | `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
+| `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time on a server](#cpu-time-on-a-server). |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
 | `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
@@ -1551,7 +1552,7 @@ Library version 0.13.0 and npm 0.23.0. Each row has 5 columns (a number, two tex
 
 "Memory (peak)" is the largest memory use of the process during the export. The Go files are a little larger because the compression is the same as zlib level 5 or 6.
 
-The library compresses the sheet in a second goroutine. Thus, the HTML parser and the compression run at the same time.
+By default, the writer does all the work in the goroutine that calls it. It starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine. See [CPU time on a server](#cpu-time-on-a-server).
 
 #### Reuse your rows
 
@@ -1593,18 +1594,28 @@ Library version 0.14.0 and excelize 2.11.1, on a Linux server with an AMD EPYC p
 | 1,000,000 | **Go 0.14.0** | **5.7 s** | **5.7 s** | **23 MB** | **7.6 s** | **11.3 s** | **23 MB** |
 | 1,000,000 | excelize 2.11.1 | 5.7 s | 5.7 s | 116 MB | 6.2 s | 6.9 s | 115 MB |
 
-With 1 CPU, this library uses the same CPU time as excelize and 5 times less memory. With 2 CPUs, the Go runtime uses the second CPU for the garbage collector and for the second goroutine. The time does not decrease, but the CPU time increases.
+With 1 CPU, this library uses the same CPU time as excelize and 5 times less memory. With 2 CPUs, version 0.14.0 used more CPU time. It compressed the sheet in a second goroutine, and the garbage collector used the second CPU. The time did not decrease, but the CPU time increased.
 
-For a batch job on a computer with 2 or more CPUs, set one of these environment variables. With 2 CPUs and 1,000,000 rows, they give these results:
+From version 0.15.0, the writer is synchronous by default. It does all the work in the goroutine that calls `WriteRows`, and it starts no goroutine. You do not need `GOMAXPROCS=1` to save CPU time. A second goroutine is now an option:
 
-| Setting | Time | CPU | Peak memory |
-|---|---|---|---|
-| none | 7.6 s | 11.3 s | 23 MB |
-| `GOMAXPROCS=1` | 5.7 s | 5.9 s | 22 MB |
-| `GOGC=200` | 5.9 s | 8.9 s | 30 MB |
-| `GOGC=400` | 5.1 s | 7.5 s | 42 MB |
+```go
+fast, err := xlsx.NewWriter(output, xlsx.Options{Async: true})
+if err != nil {
+	return err
+}
+if _, err := fast.Close(); err != nil {
+	return err
+}
+```
 
-`GOMAXPROCS=1` gives the lowest CPU time. Use it when the program does only the export. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
+Use `Async` only when both of these are true:
+
+- A CPU is free while the export runs.
+- Wall time is more important than CPU time.
+
+With `Async`, the compression runs at the same time as your code that makes the rows. The file is the same, byte for byte. The wall time decreases only when your rows are cheap to make (see [Reuse your rows](#reuse-your-rows)). The CPU time does not decrease, and it can increase. On a busy server, or with many exports at the same time, the total CPU time is the cost, so keep the default.
+
+For a batch job, the garbage collector can still use more than one CPU. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
 
 ### Read
 
@@ -1838,6 +1849,7 @@ Read [CHANGELOG.md](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGEL
 
 ### Upgrade from v0.14
 
+- **The writer is synchronous by default.** Before, it compressed the sheet in a second goroutine. Now it does all the work in the goroutine that calls it, and it starts no goroutine. The files do not change. To get the old behavior, set `Options.Async` to `true`. It saves wall time only when a CPU is free and your rows are cheap to make. It costs more CPU time. The conversions (`CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx`, `Convert`) use the default. To set `Async` in them, use their `Writer` options.
 - **Date text with `Z` or an offset gives the UTC clock time.** Before, the writer changed the instant to the time zone of `Options.Location`. Now `2026-12-05T14:30:00+02:00` is 12:30 on 5 December in the cell, on every computer. If you relied on the local time, convert the text to a `time.Time` before you write it. `CSVToXlsx` and `JSONToXlsx` with types now make date cells from a date and time with `Z` or an offset. Before, these cells were text. To keep text, set `NoTypes` for CSV, or do not set `Types` for JSON. The reader gives a `time.Time` for such text in an HTML table or in tab-separated text, and for a `t="d"` cell of an `.xlsx` file. Its clock time is the UTC time of the text. Before, a `t="d"` cell gave the exact instant.
 - **A date and time after 9999-12-31 23:59:59.999 stays text**, also when it comes from a `time.Time`.
 - **A bad `VerticalAlign` in a cell** causes the error `Cell style: VerticalAlign must be "top", "center" or "bottom"`. The message did not have this text before.

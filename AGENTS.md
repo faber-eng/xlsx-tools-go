@@ -33,7 +33,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `writer.go` | The public writer: `NewWriter`, `CreateFile`, `Options`, `AddSheet`, `Close`, `Abort`, `Escape`. |
 | `convert.go` | `Convert`: all tables in one HTML string to one sheet. |
 | `workbook.go` | Writes the sheet XML row by row into a zip. Column widths, row heights, merges, the row limit, the sheet state and the `bookViews` of the first visible tab. |
-| `asyncwriter.go` | Compresses the sheet in a second goroutine. |
+| `asyncwriter.go` | `sheetSink`: the writer of the sheet entry. `syncWriter` (default) writes in the goroutine of the caller. `asyncWriter` (`Options.Async`) compresses the sheet in a second goroutine. |
 | `styles.go` | Stores each different style one time and writes `styles.xml`. |
 | `features.go` | Rules for formulas, links and dropdown lists. |
 | `objects.go` | `WriteObjects`, `Formula` and `Link`. |
@@ -103,6 +103,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `formulas_read_test.go`, `formularefs_test.go`, `formulas_parity_test.go`, `formulas_write_test.go` | Unit tests of the tokenizer, the readers, the text of Excel and the writer. |
 | `formulas_safety_test.go` | The limits, and the heap tests. They check the live heap after a garbage collection, not a peak. |
 | `formulas_fuzz_test.go`, `formulas_writer_fuzz_test.go` | `FuzzFormula`, `TestFormulaMutants` and `FuzzWriterFormulaRoundTrip`. |
+| `writer_sync_test.go` | Tests of `Options.Async`: same SHA-256 on both paths, goroutine counts, errors, `Abort`, heap and allocations. |
 | `collect_test.go`, `date_zone_test.go`, `isodate_test.go` (`FuzzISODate`), `sheet_state_test.go`, `writer_reuse_test.go`, `writer_alloc_test.go` | Tests of `Collect` (limit, temporary files, heap). Tests of the UTC clock time in several zones (`time.Local` swaps). Tests of the sheet state, of the reuse of row slices and of the allocations of `WriteRows`. |
 | `conformance/zone-dates.mjs` | The date texts with `Z` and offsets that the read, text and convert generators share. The sheet state cases are in `testdata/conformance/cases.json`. |
 | `memory_limits_test.go` | Tests of the width sample budgets, the JSON value limit and the live heap of wide CSV, JSON and .xlsx conversions. |

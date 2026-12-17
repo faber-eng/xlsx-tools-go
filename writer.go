@@ -30,6 +30,7 @@ type Options struct {
 	DetectNumbers   bool
 	Location        *time.Location
 	Logger          func(message string)
+	Async           bool
 
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
@@ -188,6 +189,7 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		maxRows:         options.MaxRows,
 		maxZipBytes:     options.maxZipBytes,
 		maxEntryBytes:   options.maxEntryBytes,
+		async:           options.Async,
 	}
 	images, err := resolveImageOptions(options)
 	if err != nil {

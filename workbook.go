@@ -228,7 +228,7 @@ type mergeRange struct {
 
 type openSheet struct {
 	record          *sheetRecord
-	stream          *asyncWriter
+	stream          sheetSink
 	merges          mergeList
 	sampleRows      [][]gridCell
 	sampleIndexes   []int
@@ -280,6 +280,7 @@ type workbookOptions struct {
 	images          resolvedImageOptions
 	maxZipBytes     int64
 	maxEntryBytes   int64
+	async           bool
 }
 
 type workbook struct {
@@ -464,7 +465,13 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 	if err != nil {
 		return err
 	}
-	stream, pending := startAsyncWriter(entry, pendingFlushLength+outputBufferSize)
+	var stream sheetSink
+	var pending []byte
+	if w.options.async {
+		stream, pending = startAsyncWriter(entry, pendingFlushLength+outputBufferSize)
+	} else {
+		stream, pending = startSyncWriter(entry, pendingFlushLength+outputBufferSize)
+	}
 	fixedWidths := fixedColumnWidths(layout)
 	immediateWidths := fixedWidths
 	var fixedOverrides []float64

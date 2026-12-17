@@ -123,7 +123,7 @@ func (b *blockedOutput) CloseWithError(cause error) error {
 
 func TestAbortDoesNotWaitForABlockedOutput(t *testing.T) {
 	output := &blockedOutput{entered: make(chan struct{}), release: make(chan error, 1)}
-	writer, err := NewWriter(output, Options{WidthSampleRows: 1})
+	writer, err := NewWriter(output, Options{WidthSampleRows: 1, Async: true})
 	if err != nil {
 		t.Fatal(err)
 	}
