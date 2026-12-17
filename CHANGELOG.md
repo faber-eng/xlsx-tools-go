@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 (2026-12-18)
 
 This version has the same functions as `@faber-eng/xlsx-tools` 0.25.0.
 
