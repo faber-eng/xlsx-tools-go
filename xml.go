@@ -80,6 +80,8 @@ func appendCellReference(dst []byte, rowIndex, columnIndex int) []byte {
 	return strconv.AppendInt(dst, int64(rowIndex+1), 10)
 }
 
+const maxFastInteger = 1e15
+
 func appendJSNumber(dst []byte, value float64) []byte {
 	switch {
 	case math.IsNaN(value):
@@ -92,6 +94,9 @@ func appendJSNumber(dst []byte, value float64) []byte {
 		return append(dst, '0')
 	}
 	magnitude := math.Abs(value)
+	if magnitude < maxFastInteger && value == math.Trunc(value) {
+		return strconv.AppendInt(dst, int64(value), 10)
+	}
 	if magnitude >= 1e21 || magnitude < 1e-6 {
 		return appendJSExponent(dst, value)
 	}
