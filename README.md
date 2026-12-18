@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. Tests compare the CSV writer with the npm package 0.26.0. This document is for Go version v0.16.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.27.0. Tests compare the CSV writer with the npm package 0.26.0. This document is for Go version v0.17.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -124,7 +124,7 @@ Not supported: formula calculation, rich text, comments, protection, conditional
 |---|---|
 | Runtime | Go 1.26 or later (`go 1.26.0` in `go.mod`). |
 | Tested in CI | Go 1.26 and 1.27, on Ubuntu, Windows and macOS. |
-| Dependencies | 1 module: `golang.org/x/net`. The library uses its package [`golang.org/x/net/html`](https://pkg.go.dev/golang.org/x/net/html). |
+| Dependencies | None. The library uses only the Go standard library. |
 | Package | A Go module. The command is in `cmd/xlsx-tools`. |
 
 ## Install
@@ -853,7 +853,8 @@ for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
 - Each `<table>` is one sheet. The sheets are `Table1`, `Table2` and so on. A table in a cell is its own sheet. Its text is not in the outer cell.
 - The reader knows `colspan`, `rowspan`, `<thead>`, `<tbody>`, `<tfoot>`, `<th>` and `<caption>`. A `colspan` stops at 1,000 and a `rowspan` stops at 65,534. A table in a table with no cell between them is a sibling. An unclosed `<td>`, `<tr>` or `<table>` closes by itself, as in a browser.
 - `<br>` is a line break in the same cell. `<p>`, `<div>` and `<li>` also start a new line in a cell that has text. White space and `&nbsp;` collapse to one space.
-- The reader knows 143 named references (the five XML names, the Latin-1 names and the HTML 4 special names such as `&euro;`) and all numeric references. An unknown name stays as text. A reference expands one time.
+- The reader knows the 2,231 named references of the WHATWG HTML Standard, such as `&le;`, `&ge;`, `&euro;`, `&rArr;` and `&NotNestedGreaterGreater;`. Names are case sensitive. The 106 legacy names also work without a semicolon (`&amp`, `&copy`, `&AMP`). If a name has no match, the reader uses the longest legacy name in front of it, so `&notit;` gives `¬it;`. In an attribute value, a legacy name without a semicolon stays as text when a letter, a digit or `=` follows it. A numeric reference works with or without a semicolon (`&#169`, `&#x41`). `&#0;`, a surrogate and a value above U+10FFFF give U+FFFD. The values 128 to 159 are windows-1252 characters. An unknown name stays as text. A reference expands one time. Write `&amp;amp` for the text `&amp`.
+- A `<` at the end of the file is text. A reference on the border of two blocks of the file gives the same text as a reference inside one block.
 - The reader skips comments, declarations, `<script>`, `<style>`, `<textarea>`, `<title>` and `<plaintext>`. It never loads an image, a style sheet, a script, a frame or another file.
 - A file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted attribute value causes `CodeBadXML`. The reader does not drop the rest of the file in silence.
 - The hidden last row that Excel writes under `<![if supportMisalignedColumns]>` (`height=0`, `display:none` and only empty cells) is not a row.
@@ -981,7 +982,7 @@ defer workbook.Close()
 - The four options stop a zip bomb, a file that repeats one long string in many cells, and a file that makes many cell slots. See [Read options](#read-options) for each one.
 - The command line has the options `--max-source-bytes`, `--max-uncompressed-bytes`, `--max-text-chars` and `--max-cells`. See [Command line options](#command-line-options).
 - **Cell slots.** A row has one slot for each column up to its last cell, with the empty cells before it. A row with one cell in column XFD has 16,384 slots. The time to give out a row follows the number of slots. This is true for all formats. A file of 180 KB can make hundreds of millions of slots. It has one HTML row with 17 cells of `rowspan="65534"` that cover columns 1 to 16,383, and then 20,000 rows of `<tr><td>1`. `WithMaxCells(limit)` is the hard cap. One counter adds the length of each row that a workbook gives out, across all `Rows` calls and for all formats. Past the limit, the reader stops with `CodeLimit`, and the message names `MaxCells`. Without the option, there is no limit. Set it on a server that reads files from users. The command option is `--max-cells`.
-- **Safety of the text formats.** The reader never opens another file and never uses the network. It has no entity table, so a billion laughs file has nothing to expand. A DOCTYPE or an entity declaration causes `CodeBadXML`. The tests and the limits are in [Memory of the reader for HTML, SpreadsheetML and tab-separated text](#memory-of-the-reader-for-html-spreadsheetml-and-tab-separated-text).
+- **Safety of the text formats.** The reader never opens another file and never uses the network. It has only the fixed table of the HTML standard and never reads an entity declaration, so a billion laughs file has nothing to expand. A DOCTYPE or an entity declaration causes `CodeBadXML`. The tests and the limits are in [Memory of the reader for HTML, SpreadsheetML and tab-separated text](#memory-of-the-reader-for-html-spreadsheetml-and-tab-separated-text).
 - A formula that you read from a file and write again is a live formula. Check it first. See [Formulas from a file you do not trust](#formulas-from-a-file-you-do-not-trust).
 - **CSV injection.** Use `EscapeFormulas` when people open the CSV in a spreadsheet program and the text comes from users. See [From .xlsx to CSV](#from-xlsx-to-csv).
 - A text that starts with `=` is always text in `CSVToXlsx` and `JSONToXlsx`. A text such as `=1+1` in `WriteObjects` stays data. A map in `WriteObjects`, for example one with the key `formula`, becomes JSON text. Thus data from your users cannot put a formula into the file.
@@ -1269,6 +1270,16 @@ For a new sheet, use `WithColumns`, `WithColumnWidths`, `WithFreezeRows`, `WithA
 
 Converts all tables in an HTML string to one sheet. If the HTML has no table, `Convert` returns `ErrNoTable`. The full HTML string stays in memory. For large exports, use `NewWriter`.
 
+**The HTML of the writer.** `Convert`, `WriteHeader`, `WriteChunk` and `WriteHTML` use the tokenizer and the table rules of the HTML reader. The references are the same as in [Read HTML tables, SpreadsheetML and tab-separated text](#read-html-tables-spreadsheetml-and-tab-separated-text).
+
+- A `<td>` or `<th>` after an unclosed inline element, such as `<td><b>a<td>b`, starts a new cell.
+- A `<table>` after a closed row of a table, with no cell between them, is a sibling table. The writer writes its rows.
+- A `<td>` or `<th>` outside a `<tr>` makes a row. This is also true in a fragment that has no `<table>`.
+- The text of `<script>`, `<style>`, `<textarea>`, `<title>`, `<xmp>`, `<iframe>`, `<noembed>`, `<noframes>` and `<noscript>` elements is not cell text.
+- Input that ends inside a comment, a declaration, one of these elements, a `<plaintext>` element or a quoted attribute value is an error. It is a `*ReadError` with `CodeBadXML`, and the message says `The HTML file ends inside`. Close the element or the comment, or remove the cut-off end of the input.
+- A tag with more than 256 attributes gives a `*WorkbookLimitError`. Tables with more than 16 levels also give it. `WriteHTML` gives it for a tag of more than 1,048,576 bytes.
+- A `<` at the end of the input is text.
+
 #### `Escape(text)`
 
 Replaces `&`, `<`, `>`, `"` and `'` with HTML entities. Use it on each value that you put into the HTML.
@@ -1475,6 +1486,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Goroutines | One writer for one goroutine. The writer has no lock. | Not applicable. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
+| A tag in the HTML of the writer | `WriteHTML` limits a tag to 1,048,576 bytes. `WriteChunk`, `WriteHeader` and `Convert` have no limit for a tag. | No limit (the input is one string). |
 | Collect a sheet | `Collect(seq, maxRows)` on the iterator. 0 gives the default of 100,000. | `.toArray({ maxRows })` on the result of `readRows` and `readObjects`. |
 | A year below 100 in the ISO text that the reader types | The year stays as it is. `0050-06-01T00:00:00Z` is in the year 50. | JavaScript `Date.UTC` maps the years 0 to 99 to 1900 to 1999. |
 
@@ -1521,7 +1533,8 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | | `ErrSheetRowLimit`, `*SheetRowLimitError` | A sheet gets more rows than `MaxRows`. The error has the fields `Limit` and `Rows`. | Start a new sheet with `AddSheet` before the limit. For the conversions, set `SheetOverflow` to `OverflowNewSheet`. |
 | | `ErrNoTable` | `Convert` gets HTML without a table. | Check the HTML. |
 | | `ErrExportStopped` | A reader of the output gets this error when `Abort` has no cause. | |
-| | `*WorkbookLimitError` | `AddSheet` would make a file with more zip entries than the reader opens. The code is `LIMIT`. | Use fewer sheets, pictures or charts. |
+| | `*WorkbookLimitError` | `AddSheet` would make a file with more zip entries than the reader opens. HTML with a tag of more than 256 attributes, or with more than 16 levels of tables. `WriteHTML` also gives it for a tag of more than 1,048,576 bytes. The code is `LIMIT`. | Use fewer sheets, pictures or charts. Check the HTML. |
+| | `*ReadError` with `CodeBadXML` | The HTML of `Convert`, `WriteHeader`, `WriteChunk` or `WriteHTML` ends inside a comment, a declaration, a `<script>`, `<style>`, `<textarea>`, `<title>`, `<xmp>`, `<iframe>`, `<noembed>`, `<noframes>` or `<noscript>` element, a `<plaintext>` element or a quoted attribute value. | Close the element or the comment, or remove the cut-off end of the input. |
 | | Plain error | A value past an Excel limit. Examples: a style, a number format, a column, a merged cell, a formula, a link, a list, a sheet name and an array range. | See [Limits](#limits). |
 
 When a method of the writer returns an error, the writer stops the export. The next calls return an error. The command line has the exit codes 0 (done), 1 (conversion error) and 2 (usage error).
@@ -2035,7 +2048,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package 0.26.0 for each case in `testdata/csvwriter`. To make these files again, run `XLSX_TOOLS_PACKAGE=<path of dist/index.js of the npm checkout> node csv-writer.mjs` in `conformance`. To make the other files again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.27.0 made the files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package 0.26.0 for each case in `testdata/csvwriter`. To make these files again, run `XLSX_TOOLS_PACKAGE=<path of dist/index.js of the npm checkout> node csv-writer.mjs` in `conformance`. To make the other files again after you change a case:
 
 ```sh
 cd conformance
