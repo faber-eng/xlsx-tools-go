@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. This document is for Go version v0.15.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. Tests compare the CSV writer with the npm package 0.26.0. This document is for Go version v0.16.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -15,6 +15,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 | Write | Makes `.xlsx` files from HTML tables, rows or objects. It writes one batch of rows at a time with flat memory. | `CreateFile`, `NewWriter`, `Convert` |
 | Read | Reads `.xlsx`, `.xls`, and the HTML, XML and text files with an `.xls` name, also in Shift_JIS, GBK, Big5, EUC-KR, ISO-8859-2, ISO-8859-15, KOI8-R and other encodings. It gives one row at a time. | `ReadRows`, `ReadObjects`, `Collect`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` |
 | Convert | Streams a workbook file to CSV, JSON or NDJSON. Streams CSV or JSON to `.xlsx`. Copies one sheet of any workbook file to `.xlsx`. | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants |
+| Write CSV | Writes a CSV file row by row from your own values, with flat memory. It writes to a file or to an `io.Writer`. | `CreateCSVFile`, `NewCSVWriter` |
 | Command line | Converts files and lists the sheets of a file in a terminal. You write no code. | `xlsx-tools convert`, `xlsx-tools sheets` |
 
 ## Supported formats
@@ -98,7 +99,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 
 | Feature | Write | Read | Key facts | Link |
 |---|---|---|---|---|
-| Streaming with flat memory | Yes | Yes | 1,000,000 rows: write 3.0 s, read 2.7 s, peak memory 24 MB and 15 MB (Go 1.27). The tests check that the heap stays flat. | [Performance](#performance) |
+| Streaming with flat memory | Yes | Yes | 1,000,000 rows at 1 CPU: write 4.1 s, read 3.9 s, peak memory 20 MB and 15 MB (Go 1.27). The tests check that the heap stays flat. | [Performance](#performance) |
 | Cell types | Numbers, dates, true/false: declare them in the header, or give typed values | `ValueText`, `ValueNumber`, `ValueDate`, `ValueBoolean`, `ValueEmpty` | Values are text by default. Dates before 1900-03-01 stay text. | [Numbers and dates](#numbers-and-dates) |
 | Styles from CSS | Yes | No | Background, color, font size and weight, alignment, borders, wrap, underline. 65,490 different styles in each file. | [Styles](#styles) |
 | Merged cells | Yes, from `colspan` and `rowspan` | No | 1,048,576 in each sheet. A `rowspan` continues across batches. | [Merged cells](#merged-cells) |
@@ -292,6 +293,29 @@ if err := writer.WriteRows(rows); err != nil {
 ```
 
 `WriteSeq` takes an `iter.Seq[xlsx.Row]`. Use it to send rows from a database cursor without a slice.
+
+#### Write plain values
+
+When a cell has only a value, you do not need a `Cell`. `WriteValues` takes a slice of rows, and each row is a slice of `Value`.
+
+```go
+rows := [][]xlsx.Value{
+	{xlsx.Text("Laptop"), xlsx.Number(1299.5), xlsx.Bool(true)},
+	{xlsx.Text("Phone"), xlsx.Number(799), xlsx.Bool(false)},
+}
+if err := writer.WriteValues(rows); err != nil {
+	return err
+}
+```
+
+The result is the same as `WriteRows` with one `xlsx.Cell{Value: v}` for each value. The bytes are the same, also with column types from a header, column widths, automatic width, open rowspans, row limits and several sheets. The errors have the same messages. An empty row (`nil` or `[]xlsx.Value{}`) writes no row, as in `WriteRows`.
+
+`WriteValues` has these limits:
+
+- A cell has no style, link, list, picture, colspan or rowspan. Use `WriteRows` for such a cell. You can mix both calls in one sheet. A rowspan from an earlier `WriteRows` call also covers the rows of `WriteValues`.
+- It writes data rows. To write the header, use `WriteHeader` or `WriteHeaderRows`. Column types of the header still apply to the values.
+
+The writer copies what it needs during the call. It keeps no reference to your slices after the call returns, so you can fill them again for the next batch. A `Value` is much smaller than a `Cell`, so a batch of plain values is also smaller. See [Reuse your rows](#reuse-your-rows).
 
 ### More than one sheet
 
@@ -1069,6 +1093,48 @@ The options are in [JSONToXlsxOptions](#jsontoxlsxoptions).
 - A nested object or array becomes JSON text in its cell. The text is the same as `JSON.stringify` of the parsed value in JavaScript. It has no spaces. The keys that are whole numbers come first, in ascending order. A repeated key keeps its last value. A text that starts with `=` is always text.
 - The header row is bold and frozen, as for CSV.
 
+### Write a CSV file
+
+`NewCSVWriter` writes a CSV file from rows that you send one by one or in batches. A row is a `[]Value`. The writer keeps no rows, so memory does not grow with the number of rows. It sends the text to the output in pieces of 64 KiB. It has the same text for each value as `XlsxToCSV`.
+
+```go
+csvFile, err := xlsx.CreateCSVFile("report.csv", xlsx.CSVWriterOptions{})
+if err != nil {
+	return err
+}
+header := []xlsx.Value{xlsx.Text("ID"), xlsx.Text("Name"), xlsx.Text("Amount")}
+if err := csvFile.WriteRow(header); err != nil {
+	return err
+}
+row := make([]xlsx.Value, 3)
+for index := 1; index <= 100000; index++ {
+	row[0] = xlsx.Int(int64(index))
+	row[1] = xlsx.Text("Customer " + strconv.Itoa(index))
+	row[2] = xlsx.Number(float64(index) * 1.5)
+	if err := csvFile.WriteRow(row); err != nil {
+		return err
+	}
+}
+summary, err := csvFile.Close()
+if err != nil {
+	return err
+}
+fmt.Println(summary.Rows, summary.Bytes)
+```
+
+- `CreateCSVFile(path, options)` opens the file at once. `NewCSVWriter(output, options)` writes to an `io.Writer`, for example an HTTP response. `Close` does not close that `io.Writer`.
+- `WriteRow(values)` writes one row. `WriteRows(rows)` writes the rows of a batch in order. The writer does not keep your slices, so you can fill them again after the call.
+- `Close` sends the last bytes and returns a `CSVSummary` with `Rows` and `Bytes`. `Bytes` includes the byte order mark.
+- After `Close`, after `Abort` and after an error, each call returns an error. An error of a write or of a value stops the writer, and the writer calls `Abort`.
+- `Abort(cause)` stops the export. For a file, it removes the partial file. For an output with `CloseWithError`, for example an `*io.PipeWriter`, it calls `CloseWithError(cause)`, so that the reader gets an error and not a complete file. A `nil` cause gives `ErrExportStopped`. `Abort` after a successful `Close` does nothing and keeps the complete file. So you can use `defer writer.Abort(nil)` as a safety net.
+- `RowCount()` is the number of rows that the writer wrote so far.
+- The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
+- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
+- **Formula escape.** By default, a text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` at the start (CSV injection guard). Numbers, booleans and dates do not change, so `-5` stays `-5`. Set `NoEscapeFormulas` to write the text as it is.
+- A row of more than 16,384 values causes a `*ConvertError` with `ConvertTooManyFields`, and `Record` is the row number. The writer checks the length before it reads any value.
+
+The options are in [CSVWriterOptions](#csvwriteroptions).
+
 ### Command line
 
 The module has a command, `xlsx-tools`. It has no other dependency.
@@ -1101,6 +1167,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` | Function | Read a workbook file row by row. | [Read files](#read-files) |
 | `Collect` | Function | Collects the rows or the objects of a sheet in a slice, with a limit. | [Collect a small sheet](#collect-a-small-sheet) |
 | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants | Function | Convert files with streams. | [Convert files](#convert-files) |
+| `CSVWriter`, `NewCSVWriter`, `CreateCSVFile`, `CSVWriterOptions`, `CSVSummary` | Type, functions | Write a CSV file row by row. | [Write a CSV file](#write-a-csv-file) |
 | `LazyFile`, `NewLazyFile` | Type, function | An output file that opens at the first byte. | [Convert files](#convert-files) |
 | `ReadError`, `ConvertError`, `ImageError`, `ChartError`, `SheetRowLimitError`, `WorkbookLimitError` | Error type | The errors of the library. | [Errors](#errors) |
 | `ErrNoTable`, `ErrSheetRowLimit`, `ErrExportStopped` | Error value | Errors that you test with `errors.Is`. | [Errors](#errors) |
@@ -1118,6 +1185,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `WriteChunk(html string)` | Writes data rows from an HTML fragment that contains `<tr>` elements. |
 | `WriteHTML(input io.Reader)` | The same as `WriteChunk`. It reads the HTML from a reader. |
 | `WriteRows(rows []Row)` | Writes data rows without HTML. |
+| `WriteValues(rows [][]Value)` | Writes data rows of plain values. It makes the same file as `WriteRows` with `Cell{Value: v}` cells. See [Write plain values](#write-plain-values). |
 | `WriteSeq(rows iter.Seq[Row])` | Writes data rows from an iterator. |
 | `AddSheet(name string, options ...SheetOption)` | Completes the open sheet and starts a new sheet. Before the first row, it gives a name to the first sheet. |
 | `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
@@ -1144,6 +1212,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
 | `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time with 2 CPUs](#cpu-time-with-2-cpus). |
+| `Compression` | `CompressionDefault` | `CompressionFast` compresses all entries at the fastest deflate level. The file is larger and the CPU time is smaller. `CompressionDefault` keeps the bytes of earlier versions. Other values are an error. It works with and without pictures, with `Async`, and in the `Writer` options of the conversions. See [Compression](#compression). |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
 | `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
@@ -1303,6 +1372,18 @@ A `Text` value from a shared string points into the shared string table. If you 
 | `BOM` | `false` | `true` writes the UTF-8 byte order mark, so that Excel opens the file as UTF-8. |
 | `EscapeFormulas` | `false` | `true` puts a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR. |
 
+#### `CSVWriterOptions`
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Delimiter` | `,` | One character. It cannot be `"`, CR or LF. |
+| `EOL` | `"\r\n"` | `"\r\n"` (RFC 4180) or `"\n"`. |
+| `NoBOM` | `false` | The writer writes the UTF-8 byte order mark first, so that Excel opens the file as UTF-8. `true` writes no byte order mark. |
+| `NoEscapeFormulas` | `false` | The writer puts a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR. `true` writes the text as it is. |
+| `Location` | `time.Local` | The time zone of the date and the time of a `time.Time` value. |
+
+The two fields with `No` in the name are on by default, because the zero value of a `bool` is `false`. This is the same pattern as `NoHeader` and `NoTypes`. Compare `XlsxToCSVOptions`: its `BOM` and `EscapeFormulas` are off by default.
+
 #### `XlsxToJSONOptions`
 
 `XlsxToJSONOptions` embeds `ReadOptions` and has these fields:
@@ -1390,6 +1471,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Row queue | None. The reader gives each row to your loop at once. | A queue with a pause at 1,048,576 cell slots. |
 | Output file of a conversion | `LazyFile` opens the file at the first byte. | The functions open the output at the first row. |
 | End of the writer | `Abort(cause)` calls `CloseWithError` on the output when it has this method. | `abort(error)` destroys the stream. |
+| CSV writer | `NewCSVWriter` and `CreateCSVFile`. `WriteRow` and `WriteRows` take `[]Value`. The line end is `EOL`. The byte order mark and the formula escape are on by default, so the options are `NoBOM` and `NoEscapeFormulas`. The time zone is `Location`. | `createCsvWriter`. `addRow` and `addRows`. The options are `lineEnding`, `bom`, `escapeFormulas` and `dateTimeZone`. |
 | Goroutines | One writer for one goroutine. The writer has no lock. | Not applicable. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
@@ -1525,6 +1607,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | A piece of the input, text that waits for the destination | 64 KiB | fixed | |
 | CSV field | 32,767 UTF-16 units (an Excel cell) | fixed | `ConvertFieldTooLong` (also for an unclosed quote) |
 | CSV record | 16,384 fields, 33,554,432 UTF-16 units of text | fixed | `ConvertTooManyFields`, `ConvertRecordTooBig` |
+| Fields in a row of the CSV writer | 16,384 | fixed | `ConvertTooManyFields` |
 | CSV delimiter detection (`"auto"`) | the first 65,536 UTF-16 units | fixed | The detection uses the characters that it has. |
 | JSON object | 16 MiB, 1,048,576 values (each `{`, `[` and `,` outside a string), 64 levels | `MaxRecordBytes` (least value 2) | `ConvertRecordTooBig`, `ConvertTooDeep` |
 
@@ -1537,7 +1620,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 
 ## Performance
 
-All numbers come from one run of one setup. Each program runs in a Docker container with 1 CPU or 2 CPUs, a 2 GB memory limit and no swap. Each number is the median of 5 runs. The versions are xlsx-tools-go v0.15.0, excelize v2.11.1, tealeg/xlsx v3.3.13 and Go 1.27.5.
+All numbers come from one run of one setup. Each program runs in a Docker container with 1 CPU or 2 CPUs, a 2 GB memory limit and no swap. Each number is the median of 5 runs. The versions are xlsx-tools-go v0.16.0, excelize v2.11.1, tealeg/xlsx v3.3.13 and Go 1.27.5.
 
 - "Time" is the wall time that the program reports.
 - "CPU" is the user time plus the system time of the whole container.
@@ -1552,22 +1635,30 @@ All libraries write the same rows. "Reused rows" means that the program fills th
 
 | Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| 100,000 | **xlsx-tools-go (reused rows)** | **0.45 s** | **0.45 s** | **18 MB** |
-| 100,000 | **xlsx-tools-go (new rows)** | **0.61 s** | **0.63 s** | **22 MB** |
+| 100,000 | **xlsx-tools-go, `WriteRows` (reused rows)** | **0.41 s** | **0.42 s** | **18 MB** |
+| 100,000 | **xlsx-tools-go, `WriteRows` (new rows)** | **0.59 s** | **0.60 s** | **21 MB** |
+| 100,000 | **xlsx-tools-go, `WriteValues` (reused rows)** | **0.38 s** | **0.39 s** | **16 MB** |
+| 100,000 | **xlsx-tools-go, `WriteValues` (new rows)** | **0.42 s** | **0.43 s** | **18 MB** |
 | 100,000 | excelize (StreamWriter) | 0.58 s | 0.59 s | 73 MB |
-| 100,000 | tealeg/xlsx | 4.96 s | 4.98 s | 592 MB |
-| 1,000,000 | **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **19 MB** |
-| 1,000,000 | **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **26 MB** |
-| 1,000,000 | excelize (StreamWriter) | 5.68 s | 5.70 s | 117 MB |
+| 100,000 | tealeg/xlsx | 4.75 s | 4.80 s | 597 MB |
+| 1,000,000 | **xlsx-tools-go, `WriteRows` (reused rows)** | **4.11 s** | **4.12 s** | **20 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteRows` (new rows)** | **5.96 s** | **5.96 s** | **23 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteValues` (reused rows)** | **3.40 s** | **3.41 s** | **17 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteValues` (new rows)** | **4.21 s** | **4.22 s** | **19 MB** |
+| 1,000,000 | excelize (StreamWriter) | 5.58 s | 5.60 s | 115 MB |
 | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
+
+All xlsx-tools-go rows use the default compression. At 1,000,000 rows and 1 CPU, `WriteRows` with reused rows uses 26% less CPU time than excelize (4.12 s against 5.60 s). `WriteRows` with new rows uses 6% more (5.96 s against 5.60 s). `WriteValues` uses less than excelize with new rows (4.22 s) and with reused rows (3.41 s). The peak memory of this library is 17 MB to 23 MB, against 115 MB for excelize.
 
 The writer is synchronous by default. It does all the work in the goroutine that calls it, and it starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine.
 
-With styled cells, 1,000,000 rows at 1 CPU use 4.12 s of CPU (reused rows) or 6.06 s of CPU (new rows) in this library. excelize uses 5.80 s of CPU. The peak memory of this library is 19 MB to 23 MB, against 114 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
+With styled cells, 1,000,000 rows at 1 CPU use 4.13 s of CPU (reused rows) or 5.80 s of CPU (new rows) in this library. excelize uses 5.88 s of CPU. The peak memory of this library is 20 MB to 29 MB, against 118 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
 
 #### Reuse your rows
 
-`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time is 4.26 s with reused rows and 5.61 s with new rows.
+If your cells have only values, use [`WriteValues`](#write-plain-values). It takes `[][]Value`. A `Value` is smaller than a `Cell`, and the writer needs no `Row` slice. The two ways to cut garbage work together: make the `[][]Value` one time and fill it again for each batch.
+
+`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time of `WriteRows` is 4.12 s with reused rows and 5.96 s with new rows (31% less). With `WriteValues` it is 3.41 s and 4.22 s (19% less).
 
 ```go
 const total = 1000000
@@ -1594,20 +1685,61 @@ for start := 0; start < total; start += len(rows) {
 
 The writer copies what it needs from each row during `WriteRows`. It keeps no reference to your `Row` or `[]Cell` after the call returns, so you can fill them again. A test overwrites each row after `WriteRows` and checks that the file does not change. Assign a whole `xlsx.Cell` value to each cell, as the sample does, so that no old `Link`, `Formula` or `Style` stays in the cell.
 
+#### Compression
+
+Most of the CPU time of a large export is deflate. `Options.Compression` has two values:
+
+| Value | What it does |
+|---|---|
+| `CompressionDefault` | The same bytes as earlier versions with the same Go version. Level 5 for sheets, as the `archive/zip` package does. |
+| `CompressionFast` | Level 1 for all entries. The CPU time is smaller and the file is larger. |
+
+```go
+fast, err := xlsx.NewWriter(output, xlsx.Options{Compression: xlsx.CompressionFast})
+if err != nil {
+	return err
+}
+if _, err := fast.Close(); err != nil {
+	return err
+}
+```
+
+These numbers are for 1,000,000 rows at 1 CPU.
+
+| Variant | Default: time | Default: CPU | `CompressionFast`: time | `CompressionFast`: CPU |
+|---|---|---|---|---|
+| `WriteRows` (reused rows) | 4.11 s | 4.12 s | 2.72 s | 2.73 s |
+| `WriteRows` (new rows) | 5.96 s | 5.96 s | 4.16 s | 4.17 s |
+| `WriteValues` (reused rows) | 3.40 s | 3.41 s | 2.43 s | 2.44 s |
+| `WriteValues` (new rows) | 4.21 s | 4.22 s | 2.94 s | 2.95 s |
+
+`CompressionFast` cuts the CPU time by 28% to 34%. The file is larger:
+
+| File | Size |
+|---|---|
+| xlsx-tools-go, default | 34.68 MB |
+| xlsx-tools-go, `CompressionFast` | 39.57 MB (14% larger) |
+| excelize | 30.13 MB |
+
+`CompressionFast` applies to all sheets. It works in `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and `Convert`, in their `Writer` options. It does not change the cells. The file is a normal zip file, and the readers of this library open it as before. Choose it when CPU time is more important than file size, for example for a file that you send once over a fast network. Keep the default for a file that you store or send over a slow link. Measure on your data: the gain depends on the text in your cells.
+
 #### CPU time with 2 CPUs
 
 These numbers are for 1,000,000 rows. A second CPU does not make the work smaller. The garbage collector can use it, and then the CPU time increases.
 
 | Library | 1 CPU: time | CPU | 2 CPUs: time | CPU |
 |---|---|---|---|---|
-| **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **4.78 s** | **5.19 s** |
-| **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **7.10 s** | **8.83 s** |
-| **xlsx-tools-go (`Async: true`, reused rows)** | **4.09 s** | **4.10 s** | **4.47 s** | **6.50 s** |
-| excelize (StreamWriter) | 5.68 s | 5.70 s | 5.59 s | 6.04 s |
+| **xlsx-tools-go, `WriteRows` (reused rows)** | **4.11 s** | **4.12 s** | **5.20 s** | **5.58 s** |
+| **xlsx-tools-go, `WriteRows` (new rows)** | **5.96 s** | **5.96 s** | **6.65 s** | **8.23 s** |
+| **xlsx-tools-go, `WriteValues` (reused rows)** | **3.40 s** | **3.41 s** | **3.68 s** | **3.85 s** |
+| **xlsx-tools-go, `WriteValues` (new rows)** | **4.21 s** | **4.22 s** | **4.28 s** | **4.87 s** |
+| **xlsx-tools-go, `WriteRows` (`Async: true`, reused rows)** | **4.06 s** | **4.07 s** | **4.57 s** | **6.51 s** |
+| excelize (StreamWriter) | 5.58 s | 5.60 s | 5.62 s | 5.99 s |
 
-- With reused rows, the CPU time of this library is below excelize. At 1 CPU it is 4.26 s against 5.70 s. At 2 CPUs it is 5.19 s against 6.04 s.
-- With new rows, the CPU time is below excelize at 1 CPU (5.61 s against 5.70 s). At 2 CPUs it is above excelize (8.83 s against 6.04 s). Reusing rows keeps the CPU time below excelize at 2 CPUs.
-- `Async: true` at 2 CPUs uses about 25% more CPU time than the default (6.50 s against 5.19 s). It saves about 0.3 s of wall time (4.47 s against 4.78 s).
+- The default writer is not faster with 2 CPUs. A second CPU lets the garbage collector run in parallel, and the CPU time goes up. With `WriteRows` and reused rows, the time is 5.20 s against 4.11 s, and the CPU time is 5.58 s against 4.12 s.
+- With reused rows, the CPU time of this library is below excelize. `WriteRows` uses 4.12 s against 5.60 s at 1 CPU, and 5.58 s against 5.99 s at 2 CPUs. `WriteValues` uses 3.41 s and 3.85 s.
+- With `WriteRows` and new rows, the CPU time is above excelize: 5.96 s against 5.60 s at 1 CPU. At 2 CPUs it is 8.23 s against 5.99 s. With `WriteValues` and new rows, it is below excelize: 4.22 s and 4.87 s.
+- `Async: true` at 2 CPUs uses about 17% more CPU time than the default (6.51 s against 5.58 s). It saves 0.6 s of wall time in this run (4.57 s against 5.20 s). Wall times at 2 CPUs change from run to run. Measure the saving on your own hardware.
 
 Use `Async` only when both of these are true:
 
@@ -1626,6 +1758,11 @@ if _, err := fast.Close(); err != nil {
 
 With `Async`, the compression runs at the same time as your code that makes the rows. The file is the same, byte for byte. On a busy server, or with many exports at the same time, the total CPU time is the cost, so keep the default.
 
+To cut the CPU time itself, use the two options that do not need a second CPU:
+
+- [`Options.Compression`](#compression) with `CompressionFast` cuts the time of deflate, which is most of the CPU time. The file is larger.
+- [`WriteValues`](#write-plain-values) cuts the garbage and the copy of cells for rows of plain values. Reuse your slices (see [Reuse your rows](#reuse-your-rows)).
+
 For a batch job, the garbage collector can still use more than one CPU. `GOGC` changes the garbage collector of the full program, so test it with your program. The library does not change these settings.
 
 ### Read
@@ -1634,29 +1771,29 @@ Time, CPU and peak memory to read all rows of a file at 1 CPU.
 
 | File | Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|---|
-| .xlsx, plain text | 100,000 | **xlsx-tools-go** | **0.37 s** | **0.37 s** | **14 MB** |
-| .xlsx, plain text | 100,000 | excelize (Rows iterator) | 4.42 s | 4.43 s | 20 MB |
-| .xlsx, plain text | 100,000 | tealeg/xlsx | 5.73 s | 5.78 s | 404 MB |
-| .xlsx, plain text | 1,000,000 | **xlsx-tools-go** | **3.82 s** | **3.83 s** | **15 MB** |
-| .xlsx, plain text | 1,000,000 | excelize (Rows iterator) | 42.4 s | 42.4 s | 21 MB |
+| .xlsx, plain text | 100,000 | **xlsx-tools-go** | **0.42 s** | **0.43 s** | **14 MB** |
+| .xlsx, plain text | 100,000 | excelize (Rows iterator) | 4.39 s | 4.40 s | 20 MB |
+| .xlsx, plain text | 100,000 | tealeg/xlsx | 5.34 s | 5.37 s | 400 MB |
+| .xlsx, plain text | 1,000,000 | **xlsx-tools-go** | **3.89 s** | **3.90 s** | **15 MB** |
+| .xlsx, plain text | 1,000,000 | excelize (Rows iterator) | 43.9 s | 43.9 s | 21 MB |
 | .xlsx, plain text | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
-| .xlsx, shared strings | 100,000 | **xlsx-tools-go** | **0.26 s** | **0.27 s** | **24 MB** |
-| .xlsx, shared strings | 100,000 | excelize (Rows iterator) | 2.62 s | 2.64 s | 144 MB |
-| .xlsx, shared strings | 100,000 | tealeg/xlsx | 4.13 s | 4.17 s | 409 MB |
-| .xlsx, shared strings | 1,000,000 | **xlsx-tools-go** | **2.77 s** | **2.79 s** | **117 MB** |
-| .xlsx, shared strings | 1,000,000 | excelize (Rows iterator) | 31.4 s | 31.4 s | 241 MB |
+| .xlsx, shared strings | 100,000 | **xlsx-tools-go** | **0.31 s** | **0.32 s** | **25 MB** |
+| .xlsx, shared strings | 100,000 | excelize (Rows iterator) | 2.88 s | 2.90 s | 145 MB |
+| .xlsx, shared strings | 100,000 | tealeg/xlsx | 4.59 s | 4.64 s | 412 MB |
+| .xlsx, shared strings | 1,000,000 | **xlsx-tools-go** | **3.20 s** | **3.21 s** | **118 MB** |
+| .xlsx, shared strings | 1,000,000 | excelize (Rows iterator) | 32.4 s | 32.4 s | 235 MB |
 | .xlsx, shared strings | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
 
-excelize `GetRows` keeps all rows in memory. For 1,000,000 rows of plain text it takes 42.7 s and 633 MB at 1 CPU. At 2 CPUs, this library reads 1,000,000 rows of plain text in 3.46 s. It uses 3.71 s of CPU and 15 MB.
+excelize `GetRows` keeps all rows in memory. For 1,000,000 rows of plain text it takes 43.7 s and 640 MB at 1 CPU. At 2 CPUs, this library reads 1,000,000 rows of plain text in 4.43 s. It uses 5.12 s of CPU and 15 MB. A second CPU does not make the read faster.
 
 #### Read .xls, HTML and SpreadsheetML files
 
 | File | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
 | .xls, 1 sheet | 65,536 | 0.16 s | 0.16 s | 9 MB |
-| .xls, 16 sheets | 1,048,576 | 2.54 s | 2.54 s | 12 MB |
-| HTML table (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
-| SpreadsheetML 2003 (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
+| .xls, 16 sheets | 1,048,576 | 2.49 s | 2.51 s | 12 MB |
+| HTML table (text file) | 1,048,576 | 6.95 s | 6.95 s | 9 MB |
+| SpreadsheetML 2003 (text file) | 1,048,576 | 6.10 s | 6.10 s | 9 MB |
 
 The run has no result for an .xls file of 16 sheets with shared strings, because the input was not made.
 
@@ -1664,25 +1801,25 @@ The run has no result for an .xls file of 16 sheets with shared strings, because
 
 | Test | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| Write formulas | 100,000 | 1.09 s | 1.09 s | 16 MB |
-| Write formulas | 1,000,000 | 12.0 s | 12.0 s | 17 MB |
-| Read formulas, plain text | 100,000 | 0.54 s | 0.55 s | 9 MB |
-| Read formulas, plain text | 1,000,000 | 4.94 s | 4.94 s | 10 MB |
-| Read formulas, shared strings | 100,000 | 0.49 s | 0.50 s | 10 MB |
-| Read formulas, shared strings | 1,000,000 | 5.15 s | 5.15 s | 9 MB |
+| Write formulas | 100,000 | 1.56 s | 1.44 s | 16 MB |
+| Write formulas | 1,000,000 | 12.7 s | 12.7 s | 17 MB |
+| Read formulas, plain text | 100,000 | 0.49 s | 0.50 s | 10 MB |
+| Read formulas, plain text | 1,000,000 | 5.13 s | 5.13 s | 10 MB |
+| Read formulas, shared strings | 100,000 | 0.53 s | 0.53 s | 10 MB |
+| Read formulas, shared strings | 1,000,000 | 5.26 s | 5.27 s | 10 MB |
 
 ### Convert
 
 | Conversion | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| .xlsx to CSV | 100,000 | 0.49 s | 0.50 s | 9 MB |
-| .xlsx to CSV | 1,000,000 | 5.00 s | 4.86 s | 10 MB |
-| CSV to .xlsx | 100,000 | 0.71 s | 0.71 s | 9 MB |
-| CSV to .xlsx | 1,000,000 | 4.77 s | 4.77 s | 9 MB |
-| .xlsx to NDJSON | 100,000 | 0.51 s | 0.52 s | 10 MB |
-| .xlsx to NDJSON | 1,000,000 | 4.54 s | 4.54 s | 10 MB |
-| NDJSON to .xlsx | 100,000 | 0.55 s | 0.56 s | 9 MB |
-| NDJSON to .xlsx | 1,000,000 | 5.47 s | 5.47 s | 10 MB |
+| .xlsx to CSV | 100,000 | 0.46 s | 0.46 s | 10 MB |
+| .xlsx to CSV | 1,000,000 | 4.70 s | 4.70 s | 10 MB |
+| CSV to .xlsx | 100,000 | 0.44 s | 0.44 s | 9 MB |
+| CSV to .xlsx | 1,000,000 | 4.27 s | 4.27 s | 10 MB |
+| .xlsx to NDJSON | 100,000 | 0.44 s | 0.45 s | 10 MB |
+| .xlsx to NDJSON | 1,000,000 | 4.58 s | 4.58 s | 10 MB |
+| NDJSON to .xlsx | 100,000 | 0.56 s | 0.56 s | 9 MB |
+| NDJSON to .xlsx | 1,000,000 | 5.66 s | 5.66 s | 10 MB |
 
 The memory tests convert 200,000 rows in each of the 4 directions. The heap after a full garbage collection stays at 0.6 MB (.xlsx to CSV and JSON) and at 2.1 MB (CSV and JSON to .xlsx). The spread is less than 0.2 MB. In a test, the destination does not accept data. The source then stops at approximately 2,300 rows.
 
@@ -1692,10 +1829,10 @@ These numbers are for 1,000,000 rows at 1 CPU.
 
 | Test | Time | CPU | Peak memory |
 |---|---|---|---|
-| Without pictures | 2.28 s | 2.31 s | 82 MB |
-| With pictures | 9.96 s | 8.21 s | 86 MB |
-| Without charts | 3.89 s | 3.89 s | 15 MB |
-| With 4 charts | 4.20 s | 4.20 s | 14 MB |
+| Without pictures | 2.11 s | 2.14 s | 81 MB |
+| With pictures | 7.24 s | 7.08 s | 86 MB |
+| Without charts | 3.80 s | 3.80 s | 15 MB |
+| With 4 charts | 3.87 s | 3.88 s | 14 MB |
 
 A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. See `bench/images` and `bench/charts`.
 
@@ -1803,6 +1940,7 @@ Each buffer that holds input has a limit. The limits are in [Limits](#limits).
 | The parsed fields of one JSON object | 64 bytes for each top-level key, and the text of the values. A record of 16 MiB with very many short keys can use approximately 250 MB. Set `MaxRecordBytes` lower for input that you do not trust |
 | The text that waits for the destination | 64 KiB |
 | Rows for the writer | 1 row |
+| The CSV writer: text that waits for the output | 64 KiB. It keeps no rows. |
 
 The reader and the writer keep their own tables. See [Memory of the reader](#memory-of-the-reader) and [Memory of the writer](#memory-of-the-writer). The buffer of a CSV record and the buffer of a JSON object shrink again after a large one. `XlsToXlsx` holds one row of the source, and the writer holds the rows of its width sample and its styles. Its output follows the number of cells in the source.
 
@@ -1897,7 +2035,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package 0.26.0 for each case in `testdata/csvwriter`. To make these files again, run `XLSX_TOOLS_PACKAGE=<path of dist/index.js of the npm checkout> node csv-writer.mjs` in `conformance`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

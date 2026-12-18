@@ -12,6 +12,7 @@ type textOutput struct {
 	destination io.Writer
 	pending     []byte
 	failed      error
+	written     int64
 }
 
 func newTextOutput(destination io.Writer) *textOutput {
@@ -29,7 +30,8 @@ func (o *textOutput) flush() error {
 	if len(o.pending) == 0 {
 		return nil
 	}
-	_, err := o.destination.Write(o.pending)
+	count, err := o.destination.Write(o.pending)
+	o.written += int64(count)
 	o.pending = o.pending[:0]
 	if err != nil {
 		o.failed = err

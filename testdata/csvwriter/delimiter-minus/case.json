@@ -1,0 +1,25 @@
+{
+  "options": {
+    "delimiter": "-"
+  },
+  "rows": [
+    [
+      {
+        "t": "number",
+        "v": -5
+      },
+      {
+        "t": "text",
+        "v": "-x"
+      },
+      {
+        "t": "text",
+        "v": "a-b"
+      }
+    ]
+  ],
+  "result": {
+    "rows": 1,
+    "bytes": 21
+  }
+}

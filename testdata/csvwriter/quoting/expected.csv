@@ -1,0 +1,9 @@
+plain,"with,comma","with ""quote""","line
+break","carriagereturn","crlf
+break"," lead","trail ",,a b
+""
+
+""
+,
+"""""","""",","
+unicode é ü 漢字 😀,tab	here,semi;colon,pipe|bar

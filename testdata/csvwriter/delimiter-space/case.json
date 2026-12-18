@@ -1,0 +1,25 @@
+{
+  "options": {
+    "delimiter": " "
+  },
+  "rows": [
+    [
+      {
+        "t": "text",
+        "v": "a b"
+      },
+      {
+        "t": "text",
+        "v": " lead"
+      },
+      {
+        "t": "number",
+        "v": 1
+      }
+    ]
+  ],
+  "result": {
+    "rows": 1,
+    "bytes": 20
+  }
+}

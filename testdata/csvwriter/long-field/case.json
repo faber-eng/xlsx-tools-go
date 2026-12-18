@@ -1,0 +1,22 @@
+{
+  "options": {
+    "bom": false
+  },
+  "rows": [
+    [
+      {
+        "t": "text",
+        "repeat": "a",
+        "count": 100000
+      },
+      {
+        "t": "text",
+        "v": "b"
+      }
+    ]
+  ],
+  "result": {
+    "rows": 1,
+    "bytes": 100004
+  }
+}

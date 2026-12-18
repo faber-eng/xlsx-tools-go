@@ -1,0 +1,14 @@
+{
+  "options": {
+    "bom": false
+  },
+  "rows": [
+    {
+      "sequence": 16384
+    }
+  ],
+  "result": {
+    "rows": 1,
+    "bytes": 87195
+  }
+}

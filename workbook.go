@@ -281,6 +281,7 @@ type workbookOptions struct {
 	maxZipBytes     int64
 	maxEntryBytes   int64
 	async           bool
+	compression     Compression
 }
 
 type workbook struct {
@@ -1077,9 +1078,9 @@ func rowHeight(cells []gridCell, limit float64, numbers *rowNumbers) float64 {
 		if cells[index].style.Wrap == WrapOff {
 			lines = 1
 		}
-		height = math.Max(height, math.Max(lineHeight, lines*lineHeight))
+		height = max(height, lineHeight, lines*lineHeight)
 	}
-	return math.Min(height, limit)
+	return min(height, limit)
 }
 
 func wrappedLineCount(text string, charactersPerLine float64) float64 {
