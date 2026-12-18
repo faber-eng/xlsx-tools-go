@@ -99,7 +99,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 
 | Feature | Write | Read | Key facts | Link |
 |---|---|---|---|---|
-| Streaming with flat memory | Yes | Yes | 1,000,000 rows: write 3.0 s, read 2.7 s, peak memory 24 MB and 15 MB (Go 1.27). The tests check that the heap stays flat. | [Performance](#performance) |
+| Streaming with flat memory | Yes | Yes | 1,000,000 rows at 1 CPU: write 4.1 s, read 3.9 s, peak memory 20 MB and 15 MB (Go 1.27). The tests check that the heap stays flat. | [Performance](#performance) |
 | Cell types | Numbers, dates, true/false: declare them in the header, or give typed values | `ValueText`, `ValueNumber`, `ValueDate`, `ValueBoolean`, `ValueEmpty` | Values are text by default. Dates before 1900-03-01 stay text. | [Numbers and dates](#numbers-and-dates) |
 | Styles from CSS | Yes | No | Background, color, font size and weight, alignment, borders, wrap, underline. 65,490 different styles in each file. | [Styles](#styles) |
 | Merged cells | Yes, from `colspan` and `rowspan` | No | 1,048,576 in each sheet. A `rowspan` continues across batches. | [Merged cells](#merged-cells) |
@@ -1620,7 +1620,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 
 ## Performance
 
-All numbers come from one run of one setup. Each program runs in a Docker container with 1 CPU or 2 CPUs, a 2 GB memory limit and no swap. Each number is the median of 5 runs. The versions are xlsx-tools-go v0.15.0, excelize v2.11.1, tealeg/xlsx v3.3.13 and Go 1.27.5.
+All numbers come from one run of one setup. Each program runs in a Docker container with 1 CPU or 2 CPUs, a 2 GB memory limit and no swap. Each number is the median of 5 runs. The versions are xlsx-tools-go v0.16.0, excelize v2.11.1, tealeg/xlsx v3.3.13 and Go 1.27.5.
 
 - "Time" is the wall time that the program reports.
 - "CPU" is the user time plus the system time of the whole container.
@@ -1635,24 +1635,30 @@ All libraries write the same rows. "Reused rows" means that the program fills th
 
 | Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| 100,000 | **xlsx-tools-go (reused rows)** | **0.45 s** | **0.45 s** | **18 MB** |
-| 100,000 | **xlsx-tools-go (new rows)** | **0.61 s** | **0.63 s** | **22 MB** |
+| 100,000 | **xlsx-tools-go, `WriteRows` (reused rows)** | **0.41 s** | **0.42 s** | **18 MB** |
+| 100,000 | **xlsx-tools-go, `WriteRows` (new rows)** | **0.59 s** | **0.60 s** | **21 MB** |
+| 100,000 | **xlsx-tools-go, `WriteValues` (reused rows)** | **0.38 s** | **0.39 s** | **16 MB** |
+| 100,000 | **xlsx-tools-go, `WriteValues` (new rows)** | **0.42 s** | **0.43 s** | **18 MB** |
 | 100,000 | excelize (StreamWriter) | 0.58 s | 0.59 s | 73 MB |
-| 100,000 | tealeg/xlsx | 4.96 s | 4.98 s | 592 MB |
-| 1,000,000 | **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **19 MB** |
-| 1,000,000 | **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **26 MB** |
-| 1,000,000 | excelize (StreamWriter) | 5.68 s | 5.70 s | 117 MB |
+| 100,000 | tealeg/xlsx | 4.75 s | 4.80 s | 597 MB |
+| 1,000,000 | **xlsx-tools-go, `WriteRows` (reused rows)** | **4.11 s** | **4.12 s** | **20 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteRows` (new rows)** | **5.96 s** | **5.96 s** | **23 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteValues` (reused rows)** | **3.40 s** | **3.41 s** | **17 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteValues` (new rows)** | **4.21 s** | **4.22 s** | **19 MB** |
+| 1,000,000 | excelize (StreamWriter) | 5.58 s | 5.60 s | 115 MB |
 | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
+
+All xlsx-tools-go rows use the default compression. At 1,000,000 rows and 1 CPU, `WriteRows` with reused rows uses 26% less CPU time than excelize (4.12 s against 5.60 s). `WriteRows` with new rows uses 6% more (5.96 s against 5.60 s). `WriteValues` uses less than excelize with new rows (4.22 s) and with reused rows (3.41 s). The peak memory of this library is 17 MB to 23 MB, against 115 MB for excelize.
 
 The writer is synchronous by default. It does all the work in the goroutine that calls it, and it starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine.
 
-With styled cells, 1,000,000 rows at 1 CPU use 4.12 s of CPU (reused rows) or 6.06 s of CPU (new rows) in this library. excelize uses 5.80 s of CPU. The peak memory of this library is 19 MB to 23 MB, against 114 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
+With styled cells, 1,000,000 rows at 1 CPU use 4.13 s of CPU (reused rows) or 5.80 s of CPU (new rows) in this library. excelize uses 5.88 s of CPU. The peak memory of this library is 20 MB to 29 MB, against 118 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
 
 #### Reuse your rows
 
 If your cells have only values, use [`WriteValues`](#write-plain-values). It takes `[][]Value`. A `Value` is smaller than a `Cell`, and the writer needs no `Row` slice. The two ways to cut garbage work together: make the `[][]Value` one time and fill it again for each batch.
 
-`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time is 4.26 s with reused rows and 5.61 s with new rows.
+`WriteRows` makes no allocation for each row after the first batches. The garbage in a large export comes from your `[]Cell` slices. A `Cell` has 344 bytes, so a new slice of 5 cells makes 1,720 bytes for each row. A batch job can make its row slices one time and fill them again for each batch. The table above shows the effect. With 1,000,000 rows at 1 CPU, the CPU time of `WriteRows` is 4.12 s with reused rows and 5.96 s with new rows (31% less). With `WriteValues` it is 3.41 s and 4.22 s (19% less).
 
 ```go
 const total = 1000000
@@ -1698,6 +1704,23 @@ if _, err := fast.Close(); err != nil {
 }
 ```
 
+These numbers are for 1,000,000 rows at 1 CPU.
+
+| Variant | Default: time | Default: CPU | `CompressionFast`: time | `CompressionFast`: CPU |
+|---|---|---|---|---|
+| `WriteRows` (reused rows) | 4.11 s | 4.12 s | 2.72 s | 2.73 s |
+| `WriteRows` (new rows) | 5.96 s | 5.96 s | 4.16 s | 4.17 s |
+| `WriteValues` (reused rows) | 3.40 s | 3.41 s | 2.43 s | 2.44 s |
+| `WriteValues` (new rows) | 4.21 s | 4.22 s | 2.94 s | 2.95 s |
+
+`CompressionFast` cuts the CPU time by 28% to 34%. The file is larger:
+
+| File | Size |
+|---|---|
+| xlsx-tools-go, default | 34.68 MB |
+| xlsx-tools-go, `CompressionFast` | 39.57 MB (14% larger) |
+| excelize | 30.13 MB |
+
 `CompressionFast` applies to all sheets. It works in `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and `Convert`, in their `Writer` options. It does not change the cells. The file is a normal zip file, and the readers of this library open it as before. Choose it when CPU time is more important than file size, for example for a file that you send once over a fast network. Keep the default for a file that you store or send over a slow link. Measure on your data: the gain depends on the text in your cells.
 
 #### CPU time with 2 CPUs
@@ -1706,14 +1729,17 @@ These numbers are for 1,000,000 rows. A second CPU does not make the work smalle
 
 | Library | 1 CPU: time | CPU | 2 CPUs: time | CPU |
 |---|---|---|---|---|
-| **xlsx-tools-go (reused rows)** | **4.28 s** | **4.26 s** | **4.78 s** | **5.19 s** |
-| **xlsx-tools-go (new rows)** | **5.60 s** | **5.61 s** | **7.10 s** | **8.83 s** |
-| **xlsx-tools-go (`Async: true`, reused rows)** | **4.09 s** | **4.10 s** | **4.47 s** | **6.50 s** |
-| excelize (StreamWriter) | 5.68 s | 5.70 s | 5.59 s | 6.04 s |
+| **xlsx-tools-go, `WriteRows` (reused rows)** | **4.11 s** | **4.12 s** | **5.20 s** | **5.58 s** |
+| **xlsx-tools-go, `WriteRows` (new rows)** | **5.96 s** | **5.96 s** | **6.65 s** | **8.23 s** |
+| **xlsx-tools-go, `WriteValues` (reused rows)** | **3.40 s** | **3.41 s** | **3.68 s** | **3.85 s** |
+| **xlsx-tools-go, `WriteValues` (new rows)** | **4.21 s** | **4.22 s** | **4.28 s** | **4.87 s** |
+| **xlsx-tools-go, `WriteRows` (`Async: true`, reused rows)** | **4.06 s** | **4.07 s** | **4.57 s** | **6.51 s** |
+| excelize (StreamWriter) | 5.58 s | 5.60 s | 5.62 s | 5.99 s |
 
-- With reused rows, the CPU time of this library is below excelize. At 1 CPU it is 4.26 s against 5.70 s. At 2 CPUs it is 5.19 s against 6.04 s.
-- With new rows, the CPU time is below excelize at 1 CPU (5.61 s against 5.70 s). At 2 CPUs it is above excelize (8.83 s against 6.04 s). Reusing rows keeps the CPU time below excelize at 2 CPUs.
-- `Async: true` at 2 CPUs uses about 25% more CPU time than the default (6.50 s against 5.19 s). It saves about 0.3 s of wall time (4.47 s against 4.78 s).
+- The default writer is not faster with 2 CPUs. A second CPU lets the garbage collector run in parallel, and the CPU time goes up. With `WriteRows` and reused rows, the time is 5.20 s against 4.11 s, and the CPU time is 5.58 s against 4.12 s.
+- With reused rows, the CPU time of this library is below excelize. `WriteRows` uses 4.12 s against 5.60 s at 1 CPU, and 5.58 s against 5.99 s at 2 CPUs. `WriteValues` uses 3.41 s and 3.85 s.
+- With `WriteRows` and new rows, the CPU time is above excelize: 5.96 s against 5.60 s at 1 CPU. At 2 CPUs it is 8.23 s against 5.99 s. With `WriteValues` and new rows, it is below excelize: 4.22 s and 4.87 s.
+- `Async: true` at 2 CPUs uses about 17% more CPU time than the default (6.51 s against 5.58 s). It saves 0.6 s of wall time in this run (4.57 s against 5.20 s). Wall times at 2 CPUs change from run to run. Measure the saving on your own hardware.
 
 Use `Async` only when both of these are true:
 
@@ -1745,29 +1771,29 @@ Time, CPU and peak memory to read all rows of a file at 1 CPU.
 
 | File | Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|---|
-| .xlsx, plain text | 100,000 | **xlsx-tools-go** | **0.37 s** | **0.37 s** | **14 MB** |
-| .xlsx, plain text | 100,000 | excelize (Rows iterator) | 4.42 s | 4.43 s | 20 MB |
-| .xlsx, plain text | 100,000 | tealeg/xlsx | 5.73 s | 5.78 s | 404 MB |
-| .xlsx, plain text | 1,000,000 | **xlsx-tools-go** | **3.82 s** | **3.83 s** | **15 MB** |
-| .xlsx, plain text | 1,000,000 | excelize (Rows iterator) | 42.4 s | 42.4 s | 21 MB |
+| .xlsx, plain text | 100,000 | **xlsx-tools-go** | **0.42 s** | **0.43 s** | **14 MB** |
+| .xlsx, plain text | 100,000 | excelize (Rows iterator) | 4.39 s | 4.40 s | 20 MB |
+| .xlsx, plain text | 100,000 | tealeg/xlsx | 5.34 s | 5.37 s | 400 MB |
+| .xlsx, plain text | 1,000,000 | **xlsx-tools-go** | **3.89 s** | **3.90 s** | **15 MB** |
+| .xlsx, plain text | 1,000,000 | excelize (Rows iterator) | 43.9 s | 43.9 s | 21 MB |
 | .xlsx, plain text | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
-| .xlsx, shared strings | 100,000 | **xlsx-tools-go** | **0.26 s** | **0.27 s** | **24 MB** |
-| .xlsx, shared strings | 100,000 | excelize (Rows iterator) | 2.62 s | 2.64 s | 144 MB |
-| .xlsx, shared strings | 100,000 | tealeg/xlsx | 4.13 s | 4.17 s | 409 MB |
-| .xlsx, shared strings | 1,000,000 | **xlsx-tools-go** | **2.77 s** | **2.79 s** | **117 MB** |
-| .xlsx, shared strings | 1,000,000 | excelize (Rows iterator) | 31.4 s | 31.4 s | 241 MB |
+| .xlsx, shared strings | 100,000 | **xlsx-tools-go** | **0.31 s** | **0.32 s** | **25 MB** |
+| .xlsx, shared strings | 100,000 | excelize (Rows iterator) | 2.88 s | 2.90 s | 145 MB |
+| .xlsx, shared strings | 100,000 | tealeg/xlsx | 4.59 s | 4.64 s | 412 MB |
+| .xlsx, shared strings | 1,000,000 | **xlsx-tools-go** | **3.20 s** | **3.21 s** | **118 MB** |
+| .xlsx, shared strings | 1,000,000 | excelize (Rows iterator) | 32.4 s | 32.4 s | 235 MB |
 | .xlsx, shared strings | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
 
-excelize `GetRows` keeps all rows in memory. For 1,000,000 rows of plain text it takes 42.7 s and 633 MB at 1 CPU. At 2 CPUs, this library reads 1,000,000 rows of plain text in 3.46 s. It uses 3.71 s of CPU and 15 MB.
+excelize `GetRows` keeps all rows in memory. For 1,000,000 rows of plain text it takes 43.7 s and 640 MB at 1 CPU. At 2 CPUs, this library reads 1,000,000 rows of plain text in 4.43 s. It uses 5.12 s of CPU and 15 MB. A second CPU does not make the read faster.
 
 #### Read .xls, HTML and SpreadsheetML files
 
 | File | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
 | .xls, 1 sheet | 65,536 | 0.16 s | 0.16 s | 9 MB |
-| .xls, 16 sheets | 1,048,576 | 2.54 s | 2.54 s | 12 MB |
-| HTML table (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
-| SpreadsheetML 2003 (text file) | 1,048,576 | 6.80 s | 6.80 s | 9 MB |
+| .xls, 16 sheets | 1,048,576 | 2.49 s | 2.51 s | 12 MB |
+| HTML table (text file) | 1,048,576 | 6.95 s | 6.95 s | 9 MB |
+| SpreadsheetML 2003 (text file) | 1,048,576 | 6.10 s | 6.10 s | 9 MB |
 
 The run has no result for an .xls file of 16 sheets with shared strings, because the input was not made.
 
@@ -1775,25 +1801,25 @@ The run has no result for an .xls file of 16 sheets with shared strings, because
 
 | Test | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| Write formulas | 100,000 | 1.09 s | 1.09 s | 16 MB |
-| Write formulas | 1,000,000 | 12.0 s | 12.0 s | 17 MB |
-| Read formulas, plain text | 100,000 | 0.54 s | 0.55 s | 9 MB |
-| Read formulas, plain text | 1,000,000 | 4.94 s | 4.94 s | 10 MB |
-| Read formulas, shared strings | 100,000 | 0.49 s | 0.50 s | 10 MB |
-| Read formulas, shared strings | 1,000,000 | 5.15 s | 5.15 s | 9 MB |
+| Write formulas | 100,000 | 1.56 s | 1.44 s | 16 MB |
+| Write formulas | 1,000,000 | 12.7 s | 12.7 s | 17 MB |
+| Read formulas, plain text | 100,000 | 0.49 s | 0.50 s | 10 MB |
+| Read formulas, plain text | 1,000,000 | 5.13 s | 5.13 s | 10 MB |
+| Read formulas, shared strings | 100,000 | 0.53 s | 0.53 s | 10 MB |
+| Read formulas, shared strings | 1,000,000 | 5.26 s | 5.27 s | 10 MB |
 
 ### Convert
 
 | Conversion | Rows | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| .xlsx to CSV | 100,000 | 0.49 s | 0.50 s | 9 MB |
-| .xlsx to CSV | 1,000,000 | 5.00 s | 4.86 s | 10 MB |
-| CSV to .xlsx | 100,000 | 0.71 s | 0.71 s | 9 MB |
-| CSV to .xlsx | 1,000,000 | 4.77 s | 4.77 s | 9 MB |
-| .xlsx to NDJSON | 100,000 | 0.51 s | 0.52 s | 10 MB |
-| .xlsx to NDJSON | 1,000,000 | 4.54 s | 4.54 s | 10 MB |
-| NDJSON to .xlsx | 100,000 | 0.55 s | 0.56 s | 9 MB |
-| NDJSON to .xlsx | 1,000,000 | 5.47 s | 5.47 s | 10 MB |
+| .xlsx to CSV | 100,000 | 0.46 s | 0.46 s | 10 MB |
+| .xlsx to CSV | 1,000,000 | 4.70 s | 4.70 s | 10 MB |
+| CSV to .xlsx | 100,000 | 0.44 s | 0.44 s | 9 MB |
+| CSV to .xlsx | 1,000,000 | 4.27 s | 4.27 s | 10 MB |
+| .xlsx to NDJSON | 100,000 | 0.44 s | 0.45 s | 10 MB |
+| .xlsx to NDJSON | 1,000,000 | 4.58 s | 4.58 s | 10 MB |
+| NDJSON to .xlsx | 100,000 | 0.56 s | 0.56 s | 9 MB |
+| NDJSON to .xlsx | 1,000,000 | 5.66 s | 5.66 s | 10 MB |
 
 The memory tests convert 200,000 rows in each of the 4 directions. The heap after a full garbage collection stays at 0.6 MB (.xlsx to CSV and JSON) and at 2.1 MB (CSV and JSON to .xlsx). The spread is less than 0.2 MB. In a test, the destination does not accept data. The source then stops at approximately 2,300 rows.
 
@@ -1803,10 +1829,10 @@ These numbers are for 1,000,000 rows at 1 CPU.
 
 | Test | Time | CPU | Peak memory |
 |---|---|---|---|
-| Without pictures | 2.28 s | 2.31 s | 82 MB |
-| With pictures | 9.96 s | 8.21 s | 86 MB |
-| Without charts | 3.89 s | 3.89 s | 15 MB |
-| With 4 charts | 4.20 s | 4.20 s | 14 MB |
+| Without pictures | 2.11 s | 2.14 s | 81 MB |
+| With pictures | 7.24 s | 7.08 s | 86 MB |
+| Without charts | 3.80 s | 3.80 s | 15 MB |
+| With 4 charts | 3.87 s | 3.88 s | 14 MB |
 
 A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. See `bench/images` and `bench/charts`.
 
