@@ -4,63 +4,17 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"golang.org/x/net/html"
 )
 
-var (
-	formTags         = []string{"input", "option", "optgroup", "select", "button", "datalist", "textarea"}
-	paragraphTag     = []string{"p"}
-	tableSectionTags = []string{"thead", "tbody"}
-	definitionTags   = []string{"dd", "dt"}
-	rubyTags         = []string{"rt", "rp"}
-	openImpliesClose = map[string][]string{
-		"tr": {"tr", "th", "td"}, "th": {"th"}, "td": {"thead", "th", "td"},
-		"body": {"head", "link", "script"}, "li": {"li"},
-		"p": paragraphTag, "h1": paragraphTag, "h2": paragraphTag, "h3": paragraphTag,
-		"h4": paragraphTag, "h5": paragraphTag, "h6": paragraphTag,
-		"select": formTags, "input": formTags, "output": formTags, "button": formTags,
-		"datalist": formTags, "textarea": formTags,
-		"option": {"option"}, "optgroup": {"optgroup", "option"},
-		"dd": definitionTags, "dt": definitionTags,
-		"address": paragraphTag, "article": paragraphTag, "aside": paragraphTag, "blockquote": paragraphTag,
-		"details": paragraphTag, "div": paragraphTag, "dl": paragraphTag, "fieldset": paragraphTag,
-		"figcaption": paragraphTag, "figure": paragraphTag, "footer": paragraphTag, "form": paragraphTag,
-		"header": paragraphTag, "hr": paragraphTag, "main": paragraphTag, "nav": paragraphTag,
-		"ol": paragraphTag, "pre": paragraphTag, "section": paragraphTag, "table": paragraphTag,
-		"ul": paragraphTag, "rt": rubyTags, "rp": rubyTags,
-		"tbody": tableSectionTags, "tfoot": tableSectionTags,
-	}
-	voidElements = map[string]bool{
-		"area": true, "base": true, "basefont": true, "br": true, "col": true, "command": true,
-		"embed": true, "frame": true, "hr": true, "img": true, "input": true, "isindex": true,
-		"keygen": true, "link": true, "meta": true, "param": true, "source": true, "track": true, "wbr": true,
-	}
-	tableStructureTags = map[string]bool{
-		"table": true, "thead": true, "tbody": true, "tfoot": true, "tr": true, "td": true, "th": true,
-	}
-	knownTagNames = internedTagNames()
-)
+const htmlBlockSize = 64 * 1024
 
-func internedTagNames() map[string]string {
-	names := make(map[string]string)
-	for name, implied := range openImpliesClose {
-		names[name] = name
-		for _, impliedName := range implied {
-			names[impliedName] = impliedName
-		}
-	}
-	for name := range voidElements {
-		names[name] = name
-	}
-	for _, name := range []string{"table", "span", "b", "i", "strong", "em", "a", "small", "u", "colgroup", "caption"} {
-		names[name] = name
-	}
-	return names
-}
+var writerAttributeTags = []string{"tr", "td", "th", "a", "img"}
+
+var tableStructureTags = map[string]bool{"table": true, "thead": true, "tbody": true, "tfoot": true, "tr": true, "td": true, "th": true}
 
 const (
 	attributeStyle uint16 = 1 << iota
@@ -150,59 +104,121 @@ func (a *tagAttributes) spanOrOne(attribute uint16, value string) int {
 	return span
 }
 
+func (a *tagAttributes) readAll(attributes *htmlAttributes) {
+	for index := 0; index < attributes.count; index++ {
+		a.read(attributes.names[index], attributes.values[index])
+	}
+}
+
 type htmlRowParser struct {
 	emit            func(Row) error
 	styles          *cssCache
-	stack           []string
-	tableDepth      int
-	structureKnown  bool
+	tracker         htmlTableTracker
 	tableCount      int
-	tag             tagAttributes
-	rowOpen         bool
+	countTables     bool
+	detectFragment  bool
+	structureKnown  bool
+	fragment        bool
+	rowAttributes   *htmlAttributes
+	inRow           bool
 	rowStyle        Style
 	onlyHeaderCells bool
 	cells           []Cell
-	cellOpen        bool
+	inCell          bool
 	cellAttributes  tagAttributes
 	cellText        []byte
 	cellTextUnits   int
-	cellTableDepth  int
 	cellLink        string
 	cellHasLink     bool
 	cellImage       tagAttributes
 	cellHasImage    bool
-	err             error
+	tag             tagAttributes
 }
 
-func parseHTMLRows(input io.Reader, styles *cssCache, emit func(Row) error) (tableCount int, err error) {
-	parser := &htmlRowParser{emit: emit, styles: styles}
-	tokenizer := html.NewTokenizer(input)
-	for parser.err == nil {
-		tokenType := tokenizer.Next()
-		switch tokenType {
-		case html.ErrorToken:
-			if tokenErr := tokenizer.Err(); !errors.Is(tokenErr, io.EOF) {
-				return parser.tableCount, tokenErr
+func newHTMLRowParser(styles *cssCache, emit func(Row) error) *htmlRowParser {
+	parser := &htmlRowParser{emit: emit, styles: styles, countTables: true}
+	parser.tracker.listener = parser
+	return parser
+}
+
+func (p *htmlRowParser) beginFragment() error {
+	p.countTables = false
+	err := p.tracker.startTag([]byte("table"), nil, 0)
+	p.countTables = true
+	p.fragment = true
+	return err
+}
+
+func writerHTMLError(err error) error {
+	var failure *ReadError
+	if !errors.As(err, &failure) {
+		return err
+	}
+	if failure.Code == CodeLimit {
+		return newWorkbookLimitError(failure.Message)
+	}
+	return err
+}
+
+func runHTMLRows(parser *htmlRowParser, input io.Reader, maxTagBytes int) (int, error) {
+	view, err := newViewDecoder(encodingUTF8)
+	if err != nil {
+		return 0, err
+	}
+	tokenizer := newHTMLTokenizer(parser, view, writerAttributeTags, 0)
+	tokenizer.maxTagBytes = maxTagBytes
+	block := make([]byte, htmlBlockSize)
+	var offset int64
+	for {
+		count, readErr := input.Read(block)
+		if count > 0 {
+			if err := tokenizer.write(block[:count]); err != nil {
+				return parser.tableCount, writerHTMLError(err)
 			}
-			parser.closeAll()
-			return parser.tableCount, parser.err
-		case html.StartTagToken, html.SelfClosingTagToken:
-			parser.openTag(parser.readTag(tokenizer))
-		case html.EndTagToken:
-			name, _ := tokenizer.TagName()
-			parser.closeTag(internTagName(name))
-		case html.TextToken:
-			if parser.cellOpen {
-				parser.appendCellText(tokenizer.Text())
+			offset += int64(count)
+		}
+		if readErr != nil {
+			if !errors.Is(readErr, io.EOF) {
+				return parser.tableCount, readErr
 			}
+			break
 		}
 	}
-	return parser.tableCount, parser.err
+	if err := tokenizer.end(); err != nil {
+		return parser.tableCount, writerHTMLError(err)
+	}
+	return parser.tableCount, writerHTMLError(parser.tracker.finish(offset))
+}
+
+func parseHTMLRows(input io.Reader, styles *cssCache, maxTagBytes int, emit func(Row) error) (int, error) {
+	parser := newHTMLRowParser(styles, emit)
+	parser.detectFragment = true
+	return runHTMLRows(parser, input, maxTagBytes)
+}
+
+func parseHTMLText(text string, styles *cssCache, emit func(Row) error) (int, error) {
+	parser := newHTMLRowParser(styles, emit)
+	var scanner tableTagScanner
+	block := make([]byte, htmlBlockSize)
+	name, found := "", false
+	for offset := 0; offset < len(text) && !found; offset += len(block) {
+		count := copy(block, text[offset:])
+		name, found = scanner.feed(block[:count], false)
+	}
+	if !found {
+		name, found = scanner.feed(nil, true)
+	}
+	if found && name != "table" {
+		if err := parser.beginFragment(); err != nil {
+			return 0, writerHTMLError(err)
+		}
+	}
+	return runHTMLRows(parser, strings.NewReader(text), math.MaxInt)
 }
 
 func collectHTMLRows(text string, styles *cssCache) ([]Row, int, error) {
 	var rows []Row
-	tableCount, err := parseHTMLRows(strings.NewReader(text), styles, func(row Row) error {
+	tableCount, err := parseHTMLText(text, styles, func(row Row) error {
 		row.Cells = slices.Clone(row.Cells)
 		rows = append(rows, row)
 		return nil
@@ -210,140 +226,132 @@ func collectHTMLRows(text string, styles *cssCache) ([]Row, int, error) {
 	return rows, tableCount, err
 }
 
-func internTagName(name []byte) string {
-	if interned, found := knownTagNames[string(name)]; found {
-		return interned
-	}
-	return string(name)
+func (p *htmlRowParser) wantsText() bool {
+	return p.inCell
 }
 
-func (p *htmlRowParser) readTag(tokenizer *html.Tokenizer) string {
-	name, hasAttributes := tokenizer.TagName()
-	p.tag = tagAttributes{}
-	for hasAttributes {
-		var key, value []byte
-		key, value, hasAttributes = tokenizer.TagAttr()
-		p.tag.read(key, value)
-	}
-	return internTagName(name)
-}
-
-func (p *htmlRowParser) openTag(name string) {
-	if !p.structureKnown && tableStructureTags[name] {
+func (p *htmlRowParser) startTag(name []byte, attributes *htmlAttributes, offset int64) error {
+	if p.detectFragment && !p.structureKnown && tableStructureTags[string(name)] {
 		p.structureKnown = true
-		if name != "table" {
-			p.tableDepth = 1
+		if string(name) != "table" {
+			if err := p.beginFragment(); err != nil {
+				return err
+			}
 		}
 	}
-	if implied, found := openImpliesClose[name]; found {
-		for len(p.stack) > 0 && slices.Contains(implied, p.stack[len(p.stack)-1]) {
-			p.popAndClose()
+	if string(name) == "tr" {
+		p.rowAttributes = attributes
+	}
+	err := p.tracker.startTag(name, attributes, offset)
+	p.rowAttributes = nil
+	if err != nil {
+		return err
+	}
+	if string(name) == "table" && p.tracker.depth == 1 {
+		p.fragment = false
+	}
+	if !p.inCell || attributes == nil || p.tracker.depth != 1 {
+		return nil
+	}
+	switch string(name) {
+	case "a":
+		if !p.cellHasLink {
+			if href, found := attributes.get("href"); found {
+				p.cellLink = string(href)
+				p.cellHasLink = true
+			}
+		}
+	case "img":
+		if !p.cellHasImage {
+			if source, found := attributes.get("src"); found && jsTrim(string(source)) != "" {
+				p.cellImage = tagAttributes{}
+				p.cellImage.readAll(attributes)
+				p.cellHasImage = true
+			}
 		}
 	}
-	if !voidElements[name] {
-		p.stack = append(p.stack, name)
-	}
-	p.handleOpen(name)
+	return nil
 }
 
-func (p *htmlRowParser) popAndClose() {
-	top := p.stack[len(p.stack)-1]
-	p.stack = p.stack[:len(p.stack)-1]
-	p.handleClose(top)
+func (p *htmlRowParser) endTag(name []byte, offset, endOffset int64) error {
+	if p.fragment && p.tracker.depth == 1 && string(name) == "table" {
+		return nil
+	}
+	return p.tracker.endTag(name, endOffset)
 }
 
-func (p *htmlRowParser) lastOpenIndex(name string) int {
-	for index := len(p.stack) - 1; index >= 0; index-- {
-		if p.stack[index] == name {
-			return index
-		}
-	}
-	return -1
+func (p *htmlRowParser) text(text []byte) error {
+	p.appendCellText(text)
+	return nil
 }
 
-func (p *htmlRowParser) closeTag(name string) {
-	if voidElements[name] {
-		return
-	}
-	position := p.lastOpenIndex(name)
-	if position < 0 {
-		return
-	}
-	for len(p.stack) > position {
-		p.popAndClose()
-	}
+func (p *htmlRowParser) styleText([]byte) error {
+	return nil
 }
 
-func (p *htmlRowParser) closeAll() {
-	for len(p.stack) > 0 {
-		p.popAndClose()
+func (p *htmlRowParser) tableOpen(depth int, offset int64) error {
+	if depth == 1 && p.countTables {
+		p.tableCount++
 	}
+	return nil
 }
 
-func (p *htmlRowParser) handleOpen(name string) {
-	if name == "table" {
-		p.tableDepth++
-		if p.tableDepth == 1 {
-			p.tableCount++
-		}
-		return
+func (p *htmlRowParser) tableClose(depth int, endOffset int64) error {
+	return nil
+}
+
+func (p *htmlRowParser) rowOpen(depth int) error {
+	if depth != 1 {
+		return nil
 	}
-	if name == "a" && p.cellOpen && p.tableDepth == p.cellTableDepth {
-		if !p.cellHasLink && p.tag.has(attributeHref) {
-			p.cellLink = p.tag.href
-			p.cellHasLink = true
-		}
-		return
-	}
-	if name == "img" && p.cellOpen && p.tableDepth == p.cellTableDepth {
-		if !p.cellHasImage && p.tag.has(attributeSrc) && jsTrim(p.tag.src) != "" {
-			p.cellImage = p.tag
-			p.cellHasImage = true
-		}
-		return
-	}
-	if p.tableDepth != 1 || p.cellOpen {
-		return
-	}
-	switch {
-	case name == "tr":
-		p.rowOpen = true
+	p.inRow = true
+	p.rowStyle = Style{}
+	if attributes := p.rowAttributes; attributes != nil {
+		p.tag = tagAttributes{}
+		p.tag.readAll(attributes)
 		p.rowStyle = p.styles.parse(p.tag.style, p.tag.class)
-		p.onlyHeaderCells = true
-		p.cells = p.cells[:0]
-	case (name == "td" || name == "th") && p.rowOpen:
-		p.cellOpen = true
-		p.cellAttributes = p.tag
-		p.cellText = p.cellText[:0]
-		p.cellTextUnits = 0
-		p.cellLink = ""
-		p.cellHasLink = false
-		p.cellImage = tagAttributes{}
-		p.cellHasImage = false
-		if name == "td" {
-			p.onlyHeaderCells = false
-		}
-		p.cellTableDepth = p.tableDepth
 	}
+	p.onlyHeaderCells = true
+	p.cells = p.cells[:0]
+	return nil
 }
 
-func (p *htmlRowParser) handleClose(name string) {
-	if p.err != nil {
-		return
+func (p *htmlRowParser) rowClose(depth int) error {
+	if depth != 1 || !p.inRow {
+		return nil
 	}
-	if name == "table" {
-		p.tableDepth--
-		return
+	p.inRow = false
+	err := p.emit(Row{Cells: p.cells, Header: p.onlyHeaderCells && len(p.cells) > 0})
+	p.cells = p.cells[:0]
+	return err
+}
+
+func (p *htmlRowParser) cellOpen(depth int, name []byte, attributes *htmlAttributes) error {
+	if depth != 1 || string(name) == "caption" || attributes == nil || !p.inRow {
+		return nil
 	}
-	switch {
-	case (name == "td" || name == "th") && p.cellOpen && p.tableDepth == p.cellTableDepth:
-		p.cells = append(p.cells, p.toCell())
-		p.cellOpen = false
-	case name == "tr" && p.rowOpen && !p.cellOpen && p.tableDepth == 1:
-		p.rowOpen = false
-		p.err = p.emit(Row{Cells: p.cells, Header: p.onlyHeaderCells && len(p.cells) > 0})
-		p.cells = p.cells[:0]
+	if string(name) == "td" {
+		p.onlyHeaderCells = false
 	}
+	p.inCell = true
+	p.cellAttributes = tagAttributes{}
+	p.cellAttributes.readAll(attributes)
+	p.cellText = p.cellText[:0]
+	p.cellTextUnits = 0
+	p.cellLink = ""
+	p.cellHasLink = false
+	p.cellImage = tagAttributes{}
+	p.cellHasImage = false
+	return nil
+}
+
+func (p *htmlRowParser) cellClose(depth int) error {
+	if depth != 1 || !p.inCell || !p.inRow {
+		return nil
+	}
+	p.inCell = false
+	p.cells = append(p.cells, p.toCell())
+	return nil
 }
 
 func (p *htmlRowParser) appendCellText(text []byte) {

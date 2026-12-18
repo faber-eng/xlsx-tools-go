@@ -135,6 +135,9 @@ func FuzzTextWorkbook(f *testing.F) {
 	}
 	f.Add([]byte("<table><tr><td>1</td><td rowspan=3 colspan=999999>2</td></tr></table>"), uint8(0))
 	f.Add([]byte("a\tb\n1\t2\n"), uint8(0))
+	for _, seed := range htmlFuzzSeeds {
+		f.Add([]byte(seed), uint8(0))
+	}
 	f.Add(append([]byte{0xff, 0xfe}, []byte("<\x00t\x00a\x00b\x00l\x00e\x00>\x00")...), uint8(0))
 	encoded, choices := encodedFuzzSeeds()
 	for index, seed := range encoded {
@@ -149,7 +152,7 @@ func FuzzTextWorkbook(f *testing.F) {
 }
 
 var textMutationInserts = []string{
-	"<table>", "</table>", "<td colspan=999999 rowspan=999999>", "<tr>", "<!--", "<script>", "<style>", "<![CDATA[", "&#xD800;", "&#0;", "&amp",
+	"<table>", "</table>", "<td colspan=999999 rowspan=999999>", "<tr>", "<!--", "<script>", "<style>", "<![CDATA[", "&#xD800;", "&#0;", "&amp", "&ge;", "&notit;", "&NotNestedGreaterGreater;", "&copy2", "&#169", "&#x41", "&#X41;", "&#128", "&#" + strings.Repeat("0", 31), "&Amp;", "<", "&",
 	`<Row ss:Index="1048576">`, `<Cell ss:Index="16384">`, `<Worksheet ss:Name="x">`, `<!DOCTYPE x [<!ENTITY a "b">]>`, "\x00",
 	"\xff\xfe", "\xfe\xff", `<meta charset=windows-1252>`, `<meta charset=utf-16>`, `<meta charset=shift_jis>`, `<meta charset=gb18030>`, `<meta charset=euc-jp>`, "\x81\x30\x81", "\x8f\xb0", "\x93", "\xa4\xa4", `<?xml version="1.0" encoding="big5"?>`, "\t", "\"", "&#xD83D;&#xDE00;", "\xc0\x80", "\xe2\x82",
 }

@@ -332,12 +332,16 @@ func (w *Writer) writeHeaderRows(rows []Row) error {
 }
 
 func (w *Writer) WriteChunk(htmlRows string) error {
-	return w.WriteHTML(strings.NewReader(htmlRows))
+	w.dataWritten = true
+	if _, err := parseHTMLText(htmlRows, w.styles, w.addRow); err != nil {
+		return w.fail(err)
+	}
+	return w.afterRows()
 }
 
 func (w *Writer) WriteHTML(input io.Reader) error {
 	w.dataWritten = true
-	if _, err := parseHTMLRows(input, w.styles, w.addRow); err != nil {
+	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.addRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()
