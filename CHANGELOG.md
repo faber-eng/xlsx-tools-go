@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.17.0 (2026-12-19)
+
+This version follows the HTML changes of `@faber-eng/xlsx-tools` 0.27.0.
+
+### Changed
+
+- The reader and the writer decode more references. They know the 2,231 names of the WHATWG HTML Standard (before: 143 names), so `&le;`, `&ge;`, `&ne;`, `&infin;`, `&alpha;`, `&check;`, `&rArr;` and `&hearts;` are now characters and not text. Names are case sensitive. The 106 legacy names work without a semicolon (`&amp`, `&copy`, `&AMP`). If a name has no match, the reader uses the longest legacy name in front of it (`&notit;` gives `¬it;`). In an attribute value, a legacy name without a semicolon stays as text when a letter, a digit or `=` follows it. A numeric reference works without a semicolon (`&#169`, `&#x41`). `&#0;`, a surrogate and a value above U+10FFFF give U+FFFD. The values 128 to 159 are windows-1252 characters. A file can have the text `&amp` or `&#169` and mean it as text. Now it gives `&` or `©`. Write `&amp;amp` for the text `&amp`. The SpreadsheetML reader is the same as before.
+- The tokenizer holds back 33 bytes at the end of a block. A reference on the border of two blocks gives the same text as a reference inside one block. A `<` at the end of the input is text. Before, the reader and the writer dropped it.
+- The HTML input of the writer (`Convert`, `WriteHeader`, `WriteChunk` and `WriteHTML`) uses the same tokenizer and the same table rules as the HTML reader. The output is the same for well-formed tables. These cases are different:
+  - A `td` or `th` that follows an unclosed inline element (`<td><b>a<td>b`) starts a new cell. Before, the text of both cells joined.
+  - A `table` after a closed row of a table, with no cell between them, is a sibling table, and the writer writes its rows. Before, the writer dropped its rows.
+  - A `td` or `th` outside a `tr` makes a row, also in a fragment that has no `table` tag.
+  - The text of `script`, `style`, `textarea`, `title`, `xmp`, `iframe`, `noembed`, `noframes` and `noscript` elements is not cell text.
+  - Input that ends inside a comment, a declaration, one of these elements, a `plaintext` element or a quoted attribute value is an error. It is a `*ReadError` with `CodeBadXML`, and the message says `The HTML file ends inside`. Before, the writer gave no error, and rows in the rest of the input could be lost. Close the element or the comment, or remove the cut-off end of the input.
+  - A tag with more than 256 attributes, and tables nested more than 16 levels deep, give a `*WorkbookLimitError`. A stray closing `table` tag does not end a fragment.
+  - `WriteHTML` limits a tag to 1,048,576 bytes and returns a `*WorkbookLimitError` past it. `Convert`, `WriteHeader` and `WriteChunk` have no limit for a tag, as in the npm package.
+- The library has no dependency now. It does not use `golang.org/x/net` any more. The program `cmd/xlsx-tools` is smaller.
+- `WriteHTML` gives the tag limit in bytes, and not in characters, in its message. An `img` tag has a larger limit: the base64 size of `MaxImageBytes` plus 1,048,576 bytes. Before, a `data:` image of more than about 768 KiB caused a limit error in `WriteHTML`, but not in `WriteChunk`.
+- The writer HTML input fails at the 16,385th cell of a row. Before, it kept all cells of the row until `</tr>`, and a row of 10,000,000 `<td>` tags used 8.5 GB. The error is the same column limit error as before.
+- The conformance tests use the npm package 0.27.0. The expected files of the reader, the conversions, the .xls files, the decoders and the formulas did not change. The only exception is the file of `ok-html-entities`.
+
+### Fixed
+
+- The search for the first table tag of an HTML string (`Convert`, `WriteHeader`, `WriteChunk`) took quadratic time for a long run of letters after a `<`. A run of 61 MB took 23 s and 421 MB. It now takes 0.2 s and no extra memory.
+
+### Added
+
+- `tools/genhtmlentities` makes `htmlentitytable.go` from `encoding-tables/html-entities.bin` of the npm package. It checks the SHA-256 of the file and the counts of the names. The table loads at the first use. The notice of the WHATWG HTML Standard is in `THIRD_PARTY_NOTICES.md`.
+- 78 conformance cases for the HTML input of the writer (`conformance/html-cases.mjs`), and 22 fixtures for the HTML reader. They cover the new names, the legacy names, the attribute rule and numeric references without a semicolon. They also cover a reference between two blocks, a `<` at the end of the input, unclosed constructs and the table rules above.
+- `FuzzWriterHTML` checks that the rows of a reader do not depend on the size of the blocks that it returns. `FuzzTextWorkbook` has seeds with the new references.
+
 ## 0.16.0 (2026-12-18)
 
 ### Added

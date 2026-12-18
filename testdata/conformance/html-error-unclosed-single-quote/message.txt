@@ -1,0 +1,1 @@
+The HTML file ends inside an attribute value of a <td> tag that has no closing quote. The reader does not drop the rest of the file in silence.

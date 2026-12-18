@@ -1,0 +1,823 @@
+[
+ {
+  "name": "html-entities-whatwg",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&ge; &le; &ne; &infin; &alpha; &check; &rArr; &hearts;</td><td>&NotNestedGreaterGreater; &NotEqualTilde; &ThickSpace; &fjlig;</td><td>&Aacute; &aacute; &AMP; &LT; &GT; &QUOT; &COPY; &REG;</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-unknown-and-case",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&Amp; &Lt; &ALPHA; &gE; &notanentity; &unknown; &; &a; &1;</td><td>&amp;amp; &amp;lt; &#38;amp;</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-legacy-without-semicolon",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&notit; &amp &copy2 &copy &AMP &COPY &lt &gt &quot</td><td>&Aacute &frac12x &eacute! &nbsp&nbsp &para= &notin; &notin</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-legacy-longest-prefix",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&notanentity</td><td>&notit</td><td>&noti;</td><td>&not</td><td>&nots</td><td>&ampere</td><td>&ltx &gtx &quotx</td><td>&ordmx &micro1 &shyx</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-attribute-rule",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td data-value=\"&notit; &amp=1 &copy1 &copy; &amp &amp. &amp; &AMP= &lt2 &lt-\">a</td><td data-value=\"&notin &notin; &not= &not &not! &para &para2\">b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-text-and-attribute-differ",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td data-value=\"x&copy=y\">a</td><td>x&copy=y</td><td data-value=\"x&copy y\">b</td><td>x&copy y</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-numeric-without-semicolon",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&#169 &#x41 &#X41; &#65;&#66 &#169x &#x41g &#xAbc &#x1F600 &#128512</td><td>&#128 &#159 &#150 &#129 &#141 &#160 &#127</td><td>&#0 &#x0; &#xD800 &#xDFFF; &#55357 &#x110000 &#1114112; &#4294967296 &#x10FFFF</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-numeric-digit-cap",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&#0000000000000000000000000000065;</td><td>&#00000000000000000000000000000065;</td><td>&#000000000000000000000000000000065;</td><td>&#0000000000000000000000000000000065;</td><td>&#x0000000000000000000000000000041;</td><td>&#x00000000000000000000000000000041;</td><td>&#x000000000000000000000000000000041;</td><td>&#9999999999999999999999999999999 &#99999999999999999999999999999999</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-numeric-bad",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&#; &#x; &# &#x &#xg &#a &#-1; &#+1; & &&amp; &#&#65; &</td><td>&name &n; &n&amp; a&b c&d; &#65 ;</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-name-length-cap",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>&aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &notitaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-in-raw-text-and-comments",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<script>&ge;</script>b<style>&ge;</style>c<!-- &ge; -->d<textarea>&ge;</textarea>e&ge;</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-in-link-and-list",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td data-list=\"a&amp;b, &ge;c, &notit; d\" data-type=\"string\">x</td><td><a href=\"http://x/?a=1&copy=2&amp;b=3&copy;\">link &copy;</a></td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-chunk-split-reference",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a&am"
+   },
+   {
+    "call": "chunk",
+    "html": "p;b</td></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>&#16"
+   },
+   {
+    "call": "chunk",
+    "html": "9</td><td>&notit</td></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>x &"
+   }
+  ]
+ },
+ {
+  "name": "html-entities-chunk-ends-in-reference",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a &amp"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>&#x41"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>&notit;"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>&ge"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>&ge;"
+   }
+  ]
+ },
+ {
+  "name": "html-lone-less-than-at-end",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><"
+   }
+  ]
+ },
+ {
+  "name": "html-lone-less-than-in-cell-at-end",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<"
+   }
+  ]
+ },
+ {
+  "name": "html-lone-less-than-chunk-end",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a<"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>b < c<"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>1<"
+   }
+  ]
+ },
+ {
+  "name": "html-less-than-before-non-letter",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>1 < 2</td><td>a<3</td><td>b<>c</td><td>x</ y</td><td><1></td><td><!</td><td><?x</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-td-after-unclosed-inline",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td><b>a<td>b<td><i>c<td>d</table>"
+   }
+  ]
+ },
+ {
+  "name": "html-td-after-unclosed-inline-rows",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td><b>a<td><span>b<tr><td><u>c<td>d</table>"
+   }
+  ]
+ },
+ {
+  "name": "html-table-after-closed-row-is-sibling",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr><table><tr><td>b</td></tr></table></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-table-in-cell-is-nested",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<table><tr><td>inner</td></tr></table>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-table-after-open-row-without-cell",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><table><tr><td>b</td></tr></table></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-td-outside-row-fragment",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<td>a</td><td>b</td>"
+   },
+   {
+    "call": "chunk",
+    "html": "<td>c</td><tr><td>d</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "html-th-outside-row-fragment",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<th>a</th><th>b</th><td>c"
+   }
+  ]
+ },
+ {
+  "name": "html-td-fragment-with-table-later",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<td>a</td><table><tr><td>b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-tr-fragment",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr><tr><td>b</td></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>c</td><td>d</td>"
+   }
+  ]
+ },
+ {
+  "name": "html-thead-fragment",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<thead><tr><th>h</th></tr></thead><tbody><tr><td>1</td></tr></tbody>"
+   }
+  ]
+ },
+ {
+  "name": "html-fragment-stray-table-end",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr></table><tr><td>b</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "html-fragment-first-tag-in-comment",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<!-- <td>x</td> --><tr><td>a</td></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<!-- <table> --><td>b</td>"
+   }
+  ]
+ },
+ {
+  "name": "html-fragment-first-tag-case-and-space",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<TD>a</TD>"
+   },
+   {
+    "call": "chunk",
+    "html": "<Tr\n><tD\t>b</tD></tR>"
+   }
+  ]
+ },
+ {
+  "name": "html-fragment-first-tag-no-terminator",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tdx>a</tdx><td>b</td>"
+   },
+   {
+    "call": "chunk",
+    "html": "<td/>c<td>d</td>"
+   }
+  ]
+ },
+ {
+  "name": "html-fragment-in-script-before-first-tag",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<script>\"<td>\"</script><tr><td>a</td></tr>"
+   }
+  ]
+ },
+ {
+  "name": "html-sections-and-unclosed-cells",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><caption>cap</caption><thead><tr><th>h1<th>h2<tbody><tr><td>1<td>2<tfoot><tr><td>f</table>"
+   }
+  ]
+ },
+ {
+  "name": "html-two-tables-one-sheet",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><p>x</p><table><tr><td>b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-script-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<script>hidden <td>no</td> &amp;</script>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-style-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<style>hidden <td>no</td> &amp;</style>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-textarea-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<textarea>hidden <td>no</td> &amp;</textarea>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-title-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<title>hidden <td>no</td> &amp;</title>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-xmp-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<xmp>hidden <td>no</td> &amp;</xmp>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-iframe-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<iframe>hidden <td>no</td> &amp;</iframe>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-noembed-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<noembed>hidden <td>no</td> &amp;</noembed>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-noframes-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<noframes>hidden <td>no</td> &amp;</noframes>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-noscript-is-not-cell-text",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<noscript>hidden <td>no</td> &amp;</noscript>b</td><td>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-name-case-and-close-space",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<SCRIPT>x</SCRIPT >b<Title>t</TITLE\n>c</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-lookalike-close",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<script>x</scripts>y</script>b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-raw-text-outside-cell",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr><script>var x = \"<tr><td>no</td></tr>\"</script><tr><td>b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-comment",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><!-- never closed"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-comment-in-cell",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<!-- x</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-declaration",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><!DOCTYPE x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-question-mark",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><?php x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-quote",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td title=\"never closed>a</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-single-quote",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td title='never closed>a</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-plaintext",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><plaintext>rest"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-plaintext-in-cell",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<plaintext>rest</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-script",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><script>var x = 1"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-style",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><style>td{}"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-textarea",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a<textarea>x</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-title",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<title>x<table><tr><td>a</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-xmp",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><xmp>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-iframe",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><iframe>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-noembed",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><noembed>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-noframes",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><noframes>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-noscript",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><noscript>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-script-close-prefix",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><script>x</scrip"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-chunk-comment",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr>"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>b</td></tr><!-- x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-chunk-script",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr><script>x"
+   }
+  ]
+ },
+ {
+  "name": "html-error-unclosed-header-quote",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "header",
+    "html": "<tr><th title=\"x>a</th></tr>"
+   }
+  ]
+ },
+ {
+  "name": "html-unclosed-tag-is-dropped",
+  "steps": [
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr><tr><td>b</td></tr><td"
+   },
+   {
+    "call": "chunk",
+    "html": "<tr><td>a</td></tr><div class=x"
+   }
+  ]
+ },
+ {
+  "name": "html-comment-dashes-close-at-once",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr></table><!-->"
+   }
+  ]
+ },
+ {
+  "name": "html-closed-constructs-are-fine",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>a</td></tr><!-- c --><!DOCTYPE x><script>x</script><style>y</style><textarea>t</textarea><tr><td>b</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-tables-nested-17",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td>x</td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-tables-nested-16",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td><table><tr><td>x</td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table></td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-error-257-attributes",
+  "error": "Error",
+  "checkMessage": true,
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td a0=1 a1=1 a2=1 a3=1 a4=1 a5=1 a6=1 a7=1 a8=1 a9=1 a10=1 a11=1 a12=1 a13=1 a14=1 a15=1 a16=1 a17=1 a18=1 a19=1 a20=1 a21=1 a22=1 a23=1 a24=1 a25=1 a26=1 a27=1 a28=1 a29=1 a30=1 a31=1 a32=1 a33=1 a34=1 a35=1 a36=1 a37=1 a38=1 a39=1 a40=1 a41=1 a42=1 a43=1 a44=1 a45=1 a46=1 a47=1 a48=1 a49=1 a50=1 a51=1 a52=1 a53=1 a54=1 a55=1 a56=1 a57=1 a58=1 a59=1 a60=1 a61=1 a62=1 a63=1 a64=1 a65=1 a66=1 a67=1 a68=1 a69=1 a70=1 a71=1 a72=1 a73=1 a74=1 a75=1 a76=1 a77=1 a78=1 a79=1 a80=1 a81=1 a82=1 a83=1 a84=1 a85=1 a86=1 a87=1 a88=1 a89=1 a90=1 a91=1 a92=1 a93=1 a94=1 a95=1 a96=1 a97=1 a98=1 a99=1 a100=1 a101=1 a102=1 a103=1 a104=1 a105=1 a106=1 a107=1 a108=1 a109=1 a110=1 a111=1 a112=1 a113=1 a114=1 a115=1 a116=1 a117=1 a118=1 a119=1 a120=1 a121=1 a122=1 a123=1 a124=1 a125=1 a126=1 a127=1 a128=1 a129=1 a130=1 a131=1 a132=1 a133=1 a134=1 a135=1 a136=1 a137=1 a138=1 a139=1 a140=1 a141=1 a142=1 a143=1 a144=1 a145=1 a146=1 a147=1 a148=1 a149=1 a150=1 a151=1 a152=1 a153=1 a154=1 a155=1 a156=1 a157=1 a158=1 a159=1 a160=1 a161=1 a162=1 a163=1 a164=1 a165=1 a166=1 a167=1 a168=1 a169=1 a170=1 a171=1 a172=1 a173=1 a174=1 a175=1 a176=1 a177=1 a178=1 a179=1 a180=1 a181=1 a182=1 a183=1 a184=1 a185=1 a186=1 a187=1 a188=1 a189=1 a190=1 a191=1 a192=1 a193=1 a194=1 a195=1 a196=1 a197=1 a198=1 a199=1 a200=1 a201=1 a202=1 a203=1 a204=1 a205=1 a206=1 a207=1 a208=1 a209=1 a210=1 a211=1 a212=1 a213=1 a214=1 a215=1 a216=1 a217=1 a218=1 a219=1 a220=1 a221=1 a222=1 a223=1 a224=1 a225=1 a226=1 a227=1 a228=1 a229=1 a230=1 a231=1 a232=1 a233=1 a234=1 a235=1 a236=1 a237=1 a238=1 a239=1 a240=1 a241=1 a242=1 a243=1 a244=1 a245=1 a246=1 a247=1 a248=1 a249=1 a250=1 a251=1 a252=1 a253=1 a254=1 a255=1 a256=1>a</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-256-attributes",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td a0=1 a1=1 a2=1 a3=1 a4=1 a5=1 a6=1 a7=1 a8=1 a9=1 a10=1 a11=1 a12=1 a13=1 a14=1 a15=1 a16=1 a17=1 a18=1 a19=1 a20=1 a21=1 a22=1 a23=1 a24=1 a25=1 a26=1 a27=1 a28=1 a29=1 a30=1 a31=1 a32=1 a33=1 a34=1 a35=1 a36=1 a37=1 a38=1 a39=1 a40=1 a41=1 a42=1 a43=1 a44=1 a45=1 a46=1 a47=1 a48=1 a49=1 a50=1 a51=1 a52=1 a53=1 a54=1 a55=1 a56=1 a57=1 a58=1 a59=1 a60=1 a61=1 a62=1 a63=1 a64=1 a65=1 a66=1 a67=1 a68=1 a69=1 a70=1 a71=1 a72=1 a73=1 a74=1 a75=1 a76=1 a77=1 a78=1 a79=1 a80=1 a81=1 a82=1 a83=1 a84=1 a85=1 a86=1 a87=1 a88=1 a89=1 a90=1 a91=1 a92=1 a93=1 a94=1 a95=1 a96=1 a97=1 a98=1 a99=1 a100=1 a101=1 a102=1 a103=1 a104=1 a105=1 a106=1 a107=1 a108=1 a109=1 a110=1 a111=1 a112=1 a113=1 a114=1 a115=1 a116=1 a117=1 a118=1 a119=1 a120=1 a121=1 a122=1 a123=1 a124=1 a125=1 a126=1 a127=1 a128=1 a129=1 a130=1 a131=1 a132=1 a133=1 a134=1 a135=1 a136=1 a137=1 a138=1 a139=1 a140=1 a141=1 a142=1 a143=1 a144=1 a145=1 a146=1 a147=1 a148=1 a149=1 a150=1 a151=1 a152=1 a153=1 a154=1 a155=1 a156=1 a157=1 a158=1 a159=1 a160=1 a161=1 a162=1 a163=1 a164=1 a165=1 a166=1 a167=1 a168=1 a169=1 a170=1 a171=1 a172=1 a173=1 a174=1 a175=1 a176=1 a177=1 a178=1 a179=1 a180=1 a181=1 a182=1 a183=1 a184=1 a185=1 a186=1 a187=1 a188=1 a189=1 a190=1 a191=1 a192=1 a193=1 a194=1 a195=1 a196=1 a197=1 a198=1 a199=1 a200=1 a201=1 a202=1 a203=1 a204=1 a205=1 a206=1 a207=1 a208=1 a209=1 a210=1 a211=1 a212=1 a213=1 a214=1 a215=1 a216=1 a217=1 a218=1 a219=1 a220=1 a221=1 a222=1 a223=1 a224=1 a225=1 a226=1 a227=1 a228=1 a229=1 a230=1 a231=1 a232=1 a233=1 a234=1 a235=1 a236=1 a237=1 a238=1 a239=1 a240=1 a241=1 a242=1 a243=1 a244=1 a245=1 a246=1 a247=1 a248=1 a249=1 a250=1 a251=1 a252=1 a253=1 a254=1 a255=1>a</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-tag-over-1-mib-is-fine-in-the-writer",
+  "steps": [
+   {
+    "call": "chunk",
+    "htmlRepeat": {
+     "before": "<tr><td title=\"",
+     "repeat": "x",
+     "times": 2097152,
+     "after": "\">a</td></tr>"
+    }
+   }
+  ]
+ },
+ {
+  "name": "html-17-sibling-tables",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table><table><tr><td>1</td></tr></table>"
+   }
+  ]
+ },
+ {
+  "name": "html-duplicate-attributes-first-wins",
+  "steps": [
+   {
+    "call": "convert",
+    "html": "<table><tr><td data-value=\"first\" data-value=\"second\" colspan=2 colspan=3>a</td><td data-type=\"number\" data-type=\"string\">12</td></tr></table>"
+   }
+  ]
+ }
+]

@@ -132,19 +132,12 @@ func TestReadmeGoSamplesCompile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goSum, err := os.ReadFile("go.sum")
-	if err != nil {
-		t.Fatal(err)
-	}
 	module := string(goMod)
 	module = strings.Replace(module, "module github.com/faber-eng/xlsx-tools-go", "module readmesamples", 1)
 	module += "\nrequire github.com/faber-eng/xlsx-tools-go v0.0.0\n\nreplace github.com/faber-eng/xlsx-tools-go => " + strconv.Quote(filepath.ToSlash(root)) + "\n"
 
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(module), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "go.sum"), goSum, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	written := 0

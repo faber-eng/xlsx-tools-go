@@ -100,7 +100,7 @@ func lowerASCIIInto(destination, source []byte) []byte {
 }
 
 func referenceTailLength(buffer []byte, end, start int) int {
-	from := max(start, end-maxHTMLReferenceBytes)
+	from := max(start, end-maxHTMLReferenceBytes-1)
 	ampersand := bytes.LastIndexByte(buffer[from:end], '&')
 	if ampersand < 0 {
 		return 0
@@ -113,30 +113,32 @@ func referenceTailLength(buffer []byte, end, start int) int {
 }
 
 type htmlTokenizer struct {
-	handler       htmlHandler
-	view          viewDecoder
-	attributeTags map[string]struct{}
-	pending       []byte
-	joined        []byte
-	bufferOffset  int64
-	blocked       bool
-	mode          int
-	tagNameText   []byte
-	tagStart      int64
-	tagState      int
-	tagQuote      byte
-	tagCollect    bool
-	tagText       []byte
-	rawName       string
-	endName       []byte
-	endStart      int64
-	styleBuffer   []byte
-	styleBytes    int
-	styleDropped  bool
-	nameScratch   []byte
-	decoded       []byte
-	referenced    []byte
-	attributes    htmlAttributes
+	handler          htmlHandler
+	view             viewDecoder
+	attributeTags    map[string]struct{}
+	pending          []byte
+	joined           []byte
+	bufferOffset     int64
+	blocked          bool
+	mode             int
+	tagNameText      []byte
+	tagStart         int64
+	tagState         int
+	tagQuote         byte
+	tagCollect       bool
+	tagText          []byte
+	rawName          string
+	endName          []byte
+	endStart         int64
+	styleBuffer      []byte
+	styleBytes       int
+	styleDropped     bool
+	nameScratch      []byte
+	decoded          []byte
+	referenced       []byte
+	attributes       htmlAttributes
+	maxTagBytes      int
+	maxImageTagBytes int
 }
 
 func newHTMLTokenizer(handler htmlHandler, view viewDecoder, attributeTags []string, baseOffset int64) *htmlTokenizer {
@@ -144,7 +146,7 @@ func newHTMLTokenizer(handler htmlHandler, view viewDecoder, attributeTags []str
 	for _, name := range attributeTags {
 		tags[name] = struct{}{}
 	}
-	return &htmlTokenizer{handler: handler, view: view, attributeTags: tags, bufferOffset: baseOffset}
+	return &htmlTokenizer{handler: handler, view: view, attributeTags: tags, bufferOffset: baseOffset, maxTagBytes: maxHTMLTagBytes, maxImageTagBytes: maxHTMLTagBytes}
 }
 
 func (t *htmlTokenizer) write(block []byte) error {
@@ -160,7 +162,7 @@ func (t *htmlTokenizer) end() error {
 	if unclosed := t.unclosedConstruct(); unclosed != "" {
 		return readError(CodeBadXML, fmt.Sprintf("The HTML file ends inside %s. The reader does not drop the rest of the file in silence.", unclosed))
 	}
-	if t.mode == htmlModeText && len(t.pending) > 0 && t.pending[0] != '<' && t.handler.wantsText() {
+	if t.mode == htmlModeText && len(t.pending) > 0 && (t.pending[0] != '<' || len(t.pending) == 1) && t.handler.wantsText() {
 		if err := t.emitText(t.pending); err != nil {
 			return err
 		}
@@ -376,8 +378,12 @@ func (t *htmlTokenizer) scanTag(buffer []byte, position int) (int, error) {
 	}
 	if t.tagCollect {
 		t.tagText = append(t.tagText, buffer[position:index]...)
-		if len(t.tagText) > maxHTMLTagBytes {
-			return position, readError(CodeLimit, fmt.Sprintf("An HTML <%s> tag is longer than %d characters.", t.tagNameText, maxHTMLTagBytes))
+		limit := t.maxTagBytes
+		if string(t.tagNameText) == "img" {
+			limit = t.maxImageTagBytes
+		}
+		if len(t.tagText) > limit {
+			return position, readError(CodeLimit, fmt.Sprintf("An HTML <%s> tag is longer than %d bytes.", t.tagNameText, limit))
 		}
 	}
 	if !done {
@@ -515,17 +521,17 @@ func (t *htmlTokenizer) flushStyle() error {
 }
 
 func (t *htmlTokenizer) emitText(raw []byte) error {
-	return t.handler.text(t.decode(raw))
+	return t.handler.text(t.decode(raw, false))
 }
 
-func (t *htmlTokenizer) decode(raw []byte) []byte {
+func (t *htmlTokenizer) decode(raw []byte, inAttribute bool) []byte {
 	text := raw
 	if hasHighByte(raw) {
 		t.decoded = t.view.appendTo(t.decoded[:0], raw)
 		text = t.decoded
 	}
 	if bytes.IndexByte(text, '&') >= 0 {
-		text = resolveReferences(&t.referenced, text)
+		text = resolveReferences(&t.referenced, text, inAttribute)
 	}
 	if bytes.IndexByte(text, 0) >= 0 {
 		text = replaceNUL(text)
@@ -589,7 +595,7 @@ func (t *htmlTokenizer) parseAttributes(text []byte) (*htmlAttributes, error) {
 		if attributes.count >= maxHTMLAttributes {
 			return nil, readError(CodeLimit, fmt.Sprintf("An HTML <%s> tag has more than %d attributes.", t.tagNameText, maxHTMLAttributes))
 		}
-		decoded := t.decode(value)
+		decoded := t.decode(value, true)
 		valueArena := len(attributes.arena)
 		attributes.arena = append(attributes.arena, decoded...)
 		attributes.add(nil, nil)
@@ -599,31 +605,33 @@ func (t *htmlTokenizer) parseAttributes(text []byte) (*htmlAttributes, error) {
 	return attributes, nil
 }
 
-func resolveReferences(buffer *[]byte, text []byte) []byte {
+func isHTMLAlphanumeric(code byte) bool {
+	return (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z')
+}
+
+func isHTMLDigit(code byte, hex bool) bool {
+	return (code >= '0' && code <= '9') || (hex && code|32 >= 'a' && code|32 <= 'f')
+}
+
+func resolveReferences(buffer *[]byte, text []byte, inAttribute bool) []byte {
 	result := (*buffer)[:0]
 	last := 0
-	ampersand := bytes.IndexByte(text, '&')
 	replaced := false
+	ampersand := bytes.IndexByte(text, '&')
 	for ampersand >= 0 {
-		semicolon := semicolonWithin(text, ampersand+1)
-		found := false
-		if semicolon >= 0 {
-			result, found = appendReference(result[:len(result)], text, last, ampersand, semicolon)
-		}
-		if found {
+		end, replacement, codePoint := matchReference(text, ampersand+1, inAttribute)
+		if end >= 0 {
 			replaced = true
-			last = semicolon + 1
-			next := bytes.IndexByte(text[last:], '&')
-			if next < 0 {
-				break
+			result = append(result, text[last:ampersand]...)
+			if codePoint >= 0 {
+				result = utf8.AppendRune(result, codePoint)
+			} else {
+				result = append(result, replacement...)
 			}
-			ampersand = last + next
+			last = end
+			ampersand = nextAmpersand(text, last)
 		} else {
-			next := bytes.IndexByte(text[ampersand+1:], '&')
-			if next < 0 {
-				break
-			}
-			ampersand += 1 + next
+			ampersand = nextAmpersand(text, ampersand+1)
 		}
 	}
 	if !replaced {
@@ -634,61 +642,109 @@ func resolveReferences(buffer *[]byte, text []byte) []byte {
 	return result
 }
 
-func semicolonWithin(text []byte, start int) int {
-	limit := min(len(text), start+maxHTMLReferenceBytes)
-	for index := start; index < limit; index++ {
-		if text[index] == ';' {
-			return index
-		}
+func nextAmpersand(text []byte, from int) int {
+	next := bytes.IndexByte(text[from:], '&')
+	if next < 0 {
+		return -1
 	}
-	return -1
+	return from + next
 }
 
-func appendReference(result, text []byte, last, ampersand, semicolon int) ([]byte, bool) {
-	start := ampersand + 1
-	if text[start] != '#' {
-		replacement, found := htmlNamedReferences[string(text[start:semicolon])]
-		if !found {
-			return result, false
-		}
-		result = append(result, text[last:ampersand]...)
-		return append(result, replacement...), true
+func matchReference(text []byte, start int, inAttribute bool) (int, string, rune) {
+	if start >= len(text) {
+		return -1, "", -1
 	}
-	hex := start+1 < semicolon && text[start+1]|32 == 'x'
+	first := text[start]
+	if first == '#' {
+		return matchNumericReference(text, start)
+	}
+	if !isHTMLAlphanumeric(first) {
+		return -1, "", -1
+	}
+	limit := min(len(text), start+maxHTMLReferenceBytes)
+	nameEnd := start + 1
+	for nameEnd < limit && isHTMLAlphanumeric(text[nameEnd]) {
+		nameEnd++
+	}
+	if nameEnd-start < 2 {
+		return -1, "", -1
+	}
+	if nameEnd < len(text) && text[nameEnd] == ';' {
+		switch string(text[start : nameEnd+1]) {
+		case "amp;":
+			return nameEnd + 1, "&", -1
+		case "lt;":
+			return nameEnd + 1, "<", -1
+		case "gt;":
+			return nameEnd + 1, ">", -1
+		case "quot;":
+			return nameEnd + 1, "\"", -1
+		case "apos;":
+			return nameEnd + 1, "'", -1
+		}
+		if replacement, found := htmlNamedReferences()[string(text[start:nameEnd+1])]; found {
+			return nameEnd + 1, replacement, -1
+		}
+	}
+	table := htmlNamedReferences()
+	for length := min(maxLegacyReferenceName, nameEnd-start); length >= 2; length-- {
+		replacement, found := table[string(text[start:start+length])]
+		if !found {
+			continue
+		}
+		if inAttribute && start+length < len(text) {
+			after := text[start+length]
+			if after == '=' || isHTMLAlphanumeric(after) {
+				return -1, "", -1
+			}
+		}
+		return start + length, replacement, -1
+	}
+	return -1, "", -1
+}
+
+func matchNumericReference(text []byte, start int) (int, string, rune) {
+	hex := start+1 < len(text) && text[start+1]|32 == 'x'
 	digitsStart := start + 1
 	base := 10
 	if hex {
 		digitsStart = start + 2
 		base = 16
 	}
-	if digitsStart >= semicolon {
-		return result, false
-	}
+	limit := min(len(text), start+maxHTMLReferenceBytes)
 	value := 0
-	for index := digitsStart; index < semicolon; index++ {
+	index := digitsStart
+	for ; index < limit; index++ {
 		code := text[index]
-		var digit int
-		switch {
-		case code >= '0' && code <= '9':
-			digit = int(code - '0')
-		case hex && code|32 >= 'a' && code|32 <= 'f':
+		if !isHTMLDigit(code, hex) {
+			break
+		}
+		digit := int(code - '0')
+		if code > '9' {
 			digit = int(code|32-'a') + 10
-		default:
-			return result, false
 		}
 		value = value*base + digit
 		if value > 0x10ffff {
 			value = 0x110000
 		}
 	}
-	result = append(result, text[last:ampersand]...)
+	if index == digitsStart {
+		return -1, "", -1
+	}
+	if index == limit && limit < len(text) && isHTMLDigit(text[index], hex) {
+		return -1, "", -1
+	}
+	var codePoint rune
 	switch {
 	case value == 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff):
-		result = append(result, replacementCharacter...)
+		codePoint = 0xfffd
 	case value >= 0x80 && value <= 0x9f:
-		result = utf8.AppendRune(result, windows1252High[value-0x80])
+		codePoint = windows1252High[value-0x80]
 	default:
-		result = utf8.AppendRune(result, rune(value))
+		codePoint = rune(value)
 	}
-	return result, true
+	if index < len(text) && text[index] == ';' {
+		index++
+	}
+	return index, "", codePoint
 }

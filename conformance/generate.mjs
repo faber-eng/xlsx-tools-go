@@ -9,6 +9,7 @@ import { buildFixtures } from './image-fixtures.mjs'
 import { imageCases } from './image-cases.mjs'
 import { chartCases } from './chart-cases.mjs'
 import { widthCases } from './width-cases.mjs'
+import { htmlCases } from './html-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'testdata', 'conformance')
 const fixtureRoot = join(root, '_fixtures')
@@ -17,7 +18,8 @@ const baseCases = JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'))
 const extraCases = imageCases()
 const chartExtra = chartCases()
 const widthExtra = widthCases()
-const cases = [...baseCases, ...extraCases, ...chartExtra, ...widthExtra]
+const htmlExtra = htmlCases()
+const cases = [...baseCases, ...extraCases, ...chartExtra, ...widthExtra, ...htmlExtra]
 const fixtures = buildFixtures()
 
 rmSync(fixtureRoot, { recursive: true, force: true })
@@ -28,6 +30,7 @@ for (const [name, bytes] of Object.entries(fixtures)) writeFileSync(join(fixture
 writeFileSync(join(root, 'image-cases.json'), JSON.stringify(extraCases, null, 1) + '\n')
 writeFileSync(join(root, 'chart-cases.json'), JSON.stringify(chartExtra, null, 1) + '\n')
 writeFileSync(join(root, 'width-cases.json'), JSON.stringify(widthExtra, null, 1) + '\n')
+writeFileSync(join(root, 'html-cases.json'), JSON.stringify(htmlExtra, null, 1) + '\n')
 
 function fixturePath(name) {
     return join(fixtureRoot, name)

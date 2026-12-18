@@ -183,7 +183,7 @@ func TestHugeTokensFail(t *testing.T) {
 	huge := strings.Repeat("x", 2*1048576)
 	expectFailureCode(t, spreadsheetML(`<Worksheet ss:Name="`+huge+`"><Table/></Worksheet>`, ""), CodeBadXML, "token is longer than 1048576 bytes", ReadOptions{})
 	expectFailureCode(t, spreadsheetML(`<Worksheet ss:Name="`+strings.Repeat("x", 2000)+`"><Table/></Worksheet>`, ""), CodeLimit, "sheet name is longer than 1024 characters", ReadOptions{})
-	expectFailureCode(t, htmlTable(`<tr><td title="`+huge+`">a</td></tr>`), CodeLimit, "<td> tag is longer than 1048576 characters", ReadOptions{})
+	expectFailureCode(t, htmlTable(`<tr><td title="`+huge+`">a</td></tr>`), CodeLimit, "<td> tag is longer than 1048576 bytes", ReadOptions{})
 	expectFailureCode(t, htmlTable(`<tr><td>`+huge+`</td></tr>`), CodeLimit, "A cell text is longer than 1048576", ReadOptions{})
 	cell := strings.Repeat("a<B>b</B>", 600000)
 	expectFailureCode(t, spreadsheetML(smlWorksheet(`<Row><Cell><Data ss:Type="String">`+cell+`</Data></Cell></Row>`), ""), CodeLimit, "A cell text is longer than 1048576", ReadOptions{})

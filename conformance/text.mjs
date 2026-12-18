@@ -98,6 +98,43 @@ for (const [label, sequence] of [['c0-80', [0xc0, 0x80]], ['e2-82-41', [0xe2, 0x
 add('ok-html-invalid-utf8-at-end-of-file', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<table><tr><td>a'), Buffer.from([0xf0, 0x9f, 0x98])]))
 add('ok-html-utf8-split-at-block-boundary', Buffer.concat([Buffer.from(`<meta charset=utf-8><table><tr><td>${'a'.repeat(65536 - 40)}`), Buffer.from('\u{1f600}'.repeat(10)), Buffer.from('</td></tr></table>')]))
 add('ok-html-block-boundary-reference', `<table><tr><td>${'a'.repeat(65536 - 34 - 3)}&amp;&lt;&#x1F600;&euro;</td></tr></table>`)
+add('ok-html-whatwg-entities', table('<tr><td>&ge; &le; &ne; &infin; &alpha; &check; &rArr; &hearts;</td><td>&NotNestedGreaterGreater; &NotEqualTilde; &ThickSpace; &fjlig;</td><td>&Aacute; &AMP; &LT; &COPY; &REG; &Amp; &ALPHA; &gE;</td></tr>'))
+add('ok-html-legacy-entities-without-semicolon', table('<tr><td>&notit; &amp &copy2 &copy &AMP &COPY &lt &gt &quot</td><td>&Aacute &frac12x &eacute! &nbsp&nbsp &para= &notin; &notin</td><td>&notanentity &noti; &not &nots &ampere &ltx</td></tr>'))
+add('ok-html-numeric-references-without-semicolon', table('<tr><td>&#169 &#x41 &#X41; &#65;&#66 &#169x &#x41g &#xAbc &#x1F600 &#128512</td><td>&#128 &#159 &#150 &#129 &#141 &#160 &#127</td><td>&#0 &#x0; &#xD800 &#xDFFF; &#55357 &#x110000 &#1114112; &#4294967296 &#x10FFFF</td></tr>'))
+add('ok-html-numeric-reference-digit-cap', table(`<tr><td>&#${'0'.repeat(29)}65;</td><td>&#${'0'.repeat(30)}65;</td><td>&#${'0'.repeat(31)}65;</td><td>&#x${'0'.repeat(29)}41;</td><td>&#x${'0'.repeat(30)}41;</td><td>&#${'9'.repeat(31)} &#${'9'.repeat(32)}</td></tr>`))
+add('ok-html-bad-references-stay-text', table('<tr><td>&#; &#x; &# &#x &#xg &#a &#-1; &#+1; & &&amp; &#&#65; &</td><td>&name &n; &n&amp; a&b c&d; &#65 ;</td><td>&unknown; &Lt; &1; &a;</td></tr>'))
+add('ok-html-entity-attribute-rule', table('<tr><td x:str="&notit; &amp=1 &copy1 &copy; &amp &amp. &amp; &AMP= &lt2 &lt-">a</td><td x:str="&notin &notin; &not= &not &not! &para &para2">b</td><td x:str="x&copy=y">c</td><td x:str="x&copy y">d</td></tr>'))
+add('ok-html-entities-not-decoded-in-raw-text', table('<tr><td>a<script>&ge;</script>b<style>&ge;</style>c<!-- &ge; -->d<textarea>&ge;</textarea>e&ge;</td></tr>'))
+add('ok-html-lone-less-than-at-end-of-cell', '<table><tr><td>a<')
+add('ok-html-lone-less-than-after-table', '<table><tr><td>a</td></tr></table><')
+add('ok-html-less-than-before-non-letter-at-end', '<table><tr><td>1 < 2 <3 <')
+add('ok-html-reference-at-end-of-input', '<table><tr><td>a &amp')
+add('ok-html-numeric-reference-at-end-of-input', '<table><tr><td>a &#x41')
+add('ok-html-legacy-reference-at-end-of-input', '<table><tr><td>a &notit')
+add('ok-html-ampersand-at-end-of-input', '<table><tr><td>a &')
+add('ok-html-unclosed-tag-at-end-is-dropped', '<table><tr><td>a</td></tr></table><td')
+add('bad-html-unclosed-textarea', '<table><tr><td>a<textarea>x</td></tr></table>')
+add('bad-html-unclosed-title', '<title>x<table><tr><td>a</td></tr></table>')
+add('bad-html-unclosed-xmp-iframe', '<table><tr><td>a</td></tr></table><xmp>x')
+add('bad-html-unclosed-noscript', '<table><tr><td>a</td></tr></table><noscript>x')
+add('bad-html-unclosed-question-mark', '<table><tr><td>a</td></tr></table><?php x')
+add('bad-html-unclosed-comment-in-cell', '<table><tr><td>a<!-- x</td></tr></table>')
+{
+    const SIZE = 65536
+    const references = [
+        ['&NotNestedGreaterGreater;', 1], ['&NotNestedGreaterGreater;', 13], ['&notit;', 3], ['&amp', 2], ['&#x41', 3], ['&#169', 1], ['&copy2', 4],
+        [`&${'a'.repeat(40)};`, 20], [`&#${'0'.repeat(30)}65;`, 15], ['&notin;', 6], ['&ge;', 2], ['&#x1F600', 5]
+    ]
+    let text = '<table>'
+    for (const [reference, before] of references) {
+        const rowStart = '<tr><td>x'
+        const overhead = '<!---->'.length + rowStart.length
+        const boundary = Math.ceil((text.length + overhead + before + 1) / SIZE) * SIZE
+        const pad = boundary - before - text.length - overhead
+        text += `<!--${'p'.repeat(pad)}-->${rowStart}${reference}</td></tr>`
+    }
+    add('ok-html-block-boundary-references', text + '</table>')
+}
 
 add('bad-html-frames-main-page', '<html><head><meta name="Excel Workbook Frameset"></head><frameset><frame src="a.htm"></frameset></html>')
 add('bad-html-no-table', '<html><body><p>nothing</p></body></html>')

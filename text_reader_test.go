@@ -83,7 +83,7 @@ func TestHTMLReader(t *testing.T) {
 		{"white space", "<table><tr><td>  a \t\r\n b&nbsp;&nbsp;c  d  </td></tr></table>", ReadOptions{}, [][]any{{"a b c d"}}},
 		{"empty cells", "<table><tr><td></td><td>a</td><td>&nbsp;</td><td> </td></tr><tr></tr></table>", ReadOptions{}, [][]any{{nil, "a"}, {}}},
 		{"references", "<table><tr><td>&amp;&lt;&gt;&quot;&apos;&eacute;&euro;&#65;&#x42;&#x1F600;&nbsp;x</td></tr></table>", ReadOptions{}, [][]any{{"&<>\"'é€AB\U0001F600 x"}}},
-		{"unknown references", "<table><tr><td>&unknown; &amp &#xZZ; &#; &lol9; a&b</td></tr></table>", ReadOptions{}, [][]any{{"&unknown; &amp &#xZZ; &#; &lol9; a&b"}}},
+		{"unknown references", "<table><tr><td>&unknown; &amp &#xZZ; &#; &lol9; a&b</td></tr></table>", ReadOptions{}, [][]any{{"&unknown; & &#xZZ; &#; &lol9; a&b"}}},
 		{"C1 references", "<table><tr><td>&#128;&#x93;&#150;</td></tr></table>", ReadOptions{}, [][]any{{"€“–"}}},
 		{"one expansion", "<table><tr><td>&amp;lt; &amp;#65;</td></tr></table>", ReadOptions{}, [][]any{{"&lt; &#65;"}}},
 		{"skipped content", `<table><tr><td>a<!-- hidden --><script>x = "</td><td>"</script>b<style>td{}</style></td></tr></table>`, ReadOptions{}, [][]any{{"ab"}}},
@@ -435,21 +435,6 @@ func TestDetection(t *testing.T) {
 		if len(tsv) != 1 || tsv[0][1] != entry.want {
 			t.Errorf("tsv %q: got %q, want %q", entry.bytes, tsv, entry.want)
 		}
-	}
-}
-
-func TestHTMLEntityTable(t *testing.T) {
-	if len(htmlNamedReferences) != 143 {
-		t.Errorf("%d references", len(htmlNamedReferences))
-	}
-	samples := map[string]string{"amp": "&", "nbsp": " ", "eacute": "é", "euro": "€", "yuml": "ÿ", "minus": "−", "OElig": "Œ", "hellip": "…", "trade": "™", "harr": "↔"}
-	for name, want := range samples {
-		if htmlNamedReferences[name] != want {
-			t.Errorf("%s: %q", name, htmlNamedReferences[name])
-		}
-	}
-	if _, found := htmlNamedReferences["alpha"]; found {
-		t.Error("Greek names stay literal")
 	}
 }
 

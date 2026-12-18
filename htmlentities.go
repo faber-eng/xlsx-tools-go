@@ -1,42 +1,54 @@
 package xlsx
 
-var latin1ReferenceNames = [96]string{
-	"nbsp", "iexcl", "cent", "pound", "curren", "yen", "brvbar", "sect", "uml", "copy", "ordf", "laquo", "not", "shy", "reg", "macr",
-	"deg", "plusmn", "sup2", "sup3", "acute", "micro", "para", "middot", "cedil", "sup1", "ordm", "raquo", "frac14", "frac12", "frac34", "iquest",
-	"Agrave", "Aacute", "Acirc", "Atilde", "Auml", "Aring", "AElig", "Ccedil", "Egrave", "Eacute", "Ecirc", "Euml", "Igrave", "Iacute", "Icirc", "Iuml",
-	"ETH", "Ntilde", "Ograve", "Oacute", "Ocirc", "Otilde", "Ouml", "times", "Oslash", "Ugrave", "Uacute", "Ucirc", "Uuml", "Yacute", "THORN", "szlig",
-	"agrave", "aacute", "acirc", "atilde", "auml", "aring", "aelig", "ccedil", "egrave", "eacute", "ecirc", "euml", "igrave", "iacute", "icirc", "iuml",
-	"eth", "ntilde", "ograve", "oacute", "ocirc", "otilde", "ouml", "divide", "oslash", "ugrave", "uacute", "ucirc", "uuml", "yacute", "thorn", "yuml",
-}
+import (
+	"bytes"
+	"compress/flate"
+	"io"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf8"
+)
 
-type specialReference struct {
-	name string
-	code rune
-}
+const (
+	htmlEntityCount        = 2231
+	maxLegacyReferenceName = 6
+)
 
-var specialReferences = [...]specialReference{
-	{"OElig", 338}, {"oelig", 339}, {"Scaron", 352}, {"scaron", 353}, {"Yuml", 376}, {"fnof", 402}, {"circ", 710}, {"tilde", 732},
-	{"ensp", 8194}, {"emsp", 8195}, {"thinsp", 8201}, {"zwnj", 8204}, {"zwj", 8205}, {"lrm", 8206}, {"rlm", 8207}, {"ndash", 8211},
-	{"mdash", 8212}, {"lsquo", 8216}, {"rsquo", 8217}, {"sbquo", 8218}, {"ldquo", 8220}, {"rdquo", 8221}, {"bdquo", 8222}, {"dagger", 8224},
-	{"Dagger", 8225}, {"bull", 8226}, {"hellip", 8230}, {"permil", 8240}, {"prime", 8242}, {"Prime", 8243}, {"lsaquo", 8249}, {"rsaquo", 8250},
-	{"oline", 8254}, {"frasl", 8260}, {"euro", 8364}, {"trade", 8482}, {"larr", 8592}, {"uarr", 8593}, {"rarr", 8594}, {"darr", 8595},
-	{"harr", 8596}, {"minus", 8722},
-}
+var htmlNamedReferences = sync.OnceValue(buildHTMLReferences)
 
 func buildHTMLReferences() map[string]string {
-	references := make(map[string]string, 144)
-	references["amp"] = "&"
-	references["lt"] = "<"
-	references["gt"] = ">"
-	references["quot"] = "\""
-	references["apos"] = "'"
-	for index, name := range latin1ReferenceNames {
-		references[name] = string(rune(160 + index))
+	payload, err := io.ReadAll(flate.NewReader(strings.NewReader(deflatedHTMLEntities)))
+	if err != nil {
+		panic("xlsx: the HTML entity table is damaged")
 	}
-	for _, entry := range specialReferences {
-		references[entry.name] = string(entry.code)
+	references := make(map[string]string, htmlEntityCount)
+	for len(payload) > 0 {
+		line := payload
+		if end := bytes.IndexByte(payload, '\n'); end >= 0 {
+			line = payload[:end]
+			payload = payload[end+1:]
+		} else {
+			payload = nil
+		}
+		equals := bytes.IndexByte(line, '=')
+		var text []byte
+		rest := line[equals+1:]
+		for len(rest) > 0 {
+			part := rest
+			if comma := bytes.IndexByte(rest, ','); comma >= 0 {
+				part = rest[:comma]
+				rest = rest[comma+1:]
+			} else {
+				rest = nil
+			}
+			codePoint, err := strconv.Atoi(string(part))
+			if err != nil {
+				panic("xlsx: the HTML entity table is damaged")
+			}
+			text = utf8.AppendRune(text, rune(codePoint))
+		}
+		references[string(line[:equals])] = string(text)
 	}
 	return references
 }
-
-var htmlNamedReferences = buildHTMLReferences()
