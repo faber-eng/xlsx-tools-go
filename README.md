@@ -1648,7 +1648,7 @@ All libraries write the same rows. "Reused rows" means that the program fills th
 | 1,000,000 | excelize (StreamWriter) | 5.58 s | 5.60 s | 115 MB |
 | 1,000,000 | tealeg/xlsx | - | - | Out of memory at 2 GB |
 
-All xlsx-tools-go rows use the default compression. At 1,000,000 rows and 1 CPU, `WriteRows` with reused rows uses 26% less CPU time than excelize (4.12 s against 5.60 s). `WriteRows` with new rows uses 6% more (5.96 s against 5.60 s). `WriteValues` uses less than excelize with new rows (4.22 s) and with reused rows (3.41 s). The peak memory of this library is 17 MB to 23 MB, against 115 MB for excelize.
+All xlsx-tools-go rows use the default compression. At 1,000,000 rows and 1 CPU, `WriteRows` with reused rows uses 26% less CPU time than excelize (4.12 s against 5.60 s). `WriteRows` with new rows uses about the same CPU time as excelize (5.96 s against 5.60 s). The same code gave 5.49 s in another cell of this run, so the difference is in the range of the measurement noise. `WriteValues` uses less than excelize with new rows (4.22 s) and with reused rows (3.41 s). The peak memory of this library is 17 MB to 23 MB, against 115 MB for excelize.
 
 The writer is synchronous by default. It does all the work in the goroutine that calls it, and it starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine.
 
@@ -1738,7 +1738,7 @@ These numbers are for 1,000,000 rows. A second CPU does not make the work smalle
 
 - The default writer is not faster with 2 CPUs. A second CPU lets the garbage collector run in parallel, and the CPU time goes up. With `WriteRows` and reused rows, the time is 5.20 s against 4.11 s, and the CPU time is 5.58 s against 4.12 s.
 - With reused rows, the CPU time of this library is below excelize. `WriteRows` uses 4.12 s against 5.60 s at 1 CPU, and 5.58 s against 5.99 s at 2 CPUs. `WriteValues` uses 3.41 s and 3.85 s.
-- With `WriteRows` and new rows, the CPU time is above excelize: 5.96 s against 5.60 s at 1 CPU. At 2 CPUs it is 8.23 s against 5.99 s. With `WriteValues` and new rows, it is below excelize: 4.22 s and 4.87 s.
+- With `WriteRows` and new rows, the CPU time is about the same as excelize at 1 CPU (5.96 s against 5.60 s). At 2 CPUs it is above excelize: 8.23 s against 5.99 s. With `WriteValues` and new rows, it is below excelize: 4.22 s and 4.87 s.
 - `Async: true` at 2 CPUs uses about 17% more CPU time than the default (6.51 s against 5.58 s). It saves 0.6 s of wall time in this run (4.57 s against 5.20 s). Wall times at 2 CPUs change from run to run. Measure the saving on your own hardware.
 
 Use `Async` only when both of these are true:
