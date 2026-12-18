@@ -18,12 +18,12 @@ This version follows the HTML changes of `@faber-eng/xlsx-tools` 0.27.0.
   - `WriteHTML` limits a tag to 1,048,576 bytes and returns a `*WorkbookLimitError` past it. `Convert`, `WriteHeader` and `WriteChunk` have no limit for a tag, as in the npm package.
 - The library has no dependency now. It does not use `golang.org/x/net` any more. The program `cmd/xlsx-tools` is smaller.
 - `WriteHTML` gives the tag limit in bytes, and not in characters, in its message. An `img` tag has a larger limit: the base64 size of `MaxImageBytes` plus 1,048,576 bytes. Before, a `data:` image of more than about 768 KiB caused a limit error in `WriteHTML`, but not in `WriteChunk`.
-- The writer HTML input fails at the 16,385th cell of a row. Before, it kept all cells of the row until `</tr>`, and a row of 10,000,000 `<td>` tags used 8.5 GB. The error is the same column limit error as before.
+- The writer HTML input fails at the 16,385th cell of a row. Before, it kept all cells of the row until `</tr>`, so a row with millions of `<td>` tags used a large amount of memory. The error is the same column limit error as before.
 - The conformance tests use the npm package 0.27.0. The expected files of the reader, the conversions, the .xls files, the decoders and the formulas did not change. The only exception is the file of `ok-html-entities`.
 
 ### Fixed
 
-- The search for the first table tag of an HTML string (`Convert`, `WriteHeader`, `WriteChunk`) took quadratic time for a long run of letters after a `<`. A run of 61 MB took 23 s and 421 MB. It now takes 0.2 s and no extra memory.
+- The search for the first table tag of an HTML string (`Convert`, `WriteHeader`, `WriteChunk`) took quadratic time for a long run of letters after a `<`. It now takes linear time and no extra memory.
 
 ### Added
 
