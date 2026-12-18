@@ -113,31 +113,32 @@ func referenceTailLength(buffer []byte, end, start int) int {
 }
 
 type htmlTokenizer struct {
-	handler       htmlHandler
-	view          viewDecoder
-	attributeTags map[string]struct{}
-	pending       []byte
-	joined        []byte
-	bufferOffset  int64
-	blocked       bool
-	mode          int
-	tagNameText   []byte
-	tagStart      int64
-	tagState      int
-	tagQuote      byte
-	tagCollect    bool
-	tagText       []byte
-	rawName       string
-	endName       []byte
-	endStart      int64
-	styleBuffer   []byte
-	styleBytes    int
-	styleDropped  bool
-	nameScratch   []byte
-	decoded       []byte
-	referenced    []byte
-	attributes    htmlAttributes
-	maxTagBytes   int
+	handler          htmlHandler
+	view             viewDecoder
+	attributeTags    map[string]struct{}
+	pending          []byte
+	joined           []byte
+	bufferOffset     int64
+	blocked          bool
+	mode             int
+	tagNameText      []byte
+	tagStart         int64
+	tagState         int
+	tagQuote         byte
+	tagCollect       bool
+	tagText          []byte
+	rawName          string
+	endName          []byte
+	endStart         int64
+	styleBuffer      []byte
+	styleBytes       int
+	styleDropped     bool
+	nameScratch      []byte
+	decoded          []byte
+	referenced       []byte
+	attributes       htmlAttributes
+	maxTagBytes      int
+	maxImageTagBytes int
 }
 
 func newHTMLTokenizer(handler htmlHandler, view viewDecoder, attributeTags []string, baseOffset int64) *htmlTokenizer {
@@ -145,7 +146,7 @@ func newHTMLTokenizer(handler htmlHandler, view viewDecoder, attributeTags []str
 	for _, name := range attributeTags {
 		tags[name] = struct{}{}
 	}
-	return &htmlTokenizer{handler: handler, view: view, attributeTags: tags, bufferOffset: baseOffset, maxTagBytes: maxHTMLTagBytes}
+	return &htmlTokenizer{handler: handler, view: view, attributeTags: tags, bufferOffset: baseOffset, maxTagBytes: maxHTMLTagBytes, maxImageTagBytes: maxHTMLTagBytes}
 }
 
 func (t *htmlTokenizer) write(block []byte) error {
@@ -377,8 +378,12 @@ func (t *htmlTokenizer) scanTag(buffer []byte, position int) (int, error) {
 	}
 	if t.tagCollect {
 		t.tagText = append(t.tagText, buffer[position:index]...)
-		if len(t.tagText) > t.maxTagBytes {
-			return position, readError(CodeLimit, fmt.Sprintf("An HTML <%s> tag is longer than %d characters.", t.tagNameText, t.maxTagBytes))
+		limit := t.maxTagBytes
+		if string(t.tagNameText) == "img" {
+			limit = t.maxImageTagBytes
+		}
+		if len(t.tagText) > limit {
+			return position, readError(CodeLimit, fmt.Sprintf("An HTML <%s> tag is longer than %d bytes.", t.tagNameText, limit))
 		}
 	}
 	if !done {

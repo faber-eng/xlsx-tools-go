@@ -121,6 +121,7 @@ type htmlRowParser struct {
 	fragment        bool
 	rowAttributes   *htmlAttributes
 	inRow           bool
+	rowOverflowed   bool
 	rowStyle        Style
 	onlyHeaderCells bool
 	cells           []Cell
@@ -160,13 +161,14 @@ func writerHTMLError(err error) error {
 	return err
 }
 
-func runHTMLRows(parser *htmlRowParser, input io.Reader, maxTagBytes int) (int, error) {
+func runHTMLRows(parser *htmlRowParser, input io.Reader, maxTagBytes, maxImageTagBytes int) (int, error) {
 	view, err := newViewDecoder(encodingUTF8)
 	if err != nil {
 		return 0, err
 	}
 	tokenizer := newHTMLTokenizer(parser, view, writerAttributeTags, 0)
 	tokenizer.maxTagBytes = maxTagBytes
+	tokenizer.maxImageTagBytes = maxImageTagBytes
 	block := make([]byte, htmlBlockSize)
 	var offset int64
 	for {
@@ -190,10 +192,10 @@ func runHTMLRows(parser *htmlRowParser, input io.Reader, maxTagBytes int) (int, 
 	return parser.tableCount, writerHTMLError(parser.tracker.finish(offset))
 }
 
-func parseHTMLRows(input io.Reader, styles *cssCache, maxTagBytes int, emit func(Row) error) (int, error) {
+func parseHTMLRows(input io.Reader, styles *cssCache, maxTagBytes, maxImageTagBytes int, emit func(Row) error) (int, error) {
 	parser := newHTMLRowParser(styles, emit)
 	parser.detectFragment = true
-	return runHTMLRows(parser, input, maxTagBytes)
+	return runHTMLRows(parser, input, maxTagBytes, maxImageTagBytes)
 }
 
 func parseHTMLText(text string, styles *cssCache, emit func(Row) error) (int, error) {
@@ -213,7 +215,7 @@ func parseHTMLText(text string, styles *cssCache, emit func(Row) error) (int, er
 			return 0, writerHTMLError(err)
 		}
 	}
-	return runHTMLRows(parser, strings.NewReader(text), math.MaxInt)
+	return runHTMLRows(parser, strings.NewReader(text), math.MaxInt, math.MaxInt)
 }
 
 func collectHTMLRows(text string, styles *cssCache) ([]Row, int, error) {
@@ -312,6 +314,7 @@ func (p *htmlRowParser) rowOpen(depth int) error {
 		p.rowStyle = p.styles.parse(p.tag.style, p.tag.class)
 	}
 	p.onlyHeaderCells = true
+	p.rowOverflowed = false
 	p.cells = p.cells[:0]
 	return nil
 }
@@ -321,6 +324,10 @@ func (p *htmlRowParser) rowClose(depth int) error {
 		return nil
 	}
 	p.inRow = false
+	if p.rowOverflowed {
+		p.rowOverflowed = false
+		return nil
+	}
 	err := p.emit(Row{Cells: p.cells, Header: p.onlyHeaderCells && len(p.cells) > 0})
 	p.cells = p.cells[:0]
 	return err
@@ -350,7 +357,16 @@ func (p *htmlRowParser) cellClose(depth int) error {
 		return nil
 	}
 	p.inCell = false
+	if p.rowOverflowed {
+		return nil
+	}
 	p.cells = append(p.cells, p.toCell())
+	if len(p.cells) > maxColumns {
+		p.rowOverflowed = true
+		err := p.emit(Row{Cells: p.cells, Header: p.onlyHeaderCells})
+		p.cells = p.cells[:0]
+		return err
+	}
 	return nil
 }
 

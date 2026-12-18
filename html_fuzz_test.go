@@ -39,6 +39,11 @@ func FuzzWriterHTML(f *testing.F) {
 		if !reflect.DeepEqual(whole, chunked) {
 			t.Fatalf("the chunk size changes the result\nwhole   %+v\nchunked %+v", whole, chunked)
 		}
+		wholeName, wholeFound, _ := scanTableTag(html, 1<<20)
+		chunkName, chunkFound, _ := scanTableTag(html, 1+int(size)%70)
+		if wholeName != chunkName || wholeFound != chunkFound {
+			t.Fatalf("the chunk size changes the table tag scan: %q %v and %q %v", wholeName, wholeFound, chunkName, chunkFound)
+		}
 		Convert(io.Discard, html, Options{})
 	})
 }

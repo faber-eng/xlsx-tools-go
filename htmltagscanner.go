@@ -73,14 +73,14 @@ func (s *tableTagScanner) feed(block []byte, final bool) (string, bool) {
 		for nameEnd < len(rest) && isHTMLLetter(rest[nameEnd]) {
 			nameEnd++
 		}
+		if nameEnd > 6 {
+			continue
+		}
 		if nameEnd == len(rest) {
 			if !final {
 				s.carry = append(s.carry[:0], rest...)
 				return "", false
 			}
-			continue
-		}
-		if nameEnd > 6 {
 			continue
 		}
 		lowered := lowerASCIIInto(s.name[:0], rest[1:nameEnd])

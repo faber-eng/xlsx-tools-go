@@ -1277,7 +1277,7 @@ Converts all tables in an HTML string to one sheet. If the HTML has no table, `C
 - A `<td>` or `<th>` outside a `<tr>` makes a row. This is also true in a fragment that has no `<table>`.
 - The text of `<script>`, `<style>`, `<textarea>`, `<title>`, `<xmp>`, `<iframe>`, `<noembed>`, `<noframes>` and `<noscript>` elements is not cell text.
 - Input that ends inside a comment, a declaration, one of these elements, a `<plaintext>` element or a quoted attribute value is an error. It is a `*ReadError` with `CodeBadXML`, and the message says `The HTML file ends inside`. Close the element or the comment, or remove the cut-off end of the input.
-- A tag with more than 256 attributes gives a `*WorkbookLimitError`. Tables with more than 16 levels also give it. `WriteHTML` gives it for a tag of more than 1,048,576 bytes.
+- A tag with more than 256 attributes gives a `*WorkbookLimitError`. Tables with more than 16 levels also give it. `WriteHTML` gives it for a tag of more than 1,048,576 bytes. An `img` tag can be longer: its limit is the base64 size of `MaxImageBytes` plus 1,048,576 bytes, so a `data:` image of the default 16 MiB limit works. A row of more than 16,384 cells gives the error of the column limit when the 16,385th cell closes, and not at the end of the row.
 - A `<` at the end of the input is text.
 
 #### `Escape(text)`

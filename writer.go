@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -161,6 +162,7 @@ type Writer struct {
 	closedKeys      map[string]sheetKeys
 	storedKeyUnits  int
 	valueCells      []Cell
+	imageTagBytes   int
 }
 
 func Escape(text string) string {
@@ -275,7 +277,16 @@ func newWriter(output io.Writer, options Options, settings workbookOptions) *Wri
 		maxRows:         settings.maxRows,
 		expectedRows:    options.ExpectedRows,
 		nextProgressRow: progressRowInterval,
+		imageTagBytes:   imageTagLimit(settings.images.maxImageBytes),
 	}
+}
+
+func imageTagLimit(maxImageBytes int64) int {
+	limit := maxImageBytes/3*4 + 4 + maxHTMLTagBytes
+	if limit > math.MaxInt32 {
+		limit = math.MaxInt32
+	}
+	return max(int(limit), maxHTMLTagBytes)
 }
 
 func (w *Writer) RowCount() int {
@@ -341,7 +352,7 @@ func (w *Writer) WriteChunk(htmlRows string) error {
 
 func (w *Writer) WriteHTML(input io.Reader) error {
 	w.dataWritten = true
-	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.addRow); err != nil {
+	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.imageTagBytes, w.addRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()

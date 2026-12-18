@@ -110,7 +110,7 @@ type parsedHTML struct {
 func parseHTMLWithChunks(html string, size int) parsedHTML {
 	var rows []Row
 	reader := &splitReader{data: []byte(html), size: size}
-	tables, err := parseHTMLRows(reader, newCSSCache(), maxHTMLTagBytes, func(row Row) error {
+	tables, err := parseHTMLRows(reader, newCSSCache(), maxHTMLTagBytes, maxHTMLTagBytes, func(row Row) error {
 		row.Cells = append([]Cell(nil), row.Cells...)
 		rows = append(rows, row)
 		return nil
