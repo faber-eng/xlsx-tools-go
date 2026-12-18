@@ -6,10 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 type compressionWorkload struct {
@@ -23,21 +25,21 @@ func compressionWorkloads() []compressionWorkload {
 	return []compressionWorkload{
 		{name: "plain", write: func(t *testing.T, writer *Writer) {
 			mustWriteRows(t, writer, syncTestRows(4000, 0)...)
-		}, sha256: "d7aa37d2cc66a908d4ea59df63b4c3af09a3abaeb16d584919defa478e774796"},
+		}, sha256: "412ab6991af94407f105af84af2beaaaee5c2f684ec65ee36d6d58bcf182777e"},
 		{name: "several sheets", write: func(t *testing.T, writer *Writer) {
 			mustWriteRows(t, writer, syncTestRows(1500, 0)...)
 			if err := writer.AddSheet("Second"); err != nil {
 				t.Fatal(err)
 			}
 			mustWriteRows(t, writer, syncTestRows(1500, 9)...)
-		}, sha256: "d273c6fd5f8251a817abe7b30a151773127a155501becee74fcee2e780916d6d"},
+		}, sha256: "b90d66e39a0a4abf0807aa5cf3ae7f0a45631fc6655b4757e1d9e3d0a76b8ca0"},
 		{name: "images", write: func(t *testing.T, writer *Writer) {
 			for index := range 60 {
 				picture := colorPNG(4, 4, byte(index), byte(index>>8), 5)
 				mustWriteRows(t, writer, Row{Cells: []Cell{{Value: Int(int64(index))}, {Image: Image(ImageBytes(picture))}}})
 			}
 			mustWriteRows(t, writer, syncTestRows(1500, 0)...)
-		}, sha256: "e6d26943d116fe9279f43a3f58c6ecb5e315fd0a96fd8cc2b7200b281e072720"},
+		}, sha256: "16db4c8a48dff75528c0749991d607caaf53c6749052732f8d3193d32b9ead21"},
 	}
 }
 
@@ -56,11 +58,33 @@ func buildCompressionWorkload(t *testing.T, workload compressionWorkload, option
 	return output.Bytes()
 }
 
-func TestDefaultCompressionKeepsTheBytesOfVersion0150(t *testing.T) {
+func entriesDigest(t *testing.T, file []byte) string {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.New()
+	for _, entry := range archive.File {
+		content, err := entry.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(content)
+		content.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(digest, "%s\x00%d\x00%d\x00%s\x00%d\x00", entry.Name, entry.Method, entry.Flags, entry.Modified.UTC().Format(time.RFC3339), len(body))
+		digest.Write(body)
+	}
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
+func TestDefaultCompressionKeepsTheEntriesOfVersion0150(t *testing.T) {
 	for _, workload := range compressionWorkloads() {
 		for _, async := range []bool{false, true} {
-			sum := sha256.Sum256(buildCompressionWorkload(t, workload, Options{Async: async, Compression: CompressionDefault}))
-			if got := hex.EncodeToString(sum[:]); got != workload.sha256 {
+			if got := entriesDigest(t, buildCompressionWorkload(t, workload, Options{Async: async, Compression: CompressionDefault})); got != workload.sha256 {
 				t.Errorf("%s async=%v: sha256 %s, want %s", workload.name, async, got, workload.sha256)
 			}
 		}

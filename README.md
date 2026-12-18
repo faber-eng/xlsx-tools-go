@@ -1627,7 +1627,7 @@ Most of the CPU time of a large export is deflate. `Options.Compression` has two
 
 | Value | What it does |
 |---|---|
-| `CompressionDefault` | The same bytes as earlier versions. Level 5 for sheets, as the `archive/zip` package does. |
+| `CompressionDefault` | The same bytes as earlier versions with the same Go version. Level 5 for sheets, as the `archive/zip` package does. |
 | `CompressionFast` | Level 1 for all entries. The CPU time is smaller and the file is larger. |
 
 ```go
