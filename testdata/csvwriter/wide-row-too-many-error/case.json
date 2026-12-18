@@ -1,0 +1,19 @@
+{
+  "options": {},
+  "rows": [
+    [
+      {
+        "t": "text",
+        "v": "a"
+      }
+    ],
+    {
+      "sequence": 16385
+    }
+  ],
+  "error": {
+    "code": "TOO_MANY_FIELDS",
+    "record": 2,
+    "message": "Row 2 has more than 16384 fields. Excel cannot show more columns."
+  }
+}

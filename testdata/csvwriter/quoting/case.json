@@ -1,0 +1,107 @@
+{
+  "options": {
+    "bom": false
+  },
+  "rows": [
+    [
+      {
+        "t": "text",
+        "v": "plain"
+      },
+      {
+        "t": "text",
+        "v": "with,comma"
+      },
+      {
+        "t": "text",
+        "v": "with \"quote\""
+      },
+      {
+        "t": "text",
+        "v": "line\nbreak"
+      },
+      {
+        "t": "text",
+        "v": "carriage\rreturn"
+      },
+      {
+        "t": "text",
+        "v": "crlf\r\nbreak"
+      },
+      {
+        "t": "text",
+        "v": " lead"
+      },
+      {
+        "t": "text",
+        "v": "trail "
+      },
+      {
+        "t": "text",
+        "v": ""
+      },
+      {
+        "t": "text",
+        "v": "a b"
+      }
+    ],
+    [
+      {
+        "t": "text",
+        "v": ""
+      }
+    ],
+    [],
+    [
+      {
+        "t": "empty"
+      }
+    ],
+    [
+      {
+        "t": "text",
+        "v": ""
+      },
+      {
+        "t": "text",
+        "v": ""
+      }
+    ],
+    [
+      {
+        "t": "text",
+        "v": "\"\""
+      },
+      {
+        "t": "text",
+        "v": "\""
+      },
+      {
+        "t": "text",
+        "v": ","
+      }
+    ],
+    [
+      {
+        "t": "text",
+        "v": "unicode é ü 漢字 😀"
+      },
+      {
+        "t": "text",
+        "v": "tab\there"
+      },
+      {
+        "t": "text",
+        "v": "semi;colon"
+      },
+      {
+        "t": "text",
+        "v": "pipe|bar"
+      }
+    ]
+  ],
+  "result": {
+    "rows": 7,
+    "bytes": 190
+  }
+}

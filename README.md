@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. This document is for Go version v0.15.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.25.0. Tests compare the CSV writer with the npm package 0.26.0. This document is for Go version v0.15.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -15,6 +15,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 | Write | Makes `.xlsx` files from HTML tables, rows or objects. It writes one batch of rows at a time with flat memory. | `CreateFile`, `NewWriter`, `Convert` |
 | Read | Reads `.xlsx`, `.xls`, and the HTML, XML and text files with an `.xls` name, also in Shift_JIS, GBK, Big5, EUC-KR, ISO-8859-2, ISO-8859-15, KOI8-R and other encodings. It gives one row at a time. | `ReadRows`, `ReadObjects`, `Collect`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` |
 | Convert | Streams a workbook file to CSV, JSON or NDJSON. Streams CSV or JSON to `.xlsx`. Copies one sheet of any workbook file to `.xlsx`. | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants |
+| Write CSV | Writes a CSV file row by row from your own values, with flat memory. It writes to a file or to an `io.Writer`. | `CreateCSVFile`, `NewCSVWriter` |
 | Command line | Converts files and lists the sheets of a file in a terminal. You write no code. | `xlsx-tools convert`, `xlsx-tools sheets` |
 
 ## Supported formats
@@ -1092,6 +1093,48 @@ The options are in [JSONToXlsxOptions](#jsontoxlsxoptions).
 - A nested object or array becomes JSON text in its cell. The text is the same as `JSON.stringify` of the parsed value in JavaScript. It has no spaces. The keys that are whole numbers come first, in ascending order. A repeated key keeps its last value. A text that starts with `=` is always text.
 - The header row is bold and frozen, as for CSV.
 
+### Write a CSV file
+
+`NewCSVWriter` writes a CSV file from rows that you send one by one or in batches. A row is a `[]Value`. The writer keeps no rows, so memory does not grow with the number of rows. It sends the text to the output in pieces of 64 KiB. It has the same text for each value as `XlsxToCSV`.
+
+```go
+csvFile, err := xlsx.CreateCSVFile("report.csv", xlsx.CSVWriterOptions{})
+if err != nil {
+	return err
+}
+header := []xlsx.Value{xlsx.Text("ID"), xlsx.Text("Name"), xlsx.Text("Amount")}
+if err := csvFile.WriteRow(header); err != nil {
+	return err
+}
+row := make([]xlsx.Value, 3)
+for index := 1; index <= 100000; index++ {
+	row[0] = xlsx.Int(int64(index))
+	row[1] = xlsx.Text("Customer " + strconv.Itoa(index))
+	row[2] = xlsx.Number(float64(index) * 1.5)
+	if err := csvFile.WriteRow(row); err != nil {
+		return err
+	}
+}
+summary, err := csvFile.Close()
+if err != nil {
+	return err
+}
+fmt.Println(summary.Rows, summary.Bytes)
+```
+
+- `CreateCSVFile(path, options)` opens the file at once. `NewCSVWriter(output, options)` writes to an `io.Writer`, for example an HTTP response. `Close` does not close that `io.Writer`.
+- `WriteRow(values)` writes one row. `WriteRows(rows)` writes the rows of a batch in order. The writer does not keep your slices, so you can fill them again after the call.
+- `Close` sends the last bytes and returns a `CSVSummary` with `Rows` and `Bytes`. `Bytes` includes the byte order mark.
+- After `Close`, after `Abort` and after an error, each call returns an error. An error of a write or of a value stops the writer, and the writer calls `Abort`.
+- `Abort(cause)` stops the export. For a file, it removes the partial file. For an output with `CloseWithError`, for example an `*io.PipeWriter`, it calls `CloseWithError(cause)`, so that the reader gets an error and not a complete file. A `nil` cause gives `ErrExportStopped`. `Abort` after a successful `Close` does nothing and keeps the complete file. So you can use `defer writer.Abort(nil)` as a safety net.
+- `RowCount()` is the number of rows that the writer wrote so far.
+- The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
+- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
+- **Formula escape.** By default, a text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` at the start (CSV injection guard). Numbers, booleans and dates do not change, so `-5` stays `-5`. Set `NoEscapeFormulas` to write the text as it is.
+- A row of more than 16,384 values causes a `*ConvertError` with `ConvertTooManyFields`, and `Record` is the row number. The writer checks the length before it reads any value.
+
+The options are in [CSVWriterOptions](#csvwriteroptions).
+
 ### Command line
 
 The module has a command, `xlsx-tools`. It has no other dependency.
@@ -1124,6 +1167,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream` | Function | Read a workbook file row by row. | [Read files](#read-files) |
 | `Collect` | Function | Collects the rows or the objects of a sheet in a slice, with a limit. | [Collect a small sheet](#collect-a-small-sheet) |
 | `XlsxToCSV`, `XlsxToJSON`, `CSVToXlsx`, `JSONToXlsx`, `XlsToXlsx` and the `...File...` variants | Function | Convert files with streams. | [Convert files](#convert-files) |
+| `CSVWriter`, `NewCSVWriter`, `CreateCSVFile`, `CSVWriterOptions`, `CSVSummary` | Type, functions | Write a CSV file row by row. | [Write a CSV file](#write-a-csv-file) |
 | `LazyFile`, `NewLazyFile` | Type, function | An output file that opens at the first byte. | [Convert files](#convert-files) |
 | `ReadError`, `ConvertError`, `ImageError`, `ChartError`, `SheetRowLimitError`, `WorkbookLimitError` | Error type | The errors of the library. | [Errors](#errors) |
 | `ErrNoTable`, `ErrSheetRowLimit`, `ErrExportStopped` | Error value | Errors that you test with `errors.Is`. | [Errors](#errors) |
@@ -1328,6 +1372,18 @@ A `Text` value from a shared string points into the shared string table. If you 
 | `BOM` | `false` | `true` writes the UTF-8 byte order mark, so that Excel opens the file as UTF-8. |
 | `EscapeFormulas` | `false` | `true` puts a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR. |
 
+#### `CSVWriterOptions`
+
+| Field | Default | Meaning |
+|---|---|---|
+| `Delimiter` | `,` | One character. It cannot be `"`, CR or LF. |
+| `EOL` | `"\r\n"` | `"\r\n"` (RFC 4180) or `"\n"`. |
+| `NoBOM` | `false` | The writer writes the UTF-8 byte order mark first, so that Excel opens the file as UTF-8. `true` writes no byte order mark. |
+| `NoEscapeFormulas` | `false` | The writer puts a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR. `true` writes the text as it is. |
+| `Location` | `time.Local` | The time zone of the date and the time of a `time.Time` value. |
+
+The two fields with `No` in the name are on by default, because the zero value of a `bool` is `false`. This is the same pattern as `NoHeader` and `NoTypes`. Compare `XlsxToCSVOptions`: its `BOM` and `EscapeFormulas` are off by default.
+
 #### `XlsxToJSONOptions`
 
 `XlsxToJSONOptions` embeds `ReadOptions` and has these fields:
@@ -1415,6 +1471,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Row queue | None. The reader gives each row to your loop at once. | A queue with a pause at 1,048,576 cell slots. |
 | Output file of a conversion | `LazyFile` opens the file at the first byte. | The functions open the output at the first row. |
 | End of the writer | `Abort(cause)` calls `CloseWithError` on the output when it has this method. | `abort(error)` destroys the stream. |
+| CSV writer | `NewCSVWriter` and `CreateCSVFile`. `WriteRow` and `WriteRows` take `[]Value`. The line end is `EOL`. The byte order mark and the formula escape are on by default, so the options are `NoBOM` and `NoEscapeFormulas`. The time zone is `Location`. | `createCsvWriter`. `addRow` and `addRows`. The options are `lineEnding`, `bom`, `escapeFormulas` and `dateTimeZone`. |
 | Goroutines | One writer for one goroutine. The writer has no lock. | Not applicable. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
@@ -1550,6 +1607,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | A piece of the input, text that waits for the destination | 64 KiB | fixed | |
 | CSV field | 32,767 UTF-16 units (an Excel cell) | fixed | `ConvertFieldTooLong` (also for an unclosed quote) |
 | CSV record | 16,384 fields, 33,554,432 UTF-16 units of text | fixed | `ConvertTooManyFields`, `ConvertRecordTooBig` |
+| Fields in a row of the CSV writer | 16,384 | fixed | `ConvertTooManyFields` |
 | CSV delimiter detection (`"auto"`) | the first 65,536 UTF-16 units | fixed | The detection uses the characters that it has. |
 | JSON object | 16 MiB, 1,048,576 values (each `{`, `[` and `,` outside a string), 64 levels | `MaxRecordBytes` (least value 2) | `ConvertRecordTooBig`, `ConvertTooDeep` |
 
@@ -1856,6 +1914,7 @@ Each buffer that holds input has a limit. The limits are in [Limits](#limits).
 | The parsed fields of one JSON object | 64 bytes for each top-level key, and the text of the values. A record of 16 MiB with very many short keys can use approximately 250 MB. Set `MaxRecordBytes` lower for input that you do not trust |
 | The text that waits for the destination | 64 KiB |
 | Rows for the writer | 1 row |
+| The CSV writer: text that waits for the output | 64 KiB. It keeps no rows. |
 
 The reader and the writer keep their own tables. See [Memory of the reader](#memory-of-the-reader) and [Memory of the writer](#memory-of-the-writer). The buffer of a CSV record and the buffer of a JSON object shrink again after a large one. `XlsToXlsx` holds one row of the source, and the writer holds the rows of its width sample and its styles. Its output follows the number of cells in the source.
 
@@ -1950,7 +2009,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. To make them again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.25.0 made the files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package 0.26.0 for each case in `testdata/csvwriter`. To make these files again, run `XLSX_TOOLS_PACKAGE=<path of dist/index.js of the npm checkout> node csv-writer.mjs` in `conformance`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

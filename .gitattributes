@@ -3,3 +3,4 @@ testdata/conformance/** -text
 testdata/convert/** -text
 testdata/read/** -text
 testdata/formulas/** -text
+testdata/csvwriter/** -text

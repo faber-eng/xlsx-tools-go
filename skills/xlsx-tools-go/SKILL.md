@@ -18,6 +18,7 @@ The library writes a styled `.xlsx` file in parts. Memory stays flat for any num
 | A CSV or JSON file to .xlsx | `CSVToXlsx`, `JSONToXlsx` |
 | An .xlsx file to CSV or JSON | `XlsxToCSV`, `XlsxToJSON` |
 | An old .xls file to .xlsx | `XlsToXlsx` |
+| Your own rows to a CSV file, row by row | `CreateCSVFile(path, options)` or `NewCSVWriter(output, options)`, then `WriteRow` or `WriteRows` with `[]xlsx.Value`, then `Close` |
 | Read rows from a file | `ReadRows`, `ReadObjects`, `OpenWorkbook` |
 | Put the rows of a small sheet in a slice | `xlsx.Collect(xlsx.ReadRows(path, options), maxRows)`. 0 gives the limit of 100,000 rows. Past the limit, it returns `*ReadError` with `CodeLimit`. |
 | A hidden sheet | `Options.SheetState` for the first sheet, `WithSheetState` in `AddSheet`. At least one sheet must stay visible. |
@@ -399,6 +400,29 @@ func convertUpload(source io.Reader, output io.Writer) error {
 - A `*xlsx.ConvertError` has `Code` and `Record`. The codes are `ConvertBadOption`, `ConvertBadCSV`, `ConvertBadJSON`, `ConvertBadValue`, `ConvertFieldTooLong`, `ConvertTooManyFields`, `ConvertRecordTooBig`, `ConvertTooDeep` and `ConvertUnknownKey`.
 - `XlsToXlsx` copies the values of one sheet. It copies no formulas, styles or other sheets. `XlsxToCSV` and `XlsxToJSON` also read `.xls` files.
 - Command line: `xlsx-tools convert in.xlsx out.csv`.
+
+### Write a CSV file
+
+```go
+csvFile, err := xlsx.CreateCSVFile("report.csv", xlsx.CSVWriterOptions{})
+if err != nil {
+	return err
+}
+row := make([]xlsx.Value, 2)
+for index := 1; index <= 100000; index++ {
+	row[0] = xlsx.Int(int64(index))
+	row[1] = xlsx.Text("Customer " + strconv.Itoa(index))
+	if err := csvFile.WriteRow(row); err != nil {
+		return err
+	}
+}
+summary, err := csvFile.Close()
+```
+
+- `NewCSVWriter(output io.Writer, options)` writes to a stream. `WriteRows([][]xlsx.Value)` writes a batch. `RowCount()` counts the rows.
+- A write error, a bad value or a row of more than 16,384 values stops the writer and removes the partial file. After that, each call returns an error. `Abort(cause)` also removes the file, or calls `CloseWithError(cause)` on a pipe. `Abort` after `Close` does nothing, so `defer csvFile.Abort(nil)` is safe.
+- `CSVWriterOptions`: `Delimiter` (one character), `EOL` (`"\r\n"` or `"\n"`), `NoBOM`, `NoEscapeFormulas` and `Location`. The byte order mark and the formula escape (a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR) are on by default.
+- The text of each value is the same as in `XlsxToCSV`. The memory is flat: the writer keeps no rows.
 
 ## More
 

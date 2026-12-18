@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [The CSV writer](memory/2026-12-18-csv-writer.md) — `NewCSVWriter` and `CreateCSVFile`, port of npm 0.26.0 `createCsvWriter`. It shares `csvFieldWriter` and `textOutput` with `XlsxToCSV`. `NoBOM` and `NoEscapeFormulas` give the npm defaults. The line end is `EOL`. The writer checks the row length first. `Abort` after `Close` does nothing.
 - [Compression option and WriteValues](memory/2026-12-18-writer-speed-options.md) — `Options.Compression` (default, fast) and `WriteValues([][]Value)`. The default keeps the bytes of 0.15.0. A direct path without `Cell` was not worth it.
 - [The writer is synchronous by default](memory/2026-12-18-synchronous-writer.md) — On bonnie at 2 CPUs, the second goroutine cost 31% (reused rows) to 58% (new rows) more CPU. It saved wall time only with reused rows. `Options.Async` (default `false`) turns it on. Same bytes on both paths. Goroutine, heap, allocation and SHA-256 tests run on both paths.
 - [Collect, UTC dates and sheet state](memory/2026-12-17-collect-utc-dates-sheet-state.md) — Same rules and messages as npm 0.25.0. `Collect(seq, maxRows)` replaces `toArray`, with `CodeLimit` past the limit. Date text with `Z` or an offset gives the UTC clock time in every zone, only after a time. `Options.SheetState` and `WithSheetState`, and the conversions refuse them. Reused row slices are safe. The year 0050 differs from JavaScript on purpose.

@@ -1,0 +1,67 @@
+{
+  "options": {
+    "delimiter": "§"
+  },
+  "rows": [
+    [
+      {
+        "t": "text",
+        "v": "id"
+      },
+      {
+        "t": "text",
+        "v": "name"
+      },
+      {
+        "t": "text",
+        "v": "amount"
+      }
+    ],
+    [
+      {
+        "t": "number",
+        "v": 1
+      },
+      {
+        "t": "text",
+        "v": "Ann"
+      },
+      {
+        "t": "number",
+        "v": 12.5
+      }
+    ],
+    [
+      {
+        "t": "number",
+        "v": 2
+      },
+      {
+        "t": "text",
+        "v": "Bob"
+      },
+      {
+        "t": "number",
+        "v": -3
+      }
+    ],
+    [
+      {
+        "t": "text",
+        "v": "a§b"
+      },
+      {
+        "t": "text",
+        "v": "c"
+      },
+      {
+        "t": "number",
+        "v": 1
+      }
+    ]
+  ],
+  "result": {
+    "rows": 4,
+    "bytes": 61
+  }
+}
