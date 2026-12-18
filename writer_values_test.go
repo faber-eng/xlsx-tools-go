@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -621,5 +622,27 @@ func BenchmarkWriteValues(b *testing.B) {
 		if _, err := writer.Close(); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestWriteValuesTooWideRowFailsWithBoundedMemory(t *testing.T) {
+	wide := make([]Value, 2000000)
+	for index := range wide {
+		wide[index] = Number(1)
+	}
+	var output bytes.Buffer
+	writer, err := NewWriter(&output, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	err = writer.WriteValues([][]Value{wide})
+	runtime.ReadMemStats(&after)
+	if err == nil || !strings.Contains(err.Error(), "row 1 has more than 16384 columns") {
+		t.Fatalf("got %v, want the column limit error", err)
+	}
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
+		t.Fatalf("WriteValues allocated %d bytes for a row past the column limit", grown)
 	}
 }

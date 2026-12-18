@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -504,8 +505,9 @@ func (w *Writer) addValueRow(values []Value) error {
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
 	}
-	for len(w.valueCells) < len(values) {
-		w.valueCells = append(w.valueCells, Cell{})
+	values = values[:min(len(values), maxColumns+1)]
+	if len(w.valueCells) < len(values) {
+		w.valueCells = slices.Grow(w.valueCells, len(values)-len(w.valueCells))[:len(values)]
 	}
 	cells := w.valueCells[:len(values)]
 	for index := range values {
