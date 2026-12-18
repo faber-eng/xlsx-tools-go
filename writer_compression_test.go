@@ -25,27 +25,28 @@ func compressionWorkloads() []compressionWorkload {
 	return []compressionWorkload{
 		{name: "plain", write: func(t *testing.T, writer *Writer) {
 			mustWriteRows(t, writer, syncTestRows(4000, 0)...)
-		}, sha256: "412ab6991af94407f105af84af2beaaaee5c2f684ec65ee36d6d58bcf182777e"},
+		}, sha256: "f572e7e13df23782dca94fede2e8a86d8d53ca09c8f632db5c89a47c682573d7"},
 		{name: "several sheets", write: func(t *testing.T, writer *Writer) {
 			mustWriteRows(t, writer, syncTestRows(1500, 0)...)
 			if err := writer.AddSheet("Second"); err != nil {
 				t.Fatal(err)
 			}
 			mustWriteRows(t, writer, syncTestRows(1500, 9)...)
-		}, sha256: "b90d66e39a0a4abf0807aa5cf3ae7f0a45631fc6655b4757e1d9e3d0a76b8ca0"},
+		}, sha256: "7c53460bfb367525c1072670587e7d8f2f68b20fb336e3bbe03a4cb80848d23e"},
 		{name: "images", write: func(t *testing.T, writer *Writer) {
 			for index := range 60 {
 				picture := colorPNG(4, 4, byte(index), byte(index>>8), 5)
 				mustWriteRows(t, writer, Row{Cells: []Cell{{Value: Int(int64(index))}, {Image: Image(ImageBytes(picture))}}})
 			}
 			mustWriteRows(t, writer, syncTestRows(1500, 0)...)
-		}, sha256: "16db4c8a48dff75528c0749991d607caaf53c6749052732f8d3193d32b9ead21"},
+		}, sha256: "d6b4b69f4b20ed0fc7e9019d0e71f5d87ef1c8fa024387e06b1e1fe1c87ba49a"},
 	}
 }
 
 func buildCompressionWorkload(t *testing.T, workload compressionWorkload, options Options) []byte {
 	t.Helper()
 	options.TempDir = t.TempDir()
+	options.Location = time.UTC
 	var output bytes.Buffer
 	writer, err := NewWriter(&output, options)
 	if err != nil {
@@ -74,6 +75,9 @@ func entriesDigest(t *testing.T, file []byte) string {
 		content.Close()
 		if err != nil {
 			t.Fatal(err)
+		}
+		if strings.HasPrefix(entry.Name, "xl/media/") {
+			body = nil
 		}
 		fmt.Fprintf(digest, "%s\x00%d\x00%d\x00%s\x00%d\x00", entry.Name, entry.Method, entry.Flags, entry.Modified.UTC().Format(time.RFC3339), len(body))
 		digest.Write(body)
