@@ -1,0 +1,1 @@
+<html><body><table><tr><td x:str="&notit; &amp=1 &copy1 &copy; &amp &amp. &amp; &AMP= &lt2 &lt-">a</td><td x:str="&notin &notin; &not= &not &not! &para &para2">b</td><td x:str="x&copy=y">c</td><td x:str="x&copy y">d</td></tr></table></body></html>

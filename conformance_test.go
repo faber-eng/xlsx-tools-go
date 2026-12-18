@@ -524,6 +524,7 @@ func TestConformance(t *testing.T) {
 	cases := append(loadConformanceCases(t), loadConformanceImageCases(t)...)
 	cases = append(cases, loadConformanceChartCases(t)...)
 	cases = append(cases, loadConformanceWidthCases(t)...)
+	cases = append(cases, loadConformanceHTMLCases(t)...)
 	for _, testCase := range cases {
 		t.Run(testCase.Name, func(t *testing.T) {
 			content, result, err := runConformanceCase(testCase)
