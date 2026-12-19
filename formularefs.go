@@ -32,9 +32,11 @@ const (
 )
 
 type compiledFormula struct {
-	text       string
-	references []int32
-	textUnits  int
+	text        string
+	references  []int32
+	textUnits   int
+	prefixes    []int32
+	hasPrefixes bool
 }
 
 type formulaPart struct {
@@ -281,17 +283,42 @@ func utf16UnitsOfBytes(text []byte) int {
 }
 
 func compileFormula(text string) compiledFormula {
+	return compileFormulaWith(text, false)
+}
+
+func compileFormulaWithPrefixes(text string) compiledFormula {
+	return compileFormulaWith(text, true)
+}
+
+func compileFormulaWith(text string, recordPrefixes bool) compiledFormula {
 	references := make([]int32, 0, referenceStride*8)
+	var prefixes []int32
+	if recordPrefixes {
+		prefixes = make([]int32, 0, prefixStride*8)
+	}
+	var spans prefixSpans
+	spans.reset()
 	length := len(text)
 	index := 0
 	for index < length {
 		code := text[index]
 		if code == '"' || code == '\'' {
+			quoteStart := index
 			index = skipQuoted(text, index, code)
+			if recordPrefixes && code == '\'' {
+				spans.quotedStart = quoteStart
+				spans.quotedEnd = index
+			}
 			continue
 		}
 		if code == '[' {
+			if recordPrefixes {
+				spans.bracketStart = index
+			}
 			index = skipBrackets(text, index)
+			if recordPrefixes {
+				spans.bracketEnd = index
+			}
 			continue
 		}
 		if code == '#' {
@@ -302,6 +329,9 @@ func compileFormula(text string) compiledFormula {
 		if first == -1 {
 			index++
 			continue
+		}
+		if recordPrefixes {
+			spans.push(index, first)
 		}
 		if index > 0 && isNameNeighbour(text[index-1]) {
 			index = first
@@ -333,13 +363,26 @@ func compileFormula(text string) compiledFormula {
 		if paired {
 			flags |= flagRangeStart
 		}
+		if recordPrefixes {
+			found := spans.find(text, index)
+			prefixes = append(prefixes, int32(found.start), int32(found.end), int32(found.flags))
+			if paired {
+				prefixes = append(prefixes, 0, 0, 0)
+			}
+		}
 		references = append(references, int32(head.kind), int32(index), int32(first), int32(head.column), int32(head.row), int32(flags))
 		if paired {
 			references = append(references, int32(head.kind), int32(first+1), int32(end), int32(tail.column), int32(tail.row), int32(tail.flags|flagRangeEnd))
 		}
 		index = end
+		spans.clearWord()
 	}
-	return compiledFormula{text: text, references: slices.Clone(references), textUnits: utf16Length(text)}
+	compiled := compiledFormula{text: text, references: slices.Clone(references), textUnits: utf16Length(text)}
+	if recordPrefixes {
+		compiled.prefixes = slices.Clone(prefixes)
+		compiled.hasPrefixes = true
+	}
+	return compiled
 }
 
 func (c compiledFormula) bytes() int64 {

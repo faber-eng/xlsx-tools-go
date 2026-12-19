@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Template groundwork](memory/2026-12-20-template-groundwork.md) — Raw zip copy and its check, the XML rewriter (no pause, a callback), `insertRows` and the npm corpus. The rewriter keeps bytes, npm turns bad UTF-8 into U+FFFD.
 - [The full HTML reference table and the HTML input of the writer](memory/2026-12-19-html-references-and-writer-input.md) — Same references and table rules as npm 0.27.0. 2,231 names in a deflated Go string (`tools/genhtmlentities`), loaded at first use. The writer HTML uses the reader tokenizer and `htmlTableTracker`, and `golang.org/x/net` is gone. Input that ends inside a comment, a raw text element or a quote is `CodeBadXML`. `WriteHTML` keeps a tag limit, strings have none. The conformance pin is 0.27.0.
 - [The CSV writer](memory/2026-12-18-csv-writer.md) — `NewCSVWriter` and `CreateCSVFile`, port of npm 0.26.0 `createCsvWriter`. It shares `csvFieldWriter` and `textOutput` with `XlsxToCSV`. `NoBOM` and `NoEscapeFormulas` give the npm defaults. The line end is `EOL`. The writer checks the row length first. `Abort` after `Close` does nothing.
 - [Compression option and WriteValues](memory/2026-12-18-writer-speed-options.md) — `Options.Compression` (default, fast) and `WriteValues([][]Value)`. The default keeps the bytes of 0.15.0. A direct path without `Cell` was not worth it.
