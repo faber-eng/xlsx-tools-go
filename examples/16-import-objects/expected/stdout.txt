@@ -1,0 +1,6 @@
+inserted 20 rows in 3 batches
+SKU-00001 Product 1 1 3.17 2026-01-04
+SKU-00002 Product 2 2 6.34 2026-01-07
+SKU-00003 Product 3 3 9.51 2026-01-10
+import failed, row 5: Quantity must be a whole number, not "twelve"
+rows in the table: 20

@@ -1,0 +1,10 @@
+<html>
+<body>
+<table border="1">
+  <tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr>
+  <tr><td>2026-11-03</td><td>Salary November</td><td></td><td>3,200.00</td><td>5,200.00</td></tr>
+  <tr><td>2026-11-04</td><td>Rent</td><td>1,250.00</td><td></td><td>3,950.00</td></tr>
+  <tr><td>2026-11-07</td><td>Grocery store</td><td>86.40</td><td></td><td>3,863.60</td></tr>
+</table>
+</body>
+</html>

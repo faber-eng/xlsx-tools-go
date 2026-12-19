@@ -7,12 +7,17 @@ import (
 	"path/filepath"
 )
 
+const OutputDirectoryVariable = "XLSX_EXAMPLES_OUTPUT"
+
 func OutputPath(fileName string) (string, error) {
-	root, err := moduleRoot()
-	if err != nil {
-		return "", err
+	directory := os.Getenv(OutputDirectoryVariable)
+	if directory == "" {
+		root, err := moduleRoot()
+		if err != nil {
+			return "", err
+		}
+		directory = filepath.Join(root, "examples", "output")
 	}
-	directory := filepath.Join(root, "examples", "output")
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return "", fmt.Errorf("create output directory: %w", err)
 	}
@@ -38,4 +43,12 @@ func moduleRoot() (string, error) {
 		}
 		directory = parent
 	}
+}
+
+func InputPath(directory, fileName string) (string, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "examples", directory, fileName), nil
 }

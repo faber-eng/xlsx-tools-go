@@ -1,0 +1,17 @@
+{
+  "sheets": [
+    {"name": "Summary", "state": "visible", "rows": [
+      [1, ["Sales by region, January to June"]]
+    ]},
+    {"name": "Sales", "state": "visible", "rows": [
+      [1, ["Month","North","South","West"]],
+      [2, ["Jan",120,95,70]],
+      [3, ["Feb",135,100,82]],
+      [4, ["Mar",150,110,90]],
+      [5, ["Apr",142,125,96]],
+      [6, ["May",160,130,104]],
+      [7, ["Jun",175,138,118]]
+    ]}
+  ],
+  "charts": 2
+}

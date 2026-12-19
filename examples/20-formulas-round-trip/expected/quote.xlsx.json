@@ -1,0 +1,11 @@
+{
+  "sheets": [
+    {"name": "Quote", "state": "visible", "rows": [
+      [1, ["Item","Quantity","Unit price","Line total","With tax"]],
+      [2, ["Pump",3,150,{"formula":"B2*C2","result":450},{"array":"E2:E4","formula":"D2:D4*1.1","result":495}]],
+      [3, ["Valve",10,14,{"formula":"B3*C3","result":140},154]],
+      [4, ["Filter",6,30,{"formula":"B4*C4","result":180},198]],
+      [5, ["Total",{"formula":"SUM(B2:B4)","result":19},null,{"formula":"SUM(D2:D4)","result":770},{"formula":"SUM(E2:E4)","result":847}]]
+    ]}
+  ]
+}

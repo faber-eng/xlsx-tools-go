@@ -1,0 +1,18 @@
+{
+  "sheets": [
+    {"name": "Orders", "state": "visible", "rows": [
+      [1, ["Order","Customer","Status","Amount","Order page"]],
+      [2, ["SO-1001","Nusa Trading","Open",3597,{"formula":"HYPERLINK(\"https://example.com/orders/SO-1001\",\"Open\")","result":"Open"}]],
+      [3, ["SO-1002","Kopi Hijau","Shipped",648.5,{"formula":"HYPERLINK(\"https://example.com/orders/SO-1002\",\"Open\")","result":"Open"}]],
+      [4, ["SO-1003","Laut Biru","Open",1113.5,{"formula":"HYPERLINK(\"https://example.com/orders/SO-1003\",\"Open\")","result":"Open"}]],
+      [5, ["SO-1004","Sinar Mas Kecil","Cancelled",1319.4,{"formula":"HYPERLINK(\"https://example.com/orders/SO-1004\",\"Open\")","result":"Open"}]],
+      [6, ["SO-1005","Tani Makmur","Shipped",275,{"formula":"HYPERLINK(\"https://example.com/orders/SO-1005\",\"Open\")","result":"Open"}]]
+    ]},
+    {"name": "Total", "state": "visible", "rows": [
+      [1, ["Total",{"formula":"SUM(Orders!D2:D6)","result":6953.4}]]
+    ]}
+  ],
+  "listValidations": ["sheet1 C2:C6 list &quot;Open,Shipped,Cancelled&quot;"],
+  "autoFilters": ["sheet1 A1:E6"],
+  "frozenPanes": ["sheet1 frozen rows 1"]
+}

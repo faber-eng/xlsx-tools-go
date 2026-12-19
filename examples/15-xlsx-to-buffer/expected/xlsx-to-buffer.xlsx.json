@@ -1,0 +1,10 @@
+{
+  "sheets": [
+    {"name": "Stock", "state": "visible", "rows": [
+      [1, ["SKU","Name","Units","Price"]],
+      [2, ["A-100","Laptop",4,1299.5]],
+      [3, ["B-200","Monitor",10,299.05]],
+      [4, ["C-300","Dock",7,149.11]]
+    ]}
+  ]
+}

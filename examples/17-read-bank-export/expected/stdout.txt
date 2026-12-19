@@ -1,0 +1,15 @@
+bank-html.xls: format html
+  row 1: text "Date" | text "Description" | text "Debit" | text "Credit" | text "Balance"
+  row 2: date 2026-11-03 | text "Salary November" | empty | number 3200 | number 5200
+  row 3: date 2026-11-04 | text "Rent" | number 1250 | empty | number 3950
+  row 4: date 2026-11-07 | text "Grocery store" | number 86.4 | empty | number 3863.6
+bank-spreadsheetml.xls: format spreadsheetml
+  row 1: text "Date" | text "Description" | text "Debit" | text "Credit" | text "Balance"
+  row 2: date 2026-11-03 | text "Salary November" | empty | number 3200 | number 5200
+  row 3: date 2026-11-04 | text "Rent" | number 1250 | empty | number 3950
+  row 4: date 2026-11-07 | text "Grocery store" | number 86.4 | empty | number 3863.6
+bank-tab.xls: format tsv
+  row 1: text "Date" | text "Description" | text "Debit" | text "Credit" | text "Balance"
+  row 2: date 2026-11-03 | text "Salary November" | empty | number 3200 | number 5200
+  row 3: date 2026-11-04 | text "Rent" | number 1250 | empty | number 3950
+  row 4: date 2026-11-07 | text "Grocery store" | number 86.4 | empty | number 3863.6

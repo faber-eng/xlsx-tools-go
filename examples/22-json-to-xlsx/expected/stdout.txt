@@ -1,0 +1,4 @@
+orders.json -> 4 rows, sheet: Orders
+events.ndjson -> 4 rows
+events without ExtraKeys: UNKNOWN_KEY, object 3: Object 3 has the key "reason", which the first object does not have. Set ObjectColumns, or set ExtraKeys to "ignore".
+nested 70 levels: TOO_DEEP, object 1: Record 1 has more than 64 levels of nesting

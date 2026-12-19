@@ -1,0 +1,10 @@
+0 Orders visible
+1 Customers visible
+2 Archive hidden
+By name: Customers
+  1 | Customer | City
+  2 | Acme | Surabaya
+  3 | Borealis | Bandung
+By index: 2
+  1 | Order | Reason
+  2 | 900 | Cancelled
