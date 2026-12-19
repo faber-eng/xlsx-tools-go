@@ -34,7 +34,7 @@ func makeInput(arguments []string) int {
 	}
 	switch arguments[0] {
 	case "make-plain":
-		_, err = oursWrite(inputPath("plain", rows), rows, false)
+		_, err = oursWrite(inputPath("plain", rows), rows, false, oursVariant{})
 	case "make-shared":
 		err = writeSharedStringsFile(inputPath("shared", rows), rows)
 	}
