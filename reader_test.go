@@ -445,3 +445,14 @@ func TestFixturesFromOtherWriters(t *testing.T) {
 		workbook.Close()
 	}
 }
+
+func TestSheetElementWithIdAndPrefixedIdReadsTheRelationshipFromThePrefixedAttribute(t *testing.T) {
+	workbook := `<workbook xmlns="` + mainNamespace + `" xmlns:r="` + relNamespace + `"><sheets><sheet name="Data" sheetId="1" id="rId2" r:id="rId1"/></sheets></workbook>`
+	relationships := `<Relationship Id="rId2" Type="` + relNamespace + `/chartsheet" Target="chartsheets/sheet1.xml"/>`
+	file := buildTestXLSX(t, testSheet(`<row r="1"><c r="A1"><v>7</v></c></row>`), buildOptions{workbook: workbook, relationships: relationships})
+	rows := collectRows(t, file, ReadOptions{})
+	if len(rows) != 1 || len(rows[0].Values) != 1 {
+		t.Fatalf("rows: %v", rows)
+	}
+	expectValues(t, rows[0].Values, 7.0)
+}

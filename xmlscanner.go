@@ -21,19 +21,37 @@ const (
 )
 
 type xmlAttributes struct {
-	names  [][]byte
-	values [][]byte
-	count  int
-	arena  []byte
+	names    [][]byte
+	values   [][]byte
+	prefixed []bool
+	count    int
+	arena    []byte
 }
 
 func (a *xmlAttributes) get(name string) ([]byte, bool) {
+	return a.lookup(name, false)
+}
+
+func (a *xmlAttributes) getPrefixed(name string) ([]byte, bool) {
+	return a.lookup(name, true)
+}
+
+func (a *xmlAttributes) lookup(name string, preferPrefixed bool) ([]byte, bool) {
+	var fallback []byte
+	found := false
 	for index := 0; index < a.count; index++ {
-		if string(a.names[index]) == name {
+		if string(a.names[index]) != name {
+			continue
+		}
+		if a.prefixed[index] == preferPrefixed {
 			return a.values[index], true
 		}
+		if !found {
+			fallback = a.values[index]
+			found = true
+		}
 	}
-	return nil, false
+	return fallback, found
 }
 
 type xmlHandler interface {
@@ -464,19 +482,22 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			if err != nil {
 				return -1, err
 			}
-			attributes.set(localXMLName(attributeName), value)
+			local := localXMLName(attributeName)
+			attributes.set(local, value, len(local) != len(attributeName))
 		}
 		index = closing + 1
 	}
 }
 
-func (a *xmlAttributes) set(name, value []byte) {
+func (a *xmlAttributes) set(name, value []byte, prefixed bool) {
 	if a.count == len(a.names) {
 		a.names = append(a.names, nil)
 		a.values = append(a.values, nil)
+		a.prefixed = append(a.prefixed, false)
 	}
 	a.names[a.count] = name
 	a.values[a.count] = value
+	a.prefixed[a.count] = prefixed
 	a.count++
 }
 

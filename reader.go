@@ -186,7 +186,7 @@ func (h *workbookHandler) open(name []byte, attributes *xmlAttributes) error {
 		if len(sheetName) > maxSheetNameBytes {
 			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameBytes))
 		}
-		id, _ := attributes.get("id")
+		id, _ := attributes.getPrefixed("id")
 		h.sheets = append(h.sheets, workbookSheet{name: string(sheetName), state: state, relationshipID: string(id)})
 	case "workbookPr":
 		if value, found := attributes.get("date1904"); found {
