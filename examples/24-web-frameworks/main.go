@@ -21,6 +21,7 @@ const (
 	xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	orderCount      = 20
 	batchSize       = 8
+	downloadTimeout = 5 * time.Minute
 )
 
 type order struct {
@@ -37,8 +38,14 @@ func main() {
 	if *check {
 		err = runCheck()
 	} else {
-		log.Println("Open http://localhost:3000/orders.xlsx")
-		err = http.ListenAndServe(*address, ordersHandler())
+		log.Printf("Listening on %s. Download the file from the path /orders.xlsx", *address)
+		server := &http.Server{
+			Addr:              *address,
+			Handler:           ordersHandler(),
+			ReadHeaderTimeout: 10 * time.Second,
+			WriteTimeout:      downloadTimeout,
+		}
+		err = server.ListenAndServe()
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -123,7 +130,7 @@ func runCheck() error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	server := &http.Server{Handler: ordersHandler()}
+	server := &http.Server{Handler: ordersHandler(), ReadHeaderTimeout: 10 * time.Second}
 	go server.Serve(listener)
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -148,9 +155,8 @@ func runCheck() error {
 	if err != nil {
 		return fmt.Errorf("create file: %w", err)
 	}
-	defer file.Close()
 	written, err := io.Copy(file, response.Body)
-	if err != nil {
+	if err := errors.Join(err, file.Close()); err != nil {
 		return fmt.Errorf("save body: %w", err)
 	}
 	fmt.Println("Body saved:", written > 0)

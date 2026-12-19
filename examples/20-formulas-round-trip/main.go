@@ -1,18 +1,32 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
 	"regexp"
+	"strconv"
+	"strings"
 
 	xlsx "github.com/faber-eng/xlsx-tools-go"
 	"github.com/faber-eng/xlsx-tools-go/examples/internal/exampledb"
 )
 
+const writtenSheet = "Quote"
+
 var (
-	riskyFunction     = regexp.MustCompile(`(?i)\b(WEBSERVICE|HYPERLINK|CALL|REGISTER|EXEC|DDE)\s*\(`)
-	externalReference = regexp.MustCompile(`\[\d+\]|'?[A-Za-z]:\\`)
+	allowedFunctions = map[string]bool{
+		"SUM": true, "AVERAGE": true, "MIN": true, "MAX": true, "COUNT": true, "COUNTA": true,
+		"ROUND": true, "IF": true, "AND": true, "OR": true, "NOT": true, "ABS": true,
+	}
+	functionCall  = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_.]*\(`)
+	stringLiteral = regexp.MustCompile(`"(?:[^"]|"")*"`)
+	readLimits    = []xlsx.OpenOption{
+		xlsx.WithMaxSourceBytes(1 << 20),
+		xlsx.WithMaxUncompressedBytes(8 << 20),
+		xlsx.WithMaxCells(100000),
+	}
 )
 
 func main() {
@@ -44,7 +58,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("risky formulas in template.xlsx:", len(replaceRiskyFormulas(quote)))
+	fmt.Println("blocked formulas in template.xlsx:", len(replaceBlockedFormulas(quote)))
 	changeInputs(quote)
 	if err := writeGrid(quotePath, quote); err != nil {
 		return err
@@ -58,8 +72,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	replaced := replaceRiskyFormulas(supplier)
-	fmt.Println("risky formulas in untrusted.xlsx:", len(replaced))
+	replaced := replaceBlockedFormulas(supplier)
+	fmt.Println("blocked formulas in untrusted.xlsx:", len(replaced))
 	for _, cell := range replaced {
 		fmt.Println("  replaced by its result:", cell)
 	}
@@ -70,31 +84,75 @@ func run() error {
 	return printFormulas(copyPath)
 }
 
-func isRisky(formulaText string) bool {
-	return riskyFunction.MatchString(formulaText) || externalReference.MatchString(formulaText)
+func isBlocked(formulaText string) bool {
+	if strings.ContainsAny(formulaText, "|[\\") {
+		return true
+	}
+	code := stringLiteral.ReplaceAllString(formulaText, `""`)
+	for _, call := range functionCall.FindAllString(code, -1) {
+		if !allowedFunctions[strings.ToUpper(strings.TrimSuffix(call, "("))] {
+			return true
+		}
+	}
+	for index := 0; index < len(code); index++ {
+		if code[index] == '!' && sheetBefore(code, index) != writtenSheet {
+			return true
+		}
+	}
+	return false
+}
+
+func sheetBefore(code string, bang int) string {
+	if bang > 0 && code[bang-1] == '\'' {
+		open := strings.LastIndex(code[:bang-1], "'")
+		if open < 0 {
+			return ""
+		}
+		return code[open+1 : bang-1]
+	}
+	start := bang
+	for start > 0 {
+		character := code[start-1]
+		if character != '_' && character != '.' && (character < '0' || character > '9') && (character < 'A' || character > 'Z') && (character < 'a' || character > 'z') {
+			break
+		}
+		start--
+	}
+	return code[start:bang]
+}
+
+func columnName(column int) string {
+	name := ""
+	for number := column + 1; number > 0; number = (number - 1) / 26 {
+		name = string(rune('A'+(number-1)%26)) + name
+	}
+	return name
 }
 
 func cellName(rowNumber, column int) string {
-	return fmt.Sprintf("%c%d", 'A'+column, rowNumber)
+	return columnName(column) + strconv.Itoa(rowNumber)
 }
 
 func readGrid(path string) ([][]xlsx.Value, error) {
 	var grid [][]xlsx.Value
-	for row, err := range xlsx.ReadRows(path, xlsx.ReadOptions{Formulas: true}) {
+	for row, err := range xlsx.ReadRows(path, xlsx.ReadOptions{Formulas: true}, readLimits...) {
 		if err != nil {
 			return nil, err
 		}
-		grid = append(grid, row.Values)
+		for len(grid) < row.Number {
+			grid = append(grid, nil)
+		}
+		grid[row.Number-1] = row.Values
 	}
 	return grid, nil
 }
 
-func replaceRiskyFormulas(grid [][]xlsx.Value) []string {
+func replaceBlockedFormulas(grid [][]xlsx.Value) []string {
 	var replaced []string
 	for index, values := range grid {
 		for column, value := range values {
 			formula, ok := value.AsFormula()
-			if ok && isRisky(formula.Formula) {
+			if ok && isBlocked(formula.Formula) {
 				replaced = append(replaced, cellName(index+1, column)+" "+formula.Formula)
 				grid[index][column] = formula.Result
 			}
@@ -162,7 +220,7 @@ func writeGrid(path string, grid [][]xlsx.Value) error {
 		rows = append(rows, xlsx.Row{Cells: cells})
 	}
 	if err := writer.WriteRows(rows); err != nil {
-		return writer.Abort(err)
+		return errors.Join(err, writer.Abort(err))
 	}
 	if _, err := writer.Close(); err != nil {
 		return fmt.Errorf("close writer: %w", err)

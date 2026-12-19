@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strconv"
 
 	xlsx "github.com/faber-eng/xlsx-tools-go"
 	"github.com/faber-eng/xlsx-tools-go/examples/internal/exampledb"
@@ -47,7 +49,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("create writer: %w", err)
 	}
-	if err := writeOrders(writer, loadOrders()); err != nil {
+	orders := loadOrders()
+	if err := writeOrders(writer, orders); err != nil {
 		return errors.Join(err, writer.Abort(err))
 	}
 	result, err := writer.Close()
@@ -59,6 +62,8 @@ func run() error {
 }
 
 func writeOrders(writer *xlsx.Writer, orders []order) error {
+	columns := slices.Clone(columns)
+	columns[2].ListLastRow = len(orders) + 1
 	total := 0.0
 	for start := 0; start < len(orders); start += pageSize {
 		page := orders[start:min(start+pageSize, len(orders))]
@@ -77,13 +82,12 @@ func writeOrders(writer *xlsx.Writer, orders []order) error {
 			return fmt.Errorf("write page: %w", err)
 		}
 	}
-	const firstDataRow = 2
 	lastDataRow := writer.RowCount()
-	totalRow := map[string]any{
-		"customer": "Total",
-		"amount":   xlsx.Formula(fmt.Sprintf("SUM(D%d:D%d)", firstDataRow, lastDataRow)).WithResult(xlsx.Number(total)),
+	if err := writer.AddSheet("Total", xlsx.WithAutoFilter(false), xlsx.WithFreezeRows(0)); err != nil {
+		return fmt.Errorf("add total sheet: %w", err)
 	}
-	if err := writer.WriteObjects([]map[string]any{totalRow}, columns...); err != nil {
+	sum := xlsx.Formula("SUM(Orders!D2:D" + strconv.Itoa(lastDataRow) + ")").WithResult(xlsx.Number(total))
+	if err := writer.WriteValues([][]xlsx.Value{{xlsx.Text("Total"), sum.Value()}}); err != nil {
 		return fmt.Errorf("write total row: %w", err)
 	}
 	return nil

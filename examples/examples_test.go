@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	xlsx "github.com/faber-eng/xlsx-tools-go"
+	"github.com/faber-eng/xlsx-tools-go/examples/internal/exampledb"
 )
 
 var update = flag.Bool("update", false, "rewrite the expected files")
@@ -34,7 +36,6 @@ type example struct {
 	slug       string
 	runs       []invocation
 	outputs    []string
-	absent     []string
 	transcript bool
 }
 
@@ -52,32 +53,87 @@ var examples = []example{
 	{slug: "20-formulas-round-trip", outputs: []string{"20-quote.xlsx", "20-untrusted-copy.xlsx"}},
 	{slug: "21-workbook-to-json", outputs: []string{"21-orders.json", "21-orders.ndjson"}},
 	{slug: "22-json-to-xlsx", outputs: []string{"22-orders.xlsx", "22-events.xlsx"}},
-	{slug: "23-stop-export-on-timeout", outputs: []string{"23-stop-export-on-timeout.xlsx"}, absent: []string{"23-stopped.xlsx"}},
+	{slug: "23-stop-export-on-timeout", outputs: []string{"23-stop-export-on-timeout.xlsx"}},
 	{slug: "24-web-frameworks", runs: []invocation{{args: []string{"-check"}}}, outputs: []string{"24-web-frameworks.xlsx"}},
 	{
 		slug: "25-command-line-job",
 		runs: []invocation{
-			{args: []string{"-in", "examples/25-command-line-job/orders.csv", "-out", "examples/output/25-orders.xlsx", "-sheet", "Orders"}},
-			{args: []string{"-in", "examples/25-command-line-job/bad.csv", "-out", "examples/output/25-bad.xlsx"}, wantExit: 1},
+			{args: []string{"-in", "examples/25-command-line-job/orders.csv", "-out", outputToken + "/25-orders.xlsx", "-sheet", "Orders"}},
+			{args: []string{"-in", "examples/25-command-line-job/bad.csv", "-out", outputToken + "/25-bad.xlsx"}, wantExit: 1},
+			{args: []string{"-in", "examples/25-command-line-job/bad.csv", "-out", outputToken + "/25-orders.xlsx"}, wantExit: 1},
+			{args: []string{"-in", "examples/25-command-line-job/orders.csv", "-out", "examples/25-command-line-job/orders.csv"}, wantExit: 2},
 			{args: []string{}, wantExit: 2},
+			{args: []string{"-h"}},
 		},
 		outputs:    []string{"25-orders.xlsx"},
-		absent:     []string{"25-bad.xlsx"},
 		transcript: true,
 	},
 }
+
+const outputToken = "{output}"
 
 func TestExamples(t *testing.T) {
 	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkExampleList(t, root)
 	binaries := t.TempDir()
 	for _, e := range examples {
 		t.Run(e.slug, func(t *testing.T) {
+			t.Parallel()
 			runExample(t, root, binaries, e)
 		})
 	}
+}
+
+func checkExampleList(t *testing.T, root string) {
+	t.Helper()
+	listed := make(map[string]bool, len(examples))
+	for _, e := range examples {
+		if listed[e.slug] {
+			t.Errorf("example %s is in the list twice", e.slug)
+		}
+		listed[e.slug] = true
+	}
+	folders, err := filepath.Glob(filepath.Join(root, "examples", "[0-9][0-9]-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range folders {
+		slug := filepath.Base(folder)
+		info, err := os.Stat(filepath.Join(folder, "expected"))
+		if err != nil || !info.IsDir() {
+			if listed[slug] {
+				t.Errorf("example %s is in the list but has no expected folder", slug)
+			}
+			continue
+		}
+		if !listed[slug] {
+			t.Errorf("example %s has an expected folder but is not in the test list", slug)
+		}
+		delete(listed, slug)
+	}
+	for slug := range listed {
+		t.Errorf("example %s is in the list but its folder does not exist", slug)
+	}
+}
+
+func listFiles(t *testing.T, directory string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(directory)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	sort.Strings(names)
+	return names
 }
 
 func runExample(t *testing.T, root, binaries string, e example) {
@@ -91,12 +147,7 @@ func runExample(t *testing.T, root, binaries string, e example) {
 		t.Fatalf("build failed: %v\n%s", err, output)
 	}
 
-	outputDirectory := filepath.Join(root, "examples", "output")
-	for _, name := range append(append([]string{}, e.outputs...), e.absent...) {
-		if err := os.Remove(filepath.Join(outputDirectory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			t.Fatal(err)
-		}
-	}
+	outputDirectory := t.TempDir()
 
 	runs := e.runs
 	if len(runs) == 0 {
@@ -104,12 +155,18 @@ func runExample(t *testing.T, root, binaries string, e example) {
 	}
 	var transcript bytes.Buffer
 	for _, r := range runs {
-		stdout, stderr, exit := runBinary(t, root, binary, r.args)
+		args := make([]string, len(r.args))
+		shown := make([]string, len(r.args))
+		for index, arg := range r.args {
+			args[index] = strings.ReplaceAll(arg, outputToken, outputDirectory)
+			shown[index] = strings.ReplaceAll(arg, outputToken, "examples/output")
+		}
+		stdout, stderr, exit := runBinary(t, root, binary, args, outputDirectory)
 		if exit != r.wantExit {
 			t.Fatalf("%s: exit code %d, want %d\nstdout:\n%s\nstderr:\n%s", e.slug, exit, r.wantExit, stdout, stderr)
 		}
 		if e.transcript {
-			transcript.WriteString("$ csv2xlsx " + strings.Join(r.args, " ") + "\n")
+			transcript.WriteString("$ csv2xlsx " + strings.Join(shown, " ") + "\n")
 			transcript.Write(stdout)
 			for _, line := range strings.SplitAfter(string(stderr), "\n") {
 				if line != "" {
@@ -127,6 +184,12 @@ func runExample(t *testing.T, root, binaries string, e example) {
 
 	expectedDirectory := filepath.Join(root, "examples", e.slug, "expected")
 	compare(t, e.slug, expectedDirectory, "stdout.txt", transcript.Bytes())
+	wantFiles := append([]string{}, e.outputs...)
+	sort.Strings(wantFiles)
+	if gotFiles := listFiles(t, outputDirectory); !slices.Equal(gotFiles, wantFiles) {
+		t.Errorf("%s: the program wrote the files %q, want %q", e.slug, gotFiles, wantFiles)
+	}
+	compared := map[string]bool{"stdout.txt": true}
 	for _, name := range e.outputs {
 		path := filepath.Join(outputDirectory, name)
 		got, err := os.ReadFile(path)
@@ -143,10 +206,14 @@ func runExample(t *testing.T, root, binaries string, e example) {
 			expectedName += ".json"
 		}
 		compare(t, e.slug, expectedDirectory, expectedName, got)
+		compared[expectedName] = true
 	}
-	for _, name := range e.absent {
-		if _, err := os.Stat(filepath.Join(outputDirectory, name)); err == nil {
-			t.Errorf("%s: file %s must not exist", e.slug, name)
+	if *update {
+		return
+	}
+	for _, name := range listFiles(t, expectedDirectory) {
+		if !compared[name] {
+			t.Errorf("%s: expected file %s is not compared with any output", e.slug, name)
 		}
 	}
 }
@@ -162,12 +229,13 @@ func goTool() string {
 	return filepath.Join(runtime.GOROOT(), "bin", name)
 }
 
-func runBinary(t *testing.T, root, binary string, args []string) ([]byte, []byte, int) {
+func runBinary(t *testing.T, root, binary string, args []string, outputDirectory string) ([]byte, []byte, int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	command := exec.CommandContext(ctx, binary, args...)
 	command.Dir = root
+	command.Env = append(os.Environ(), exampledb.OutputDirectoryVariable+"="+outputDirectory)
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr

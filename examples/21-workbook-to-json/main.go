@@ -18,6 +18,11 @@ var readOptions = xlsx.ReadOptions{
 	Location:  time.UTC,
 }
 
+const (
+	serveAddress    = ":8080"
+	downloadTimeout = 2 * time.Minute
+)
+
 type target struct {
 	urlPath     string
 	fileName    string
@@ -61,9 +66,14 @@ func run(serve bool) error {
 	if !serve {
 		return nil
 	}
-	handler := ordersHandler(source)
+	server := &http.Server{
+		Addr:              serveAddress,
+		Handler:           ordersHandler(source),
+		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:      downloadTimeout,
+	}
 	fmt.Println("Listening on http://localhost:8080")
-	return http.ListenAndServe(":8080", handler)
+	return server.ListenAndServe()
 }
 
 func ordersHandler(source string) http.Handler {
@@ -76,12 +86,31 @@ func ordersHandler(source string) http.Handler {
 				return
 			}
 			defer workbook.Close()
-			response.Header().Set("Content-Type", t.contentType)
-			_, err = workbook.ToJSON(response, xlsx.XlsxToJSONOptions{ReadOptions: readOptions, Format: t.format})
-			if err != nil {
-				log.Println(err)
+			output := &lazyResponse{response: response, contentType: t.contentType}
+			_, err = workbook.ToJSON(output, xlsx.XlsxToJSONOptions{ReadOptions: readOptions, Format: t.format})
+			if err == nil {
+				return
 			}
+			log.Println(err)
+			if output.started {
+				panic(http.ErrAbortHandler)
+			}
+			http.Error(response, "The export failed", http.StatusInternalServerError)
 		})
 	}
 	return mux
+}
+
+type lazyResponse struct {
+	response    http.ResponseWriter
+	contentType string
+	started     bool
+}
+
+func (l *lazyResponse) Write(data []byte) (int, error) {
+	if !l.started && len(data) > 0 {
+		l.response.Header().Set("Content-Type", l.contentType)
+		l.started = true
+	}
+	return l.response.Write(data)
 }

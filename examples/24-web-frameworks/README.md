@@ -7,7 +7,7 @@ go run ./examples/24-web-frameworks
 go run ./examples/24-web-frameworks -check
 ```
 
-The first command starts a server. Open `http://localhost:3000/orders.xlsx`.
+The first command starts a server. Open `http://localhost:3000/orders.xlsx`. The flag `-addr` changes the address.
 
 The flag `-check` starts a server on a free port, requests the file once, saves it to `examples/output/24-web-frameworks.xlsx` and stops.
 
@@ -17,6 +17,8 @@ The flag `-check` starts a server on a free port, requests the file once, saves 
 - **Headers first.** Set `Content-Type` and `Content-Disposition` before the first write.
 - **Stop with the client.** `r.Context()` ends when the client leaves. The loop checks it for each row.
 - **Errors in the middle of a download.** The server sent the status already. The handler calls `panic(http.ErrAbortHandler)`. The server then closes the connection, and the client sees a broken download.
+
+- **Server timeouts.** The server has `ReadHeaderTimeout` of 10 seconds. It has `WriteTimeout` of 5 minutes. A download that takes longer than `WriteTimeout` stops. Set a longer value for a large export.
 
 ## Gin
 
@@ -36,6 +38,8 @@ log.Fatal(router.Run(":3000"))
 ```
 
 ## Echo
+
+The snippet uses Echo v5 (`github.com/labstack/echo/v5`). In v5, the handler takes `*echo.Context`.
 
 ```go
 e := echo.New()

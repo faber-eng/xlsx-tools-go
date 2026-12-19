@@ -20,6 +20,8 @@ The flag `-serve` starts a server on `http://localhost:8080`. The paths are `/or
 - **Formats.** `FormatJSON` writes one array. `FormatNDJSON` writes one object on each line.
 - **Types.** Numbers and true/false values keep their type. An empty cell becomes `null`. A date becomes text.
 - **HTTP.** `workbook.ToJSON(response, options)` writes straight to the response. Memory use stays flat for large sheets.
+- **Errors in HTTP.** An error before the first write gives status 500. An error after the first write calls `panic(http.ErrAbortHandler)`, so the client sees a broken download and not a cut body with status 200.
+- **Server timeouts.** The server has `ReadHeaderTimeout` of 10 seconds and `WriteTimeout` of 2 minutes. A download that takes longer than `WriteTimeout` stops. Set a longer value for a large sheet.
 
 ## Check
 

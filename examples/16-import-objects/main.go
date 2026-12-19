@@ -14,6 +14,12 @@ import (
 
 const batchSize = 8
 
+var readLimits = []xlsx.OpenOption{
+	xlsx.WithMaxSourceBytes(1 << 20),
+	xlsx.WithMaxUncompressedBytes(8 << 20),
+	xlsx.WithMaxCells(100000),
+}
+
 type stockRecord struct {
 	SKU        string
 	Name       string
@@ -71,7 +77,7 @@ func run() error {
 		return err
 	}
 	fmt.Println("inserted", inserted, "rows in", table.batches, "batches")
-	for _, record := range table.rows[:3] {
+	for _, record := range table.rows[:min(3, len(table.rows))] {
 		fmt.Println(record.SKU, record.Name, record.Quantity, record.Price, record.ReceivedOn)
 	}
 
@@ -93,7 +99,7 @@ func importStock(table *stockTable, path string) (int, error) {
 	batch := make([]stockRecord, 0, batchSize)
 	inserted := 0
 	options := xlsx.ReadOptions{Location: time.UTC}
-	for object, err := range xlsx.ReadObjects(path, options) {
+	for object, err := range xlsx.ReadObjects(path, options, readLimits...) {
 		if err != nil {
 			return inserted, err
 		}
@@ -140,6 +146,9 @@ func toRecord(object xlsx.ReadObject) (stockRecord, error) {
 	number, ok := quantity.AsNumber()
 	if !ok || number != math.Trunc(number) || number < 0 {
 		return stockRecord{}, &rowError{object.Number, "Quantity must be a whole number, not " + describe(quantity)}
+	}
+	if number > math.MaxInt32 {
+		return stockRecord{}, &rowError{object.Number, "Quantity must not be more than 2147483647"}
 	}
 	record.Quantity = int(number)
 

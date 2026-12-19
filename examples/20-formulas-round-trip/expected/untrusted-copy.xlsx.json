@@ -2,10 +2,15 @@
   "sheets": [
     {"name": "Quote", "state": "visible", "rows": [
       [1, ["Item","Check"]],
-      [2, ["Pump","ok"]],
-      [3, ["Valve","Open"]],
-      [4, ["Filter",30]],
-      [5, ["Total",{"formula":"COUNTA(A2:A4)","result":3}]]
+      [2, ["Web lookup","stored result"]],
+      [3, ["Link","stored result"]],
+      [4, ["Old link","stored result"]],
+      [5, ["DDE","stored result"]],
+      [6, ["Picture","stored result"]],
+      [7, ["Network share","stored result"]],
+      [8, ["Other file","stored result"]],
+      [9, ["Safe count",{"formula":"COUNTA(A2:A9)","result":1}]],
+      [10, ["Safe test",{"formula":"IF(AND(B10>=0,B10<5),ROUND(B10,1),ABS(B10))","result":2}]]
     ]}
   ]
 }

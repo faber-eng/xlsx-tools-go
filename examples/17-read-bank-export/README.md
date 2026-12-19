@@ -23,6 +23,7 @@ The program makes no output file.
 - **Types from text.** The reader turns `2026-11-03` into a date and `3200.00` into a number. In the HTML file, `3,200.00` becomes the number 3200.
 - **Empty cells.** An empty cell is a value of the kind `ValueEmpty`.
 - **Same rows.** All 3 files give the same rows.
+- **Reader limits.** Set limits when a person gives you the file. `WithMaxSourceBytes`, `WithMaxUncompressedBytes` and `WithMaxCells` stop a file that is too large.
 
 To keep all cells as text, set `ReadOptions.NoTypes`.
 

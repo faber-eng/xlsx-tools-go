@@ -10,6 +10,12 @@ import (
 	"github.com/faber-eng/xlsx-tools-go/examples/internal/exampledb"
 )
 
+var readLimits = []xlsx.OpenOption{
+	xlsx.WithMaxSourceBytes(1 << 20),
+	xlsx.WithMaxUncompressedBytes(8 << 20),
+	xlsx.WithMaxCells(100000),
+}
+
 var files = []string{"bank-html.xls", "bank-spreadsheetml.xls", "bank-tab.xls"}
 
 func main() {
@@ -33,7 +39,7 @@ func run() error {
 }
 
 func printFile(name, path string) error {
-	workbook, err := xlsx.OpenWorkbook(path)
+	workbook, err := xlsx.OpenWorkbook(path, readLimits...)
 	if err != nil {
 		return err
 	}
@@ -42,7 +48,7 @@ func printFile(name, path string) error {
 		return err
 	}
 	options := xlsx.ReadOptions{Location: time.UTC}
-	for row, err := range xlsx.ReadRows(path, options) {
+	for row, err := range xlsx.ReadRows(path, options, readLimits...) {
 		if err != nil {
 			return err
 		}

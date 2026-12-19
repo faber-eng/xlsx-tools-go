@@ -108,7 +108,7 @@ func lineHTML(l line, span int) string {
 	}
 	row.WriteString("<td>" + xlsx.Escape(l.Product) + "</td>")
 	row.WriteString("<td>" + strconv.Itoa(l.Quantity) + "</td>")
-	row.WriteString(`<td class="text-right">` + l.UnitPrice + "</td>")
+	row.WriteString(`<td class="text-right">` + xlsx.Escape(l.UnitPrice) + "</td>")
 	row.WriteString("</tr>")
 	return row.String()
 }
