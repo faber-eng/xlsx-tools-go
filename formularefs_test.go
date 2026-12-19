@@ -227,3 +227,49 @@ func TestArrayAreasRules(t *testing.T) {
 		t.Fatal("a column past the sheet is not a problem of the areas")
 	}
 }
+
+func TestUTF16UnitsOfBytesCountsEachInvalidByteAsOneUnit(t *testing.T) {
+	cases := []struct {
+		text string
+		want int
+	}{
+		{"abc", 3},
+		{"日本", 2},
+		{"\U0001F600", 2},
+		{"\x80\x80\x80", 3},
+		{"a\xffb\xc3", 4},
+		{"\xf0\x9f\x98", 3},
+	}
+	for _, c := range cases {
+		if got := utf16UnitsOfBytes([]byte(c.text)); got != c.want {
+			t.Errorf("%q: got %d want %d", c.text, got, c.want)
+		}
+	}
+}
+
+func TestInsertRowsFormulaWithInvalidBytesCountsThemAsUnitsForTheLengthLimit(t *testing.T) {
+	text := "A2+\"" + strings.Repeat("\x80", 8190) + "\""
+	if len(text) != 8195 {
+		t.Fatalf("length %d", len(text))
+	}
+	plan, err := newRowInsertPlan([]insertPoint{{row: 1, extra: 1}}, "Sheet1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := insertRows(compileFormulaWithPrefixes(text), plan, true, -1, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(result, "A3+") || !plan.formulaTooLong {
+		t.Fatalf("result %q tooLong %v", result[:3], plan.formulaTooLong)
+	}
+}
+
+func TestCompiledFormulaBytesCountThePrefixes(t *testing.T) {
+	plain := compileFormula("Sheet2!A1+B2").bytes()
+	with := compileFormulaWithPrefixes("Sheet2!A1+B2")
+	want := plain + int64(len(with.prefixes))*4
+	if len(with.prefixes) == 0 || with.bytes() != want {
+		t.Fatalf("plain %d with %d want %d", plain, with.bytes(), want)
+	}
+}

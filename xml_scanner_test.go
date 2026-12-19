@@ -173,3 +173,43 @@ func TestXMLScannerFailsForATableThatNeverCloses(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+type attributeProbe struct {
+	plain    []string
+	prefixed []string
+}
+
+func (h *attributeProbe) wantsText() bool { return false }
+
+func (h *attributeProbe) open(_ []byte, attributes *xmlAttributes) error {
+	plain, found := attributes.get("id")
+	if !found {
+		plain = []byte("-")
+	}
+	prefixed, found := attributes.getPrefixed("id")
+	if !found {
+		prefixed = []byte("-")
+	}
+	h.plain = append(h.plain, string(plain))
+	h.prefixed = append(h.prefixed, string(prefixed))
+	return nil
+}
+
+func (h *attributeProbe) text([]byte) error  { return nil }
+func (h *attributeProbe) close([]byte) error { return nil }
+
+func TestAttributeLookupPrefersThePlainNameAndGetPrefixedPrefersThePrefix(t *testing.T) {
+	probe := &attributeProbe{}
+	document := `<r><s id="own" r:id="rId1"/><s r:id="rId1" id="own"/><s id="own"/><s r:id="rId3"/><s a="1"/></r>`
+	if err := newXMLScanner(probe, "The part").scan(strings.NewReader(document)); err != nil {
+		t.Fatal(err)
+	}
+	wantPlain := []string{"-", "own", "own", "own", "rId3", "-"}
+	wantPrefixed := []string{"-", "rId1", "rId1", "own", "rId3", "-"}
+	if strings.Join(probe.plain, ",") != strings.Join(wantPlain, ",") {
+		t.Fatalf("get: %v", probe.plain)
+	}
+	if strings.Join(probe.prefixed, ",") != strings.Join(wantPrefixed, ",") {
+		t.Fatalf("getPrefixed: %v", probe.prefixed)
+	}
+}

@@ -20,6 +20,7 @@ go test -run '^$' -fuzz FuzzLegacyDecoders -fuzztime 5m
 go test -run '^$' -fuzz FuzzImageHeader -fuzztime 5m
 go test -run '^$' -fuzz FuzzChartRange -fuzztime 3m
 go test -run '^$' -fuzz FuzzFormula -fuzztime 10m
+go test -run '^$' -fuzz FuzzInsertRows -fuzztime 3m
 go test -run '^$' -fuzz FuzzWriterFormulaRoundTrip -fuzztime 5m
 go run ./bench/images
 go run ./bench/charts
@@ -66,6 +67,10 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `zipreader.go` | Reads the zip directory (Zip64 too) and the entries. Checks sizes and CRC-32. |
 | `xmlscanner.go` | A small pull scanner for XML. It has no DTD and no custom entities. It limits the depth to 256 and refuses a lone surrogate reference. It reports the byte offsets of a tag and decodes raw text for windows-1252. It skips a `Table` element with a quote-aware search. |
 | `sheetrows.go` | Builds rows from the sheet XML. |
+| `zipraw.go`, `zipwriterraw.go` | `validateForRawCopy` checks a zip file for a raw copy: repeated names, unsafe names, Zip64, encryption, shared bytes. `rawChunks` reads an entry in blocks of 64 KiB. It reuses one buffer between the calls of the callback. The callback must copy the chunk, or finish with it, before it returns. A writer that works in the background must copy the chunk. A raw copy refuses an entry name that is not valid UTF-8. `copyRawZipEntry` copies the compressed bytes into a `zip.Writer` with `CreateRaw`. |
+| `xmlrewriter.go` | `rewriteXML`: copies an XML part and changes only what a handler names (attributes, content, a whole element, text before or after a tag). It keeps a window of the input and a 64 KiB output buffer. A held tag can have at most 4,194,304 characters after it (`CodeLimit`). `keepHeld` keeps the held tag for one more event. `dropHeld` removes the text between the held tag and the tag of the event. After an output error, the next step of the scan returns that error. |
+| `formulainsert.go` | `compileFormulaWithPrefixes` data, `newRowInsertPlan` and `insertRows`: the rule of a row insert for the references of a formula. `TestInsertRowsMatchesTheNpmCorpus` reads `testdata/conformance/formula-insert-rows-corpus.json`, a copy of the npm test corpus. |
+| `jslower.go` | `jsToLower` gives the lower case of JavaScript (`İ` and the final sigma). The keys of zip entry names use it, so Go and npm refuse the same repeated names. |
 | `formularefs.go` | The formula tokenizer (`compileFormula`), the shift of a shared formula (`appendShifted`), the R1C1 converters (`r1c1ToA1`, `r1c1RangeToA1`) and the limits. It works on bytes, and it never panics. |
 | `arrayareas.go` | The array range parser and the array rules of the writer and the readers. A segment tree over the 16,384 columns holds the state of one sheet. |
 | `sheetformulas.go` | The `.xlsx` side of `ReadOptions.Formulas`: plain, shared and array formulas, the table of shared masters (65,536 entries, 32 MiB, 320 bytes each) and its eviction lists. It runs only for a read with `Formulas`. |

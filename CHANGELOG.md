@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The reader now uses the plain attribute when an element has the same attribute with and without a prefix, for example `r` and `x:r`. For relationship ids it uses the `r:id` attribute. Before, a `sheet` element with `id="rId2" r:id="rId1"` read the relationship `rId2`.
+
 ## 0.17.0 (2026-12-19)
 
 This version follows the HTML changes of `@faber-eng/xlsx-tools` 0.27.0.
