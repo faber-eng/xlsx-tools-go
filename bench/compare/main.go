@@ -65,7 +65,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "       compare verify FILE ROWS")
 	fmt.Fprintln(os.Stderr, "       compare make-plain ROWS")
 	fmt.Fprintln(os.Stderr, "       compare make-shared ROWS")
-	fmt.Fprintln(os.Stderr, "LIB: ours, excelize, excelize-getrows, tealeg")
+	fmt.Fprintln(os.Stderr, "LIB: ours, ours-reuse, ours-async, ours-rows-new, ours-rows-reuse, ours-values-new, ours-values-reuse, excelize, excelize-getrows, tealeg")
+	fmt.Fprintln(os.Stderr, "     add -fast to an ours write name for CompressionFast")
 	fmt.Fprintln(os.Stderr, "OP: write, write-styled, read-plain, read-shared, csv")
 	os.Exit(2)
 }
@@ -90,9 +91,10 @@ func outputPath(lib, op string, rows int) string {
 }
 
 func lookup(lib, op string) (operation, string) {
+	if variant, ok := parseOursVariant(lib); ok {
+		return oursOperation(variant, op), oursVersion()
+	}
 	switch lib {
-	case "ours":
-		return oursOperation(op), oursVersion()
 	case "excelize", "excelize-getrows":
 		return excelizeOperation(lib, op), moduleVersion("github.com/xuri/excelize/v2")
 	case "tealeg":

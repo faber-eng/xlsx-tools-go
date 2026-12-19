@@ -7,9 +7,15 @@ This folder is its own Go module. It has a `replace` directive to `../..`. The `
 | Name | Library | Use |
 |---|---|---|
 | `ours` | xlsx-tools-go | `CreateFile` and `WriteRows`, `ReadRows`, `XlsxFileToCSVFile` |
+| `ours-reuse` | xlsx-tools-go | `WriteRows`. The program uses the same 1,000 rows again for each batch. |
+| `ours-values-new` | xlsx-tools-go | `WriteValues` with new rows for each batch. |
+| `ours-values-reuse` | xlsx-tools-go | `WriteValues`. The program uses the same 1,000 rows again for each batch. |
+| `ours-async` | xlsx-tools-go | `WriteRows` with `Async: true` and the same rows again for each batch. |
 | `excelize` | `github.com/xuri/excelize/v2` | `StreamWriter`, the `Rows()` iterator, `encoding/csv` |
 | `excelize-getrows` | `github.com/xuri/excelize/v2` | `GetRows` (read only) |
 | `tealeg` | `github.com/tealeg/xlsx/v3` | Write the whole book in memory. Read with `OpenFile` and `ForEachRow`. |
+
+`ours` makes new rows for each batch of 1,000 rows. `ours-rows-new` and `ours-rows-reuse` are other names for `ours` and `ours-reuse`. Add `-fast` to the name of an `ours` library to use `CompressionFast`, for example `ours-values-reuse-fast`. The `ours-values-*` libraries do only the `write` operation.
 
 ## Operations
 
