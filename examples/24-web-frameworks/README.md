@@ -37,6 +37,8 @@ router.GET("/orders.xlsx", func(c *gin.Context) {
 log.Fatal(router.Run(":3000"))
 ```
 
+The snippet uses `gin.New()` and not `gin.Default()`. `gin.Default()` adds the `Recovery` middleware, and `Recovery` catches `http.ErrAbortHandler`. The connection then ends normally, and the client gets a short file that looks complete. Do not use `Recovery` on a download route. Add `gin.Logger()` if you want a log.
+
 ## Echo
 
 The snippet uses Echo v5 (`github.com/labstack/echo/v5`). In v5, the handler takes `*echo.Context`.
