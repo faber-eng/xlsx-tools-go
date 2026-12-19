@@ -35,6 +35,8 @@ type zipEntry struct {
 	size           uint64
 	crc            uint32
 	headerOffset   uint64
+	zip64          bool
+	dataStart      uint64
 }
 
 type zipArchive struct {
@@ -42,6 +44,11 @@ type zipArchive struct {
 	size    int64
 	entries map[string]zipEntry
 	budget  *inflateBudget
+
+	order        []string
+	duplicate    string
+	hasDuplicate bool
+	rawValidated bool
 }
 
 func readAtFull(source io.ReaderAt, offset int64, buffer []byte) error {
@@ -187,43 +194,45 @@ func openZipArchive(source io.ReaderAt, size int64) (*zipArchive, error) {
 	if directory.offset > uint64(size) || directory.size > uint64(size)-directory.offset {
 		return nil, readError(CodeBadZip, "The zip directory is outside the file")
 	}
-	entries, err := readZipEntries(source, directory)
-	if err != nil {
+	archive := &zipArchive{source: source, size: size}
+	if err := archive.readEntries(directory); err != nil {
 		return nil, err
 	}
-	return &zipArchive{source: source, size: size, entries: entries}, nil
+	return archive, nil
 }
 
-func readZipEntries(source io.ReaderAt, directory zipDirectory) (map[string]zipEntry, error) {
+func (a *zipArchive) readEntries(directory zipDirectory) error {
+	source := a.source
 	section := io.NewSectionReader(source, int64(directory.offset), int64(directory.size))
 	reader := bufio.NewReaderSize(section, zipDirectoryBlock)
 	entries := make(map[string]zipEntry, min(directory.entryCount, 1024))
+	order := make([]string, 0, min(directory.entryCount, 1024))
 	var header [46]byte
 	var extra []byte
 	var name []byte
 	for index := uint64(0); index < directory.entryCount; index++ {
 		if _, err := io.ReadFull(reader, header[:]); err != nil {
-			return nil, directoryReadError(err)
+			return directoryReadError(err)
 		}
 		if binary.LittleEndian.Uint32(header[:]) != centralSignature {
-			return nil, readError(CodeBadZip, "The zip directory is not valid")
+			return readError(CodeBadZip, "The zip directory is not valid")
 		}
 		nameLength := int(binary.LittleEndian.Uint16(header[28:]))
 		extraLength := int(binary.LittleEndian.Uint16(header[30:]))
 		commentLength := int(binary.LittleEndian.Uint16(header[32:]))
 		if nameLength > maxZipNameBytes {
-			return nil, readError(CodeLimit, fmt.Sprintf("A zip entry name is longer than %d bytes", maxZipNameBytes))
+			return readError(CodeLimit, fmt.Sprintf("A zip entry name is longer than %d bytes", maxZipNameBytes))
 		}
 		name = growBytes(name, nameLength)
 		extra = growBytes(extra, extraLength)
 		if _, err := io.ReadFull(reader, name); err != nil {
-			return nil, directoryReadError(err)
+			return directoryReadError(err)
 		}
 		if _, err := io.ReadFull(reader, extra); err != nil {
-			return nil, directoryReadError(err)
+			return directoryReadError(err)
 		}
 		if _, err := reader.Discard(commentLength); err != nil {
-			return nil, directoryReadError(err)
+			return directoryReadError(err)
 		}
 		entry := zipEntry{
 			method:         binary.LittleEndian.Uint16(header[10:]),
@@ -236,9 +245,10 @@ func readZipEntries(source io.ReaderAt, directory zipDirectory) (map[string]zipE
 		needsSize := entry.size == 0xffffffff
 		needsCompressed := entry.compressedSize == 0xffffffff
 		needsOffset := entry.headerOffset == 0xffffffff
+		entry.zip64 = needsSize || needsCompressed || needsOffset
 		if extraLength > 0 && (needsSize || needsCompressed || needsOffset) {
 			if err := applyZip64Extra(extra, &entry, needsSize, needsCompressed, needsOffset); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		if nameLength > 0 && name[nameLength-1] == '/' {
@@ -246,11 +256,19 @@ func readZipEntries(source io.ReaderAt, directory zipDirectory) (map[string]zipE
 		}
 		entry.name = string(name)
 		key := strings.ToLower(entry.name)
-		if _, exists := entries[key]; !exists {
-			entries[key] = entry
+		if _, exists := entries[key]; exists {
+			if !a.hasDuplicate {
+				a.duplicate = entry.name
+				a.hasDuplicate = true
+			}
+			continue
 		}
+		entries[key] = entry
+		order = append(order, key)
 	}
-	return entries, nil
+	a.entries = entries
+	a.order = order
+	return nil
 }
 
 func growBytes(buffer []byte, length int) []byte {
