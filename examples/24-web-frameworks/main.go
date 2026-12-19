@@ -31,7 +31,7 @@ type order struct {
 }
 
 func main() {
-	address := flag.String("addr", ":3000", "address to listen on")
+	address := flag.String("addr", "localhost:3000", "address to listen on")
 	check := flag.Bool("check", false, "request the file once from a local server, save it and stop")
 	flag.Parse()
 	var err error
