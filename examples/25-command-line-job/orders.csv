@@ -1,0 +1,4 @@
+id,customer,placed,total,paid
+1,Acme,2026-11-03,1250.50,true
+2,Birch Ltd,2026-11-07,89,false
+3,"Cedar & Co",2026-11-12,310.25,true

@@ -1,0 +1,3 @@
+{"id":1,"event":"login","at":"2026-11-03T08:15:00Z","ok":true}
+{"id":2,"event":"export","at":"2026-11-03T08:20:30Z","ok":true}
+{"id":3,"event":"login","at":"2026-11-04T09:01:00Z","ok":false,"reason":"bad password"}

@@ -1,0 +1,7 @@
+Buffer starts with the zip signature: true
+E-mail attachment is the same as the buffer: true
+Response: status 200, body decodes to the buffer: true
+SKU | Name | Units | Price
+A-100 | Laptop | 4 | 1299.5
+B-200 | Monitor | 10 | 299.05
+C-300 | Dock | 7 | 149.11

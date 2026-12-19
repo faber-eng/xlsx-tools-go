@@ -1,0 +1,20 @@
+{
+  "sheets": [
+    {"name": "Orders", "state": "visible", "rows": [
+      [1, ["Orders, December 2026"]],
+      [2, ["Order","Customer","Ordered at","Line"]],
+      [3, [null,null,null,"Product","Quantity","Unit price"]],
+      [4, ["SO-1001","Nusa Trading","2026-12-01","Laptop",2,1299.5]],
+      [5, [null,null,null,"Dock",2,149]],
+      [6, [null,null,null,"Monitor",4,299]],
+      [7, ["SO-1002","Kopi Hijau","2026-12-02","Keyboard",10,45]],
+      [8, [null,null,null,"Mouse",10,19.9]],
+      [9, ["SO-1003","Laut Biru","2026-12-04","Monitor",1,299]],
+      [10, [null,null,null,"Cable",5,7.5]],
+      [11, [null,null,null,"Dock",1,149]],
+      [12, ["SO-1004","Sinar Mas Kecil","2026-12-07","Laptop",1,1299.5]],
+      [13, [null,null,null,"Mouse",1,19.9]]
+    ]}
+  ],
+  "mergedCells": ["sheet1 A12:A13","sheet1 A1:F1","sheet1 A2:A3","sheet1 A4:A6","sheet1 A7:A8","sheet1 A9:A11","sheet1 B12:B13","sheet1 B2:B3","sheet1 B4:B6","sheet1 B7:B8","sheet1 B9:B11","sheet1 C12:C13","sheet1 C2:C3","sheet1 C4:C6","sheet1 C7:C8","sheet1 C9:C11","sheet1 D2:F2"]
+}

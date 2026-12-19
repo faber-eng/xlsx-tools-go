@@ -1,0 +1,11 @@
+{
+  "sheets": [
+    {"name": "Events", "state": "visible", "rows": [
+      [1, ["id","event","at","ok"]],
+      [2, [1,"login","2026-11-03T08:15:00Z",true]],
+      [3, [2,"export","2026-11-03T08:20:30Z",true]],
+      [4, [3,"login","2026-11-04T09:01:00Z",false]]
+    ]}
+  ],
+  "frozenPanes": ["sheet1 frozen rows 1"]
+}

@@ -1,0 +1,11 @@
+{
+  "sheets": [
+    {"name": "Orders", "state": "visible", "rows": [
+      [1, ["id","customer","placed","total","paid"]],
+      [2, [1,"Acme","2026-11-03T00:00:00Z",1250.5,"true"]],
+      [3, [2,"Birch Ltd","2026-11-07T00:00:00Z",89,"false"]],
+      [4, [3,"Cedar & Co","2026-11-12T00:00:00Z",310.25,"true"]]
+    ]}
+  ],
+  "frozenPanes": ["sheet1 frozen rows 1"]
+}

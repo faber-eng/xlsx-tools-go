@@ -1,0 +1,12 @@
+{
+  "sheets": [
+    {"name": "Data", "state": "visible", "rows": [
+      [1, ["SKU","Item","Quantity","Received"]],
+      [2, ["A-100","Laptop",4,"2026-01-01T00:00:00Z"]],
+      [3, ["B-200","Monitor",10,"2026-01-08T00:00:00Z"]],
+      [4, ["C-300","Dock",7,"2026-01-19T00:00:00Z"]],
+      [5, ["D-400","Keyboard",25,"2026-01-30T00:00:00Z"]]
+    ]}
+  ],
+  "frozenPanes": ["sheet1 frozen rows 1"]
+}

@@ -1,0 +1,3 @@
+{"id":1,"customer":"Acme","placed":"2026-11-03","total":1250.5,"paid":true}
+{"id":2,"customer":"Birch Ltd","placed":"2026-11-07 14:30:00","total":89,"paid":false}
+{"id":3,"customer":null,"placed":"2026-11-12","total":null,"paid":true}

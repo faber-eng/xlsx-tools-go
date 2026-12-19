@@ -39,3 +39,11 @@ func moduleRoot() (string, error) {
 		directory = parent
 	}
 }
+
+func InputPath(directory, fileName string) (string, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "examples", directory, fileName), nil
+}

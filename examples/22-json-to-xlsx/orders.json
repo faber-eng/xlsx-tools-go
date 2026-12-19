@@ -1,0 +1,5 @@
+[
+  {"customer": "Acme", "id": 1, "placed": "2026-11-03", "total": 1250.5, "paid": true, "note": "first order"},
+  {"id": 2, "customer": "Birch Ltd", "placed": "2026-11-07T14:30:00Z", "total": 89, "paid": false},
+  {"id": 3, "customer": "Cedar & Co", "placed": "2026-11-12", "paid": true}
+]

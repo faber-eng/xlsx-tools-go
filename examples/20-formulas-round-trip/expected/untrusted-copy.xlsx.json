@@ -1,0 +1,11 @@
+{
+  "sheets": [
+    {"name": "Quote", "state": "visible", "rows": [
+      [1, ["Item","Check"]],
+      [2, ["Pump","ok"]],
+      [3, ["Valve","Open"]],
+      [4, ["Filter",30]],
+      [5, ["Total",{"formula":"COUNTA(A2:A4)","result":3}]]
+    ]}
+  ]
+}

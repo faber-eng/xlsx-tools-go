@@ -1,0 +1,4 @@
+no limit: exported 21 rows
+canceled before the start: export stopped: context canceled, file left behind: false
+canceled after 10 rows: export stopped: context canceled, file left behind: false
+deadline in the past: export stopped: context deadline exceeded, file left behind: false

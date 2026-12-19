@@ -1,0 +1,11 @@
+{
+  "sheets": [
+    {"name": "Catalog", "state": "visible", "rows": [
+      [1, ["SKU","Name","Price","Photo"]],
+      [2, ["CH-100","Office chair",189.9]],
+      [3, ["DK-210","Standing desk",429]],
+      [4, ["LM-305","Desk lamp",39.5]]
+    ]}
+  ],
+  "images": 4
+}

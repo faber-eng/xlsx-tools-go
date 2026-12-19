@@ -1,0 +1,13 @@
+old.xls: format xls
+1 | SKU | Item | Quantity | Received
+2 | A-100 | Laptop | 4 | 2026-01-01
+3 | B-200 | Monitor | 10 | 2026-01-08
+4 | C-300 | Dock | 7 | 2026-01-19
+5 | D-400 | Keyboard | 25 | 2026-01-30
+rows written: 5
+new.xlsx:
+1 | SKU | Item | Quantity | Received
+2 | A-100 | Laptop | 4 | 2026-01-01
+3 | B-200 | Monitor | 10 | 2026-01-08
+4 | C-300 | Dock | 7 | 2026-01-19
+5 | D-400 | Keyboard | 25 | 2026-01-30

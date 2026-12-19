@@ -1,0 +1,10 @@
+$ csv2xlsx -in examples/25-command-line-job/orders.csv -out examples/output/25-orders.xlsx -sheet Orders
+wrote 4 rows to sheet Orders
+exit code: 0
+$ csv2xlsx -in examples/25-command-line-job/bad.csv -out examples/output/25-bad.xlsx
+stderr: conversion failed: BAD_CSV: Record 2 has a quote that does not close before the end of the input
+exit code: 1
+$ csv2xlsx 
+stderr: usage error: -in and -out are required
+stderr: usage: csv2xlsx -in <file.csv> -out <file.xlsx> [-sheet <name>] [-delimiter <character>]
+exit code: 2
