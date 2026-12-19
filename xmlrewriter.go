@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"unicode/utf8"
 )
 
 const (
 	xmlOutputBufferBytes = 65536
 	maxXMLTransformUnits = 1048576
+	maxHeldWindowUnits   = 4194304
 )
 
 const (
@@ -82,6 +84,9 @@ func (e *xmlTagEdit) rawTag() []byte {
 
 func (e *xmlTagEdit) tagAround(name string) (string, string) {
 	tag := e.rawTag()
+	if len(tag) == 0 {
+		return "", ""
+	}
 	spans, closeAt := attributeSpans(tag, nil)
 	index := findSpan(tag, spans, name, false)
 	if index < 0 {
@@ -385,6 +390,9 @@ type xmlRewriter struct {
 	deferredTag   []byte
 	deferredAfter []byte
 	hasHeld       bool
+	heldScanned   int
+	heldUnits     int
+	inEvent       bool
 	heldTag       []byte
 	qualifiedName []byte
 	captured      []byte
@@ -408,12 +416,18 @@ type xmlRewriterEvents struct {
 func (e xmlRewriterEvents) wantsText() bool { return e.rewriter.wantsText }
 
 func (e xmlRewriterEvents) open(name []byte, attributes *xmlAttributes) error {
+	e.rewriter.inEvent = true
+	defer func() { e.rewriter.inEvent = false }()
 	return e.rewriter.onOpen(name, attributes)
 }
 
 func (e xmlRewriterEvents) text(text []byte) error { return e.rewriter.onText(text) }
 
-func (e xmlRewriterEvents) close(name []byte) error { return e.rewriter.onClose(name) }
+func (e xmlRewriterEvents) close(name []byte) error {
+	e.rewriter.inEvent = true
+	defer func() { e.rewriter.inEvent = false }()
+	return e.rewriter.onClose(name)
+}
 
 type xmlWindowReader struct {
 	rewriter *xmlRewriter
@@ -421,7 +435,9 @@ type xmlWindowReader struct {
 }
 
 func (w *xmlWindowReader) Read(buffer []byte) (int, error) {
-	w.rewriter.settle()
+	if err := w.rewriter.settle(); err != nil {
+		return 0, err
+	}
 	count, err := w.source.Read(buffer)
 	w.rewriter.window = append(w.rewriter.window, buffer[:count]...)
 	return count, err
@@ -478,10 +494,58 @@ func (r *xmlRewriter) emitString(text string) {
 }
 
 func (r *xmlRewriter) currentTag() []byte {
-	return r.window[r.scanner.start-r.windowStart : r.scanner.finish-r.windowStart]
+	if !r.inEvent {
+		return nil
+	}
+	from := r.scanner.start - r.windowStart
+	to := r.scanner.finish - r.windowStart
+	if from < 0 || to > int64(len(r.window)) || from > to {
+		return nil
+	}
+	return r.window[from:to]
 }
 
-func (r *xmlRewriter) settle() {
+func (r *xmlRewriter) heldLimitError() error {
+	return readError(CodeLimit, fmt.Sprintf("The XML has more than %d characters after a held tag", maxHeldWindowUnits))
+}
+
+func (r *xmlRewriter) countHeldWindow() error {
+	position := max(r.heldScanned, r.cursor)
+	for position < len(r.window) {
+		tail := r.window[position:]
+		if !utf8.FullRune(tail) {
+			break
+		}
+		code, size := utf8.DecodeRune(tail)
+		if code >= 0x10000 {
+			r.heldUnits += 2
+		} else {
+			r.heldUnits++
+		}
+		position += size
+	}
+	r.heldScanned = position
+	if r.heldUnits > maxHeldWindowUnits {
+		return r.heldLimitError()
+	}
+	return nil
+}
+
+func (r *xmlRewriter) checkHeldDistance(tokenStart int64) error {
+	end := int(tokenStart - r.windowStart)
+	if end > len(r.window) || end <= r.cursor {
+		return nil
+	}
+	if end-r.cursor > 4*maxHeldWindowUnits {
+		return r.heldLimitError()
+	}
+	if utf16UnitsOfBytes(r.window[r.cursor:end]) > maxHeldWindowUnits {
+		return r.heldLimitError()
+	}
+	return nil
+}
+
+func (r *xmlRewriter) settle() error {
 	consumed := int(r.scanner.origin - r.windowStart)
 	switch {
 	case r.dropDepth > 0:
@@ -491,12 +555,19 @@ func (r *xmlRewriter) settle() {
 	case !r.hasHeld:
 		r.copyTo(r.scanner.origin)
 	}
+	if r.hasHeld {
+		if err := r.countHeldWindow(); err != nil {
+			return err
+		}
+	}
 	if r.cursor > 0 {
 		remaining := copy(r.window, r.window[r.cursor:])
 		r.window = r.window[:remaining]
 		r.windowStart += int64(r.cursor)
+		r.heldScanned = max(r.heldScanned-r.cursor, 0)
 		r.cursor = 0
 	}
+	return nil
 }
 
 func (r *xmlRewriter) copyTo(offset int64) {
@@ -544,6 +615,11 @@ func (r *xmlRewriter) onOpen(name []byte, attributes *xmlAttributes) error {
 		r.dropDepth++
 		return nil
 	}
+	if r.hasHeld {
+		if err := r.checkHeldDistance(r.scanner.start); err != nil {
+			return err
+		}
+	}
 	edit := &r.edit
 	edit.reset(true)
 	if r.handler.open != nil {
@@ -573,6 +649,8 @@ func (r *xmlRewriter) onOpen(name []byte, attributes *xmlAttributes) error {
 		}
 		r.heldTag = append(r.heldTag[:0], held...)
 		r.hasHeld = true
+		r.heldScanned = 0
+		r.heldUnits = 0
 		r.skipTo(tokenEnd)
 		return r.err
 	}
@@ -642,6 +720,8 @@ func (r *xmlRewriter) flushHeld() {
 	}
 	removals := r.edit.heldRemovals
 	r.hasHeld = false
+	r.heldScanned = 0
+	r.heldUnits = 0
 	tag := r.heldTag
 	if len(removals) > 0 {
 		tag = r.rewriteTag(tag, attributeEdits{
@@ -661,6 +741,11 @@ func (r *xmlRewriter) onClose(name []byte) error {
 			return r.endDrop(name)
 		}
 		return nil
+	}
+	if r.hasHeld {
+		if err := r.checkHeldDistance(r.scanner.start); err != nil {
+			return err
+		}
 	}
 	edit := &r.edit
 	edit.reset(false)

@@ -554,3 +554,79 @@ func TestRawChunksReportAShortFileAsBadZip(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestCopyRawZipEntryWritesVersionsAndTheUTF8FlagLikeNpm(t *testing.T) {
+	cases := []struct {
+		name  string
+		flags uint16
+	}{
+		{"xl/日本.xml", 0x808},
+		{"xl/plain.xml", 0x8},
+	}
+	for _, c := range cases {
+		source := buildRawZip([]rawSpec{{name: c.name}}, false)
+		archive := openRawZip(t, source)
+		if err := archive.validateForRawCopy(); err != nil {
+			t.Fatal(err)
+		}
+		entry, _ := archive.find(c.name)
+		var output bytes.Buffer
+		writer := zip.NewWriter(&output)
+		if err := copyRawZipEntry(writer, archive, entry, &atomic.Bool{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		bytesOut := output.Bytes()
+		if binary.LittleEndian.Uint16(bytesOut[4:]) != 20 || binary.LittleEndian.Uint16(bytesOut[6:]) != c.flags {
+			t.Fatalf("%s local: version %d flags %#x", c.name, binary.LittleEndian.Uint16(bytesOut[4:]), binary.LittleEndian.Uint16(bytesOut[6:]))
+		}
+		central := bytes.Index(bytesOut, []byte{0x50, 0x4b, 1, 2})
+		if central < 0 {
+			t.Fatal("no central header")
+		}
+		made := binary.LittleEndian.Uint16(bytesOut[central+4:])
+		needed := binary.LittleEndian.Uint16(bytesOut[central+6:])
+		flags := binary.LittleEndian.Uint16(bytesOut[central+8:])
+		if made != 20 || needed != 20 || flags != c.flags {
+			t.Fatalf("%s central: made %d needed %d flags %#x", c.name, made, needed, flags)
+		}
+		reader, err := zip.NewReader(bytes.NewReader(bytesOut), int64(len(bytesOut)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reader.File[0].Name != c.name || reader.File[0].NonUTF8 {
+			t.Fatalf("%s read back as %q NonUTF8=%v", c.name, reader.File[0].Name, reader.File[0].NonUTF8)
+		}
+	}
+}
+
+func TestRawCopyDuplicateKeyUsesTheJavaScriptLowerCase(t *testing.T) {
+	accepted := openRawZip(t, buildRawZip([]rawSpec{{name: "İ.xml"}, {name: "i.xml"}}, false))
+	if err := accepted.validateForRawCopy(); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := accepted.find("İ.xml"); !found {
+		t.Fatal("İ.xml not found")
+	}
+	expectRawRefusal(t, buildRawZip([]rawSpec{{name: "xl/ΑΣ/a.xml"}, {name: "xl/ας/a.xml"}}, false), CodeBadZip, "more than one entry named")
+}
+
+func TestJSToLowerMatchesJavaScript(t *testing.T) {
+	cases := map[string]string{
+		"İ.xml":    "i̇.xml",
+		"ΑΣ":       "ας",
+		"AΣ.b":     "aσ.b",
+		"Σ":        "σ",
+		"A.Σ":      "a.ς",
+		"AΣa":      "aσa",
+		"Á\u0301Σ": "á\u0301ς",
+		"XL/A":     "xl/a",
+	}
+	for input, want := range cases {
+		if got := jsToLower(input); got != want {
+			t.Errorf("%q: got %q want %q", input, got, want)
+		}
+	}
+}

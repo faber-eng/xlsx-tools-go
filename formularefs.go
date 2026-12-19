@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 const (
@@ -270,14 +271,14 @@ func appendFormulaReference(dst []byte, kind, column, row, flags int) []byte {
 
 func utf16UnitsOfBytes(text []byte) int {
 	units := 0
-	for _, code := range text {
-		switch {
-		case code&0xC0 == 0x80:
-		case code >= 0xF0:
+	for len(text) > 0 {
+		r, size := utf8.DecodeRune(text)
+		if r >= 0x10000 {
 			units += 2
-		default:
+		} else {
 			units++
 		}
+		text = text[size:]
 	}
 	return units
 }

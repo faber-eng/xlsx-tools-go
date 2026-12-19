@@ -7,7 +7,21 @@ import (
 	"sync/atomic"
 )
 
-const zipFlagDataDescriptor = 0x8
+const (
+	zipFlagDataDescriptor = 0x8
+	zipFlagUTF8Name       = 0x800
+	zipVersionDefault     = 20
+)
+
+func zipNameFlags(name string) uint16 {
+	flags := uint16(zipFlagDataDescriptor)
+	for index := 0; index < len(name); index++ {
+		if name[index] > 0x7f {
+			return flags | zipFlagUTF8Name
+		}
+	}
+	return flags
+}
 
 type rawZipEntry struct {
 	writer         io.Writer
@@ -23,7 +37,9 @@ func newRawZipEntry(archive *zip.Writer, name string, method uint16, crc uint32,
 	writer, err := archive.CreateRaw(&zip.FileHeader{
 		Name:               name,
 		Method:             method,
-		Flags:              zipFlagDataDescriptor,
+		CreatorVersion:     zipVersionDefault,
+		ReaderVersion:      zipVersionDefault,
+		Flags:              zipNameFlags(name),
 		CRC32:              crc,
 		CompressedSize64:   compressedSize,
 		UncompressedSize64: size,

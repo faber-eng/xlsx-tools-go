@@ -922,3 +922,83 @@ func TestRewriterWithNoEditsGivesTheInputForEveryBlockSizeFrom1To200(t *testing.
 		}
 	}
 }
+
+func heldXMLWith(filler string) string {
+	return `<r><c r="A1" t="str">` + filler + `<f>x</f></c></r>`
+}
+
+func TestHoldForChildRefusesMoreThan4MiBOfCharactersAfterTheHeldTagForEveryBlockSize(t *testing.T) {
+	filler := strings.Repeat("<!--x-->", 4194304/8+1)
+	for _, size := range []int{997, 4096, 65536, 1 << 20} {
+		var output bytes.Buffer
+		err := runRewriteWith(heldXMLWith(filler), heldHandler(), size, &output)
+		var failure *ReadError
+		if !errors.As(err, &failure) || failure.Code != CodeLimit || !strings.Contains(failure.Message, "more than 4194304 characters after a held tag") {
+			t.Fatalf("size %d: %v", size, err)
+		}
+	}
+}
+
+func TestHoldForChildRefusesALongRunOfTextAfterTheHeldTagThatNeverEnds(t *testing.T) {
+	source := `<r><c r="A1" t="str">` + strings.Repeat("<!--x-->", 4194304/8+1)
+	for _, size := range []int{4096, 65536} {
+		var output bytes.Buffer
+		err := runRewriteWith(source, heldHandler(), size, &output)
+		var failure *ReadError
+		if !errors.As(err, &failure) || failure.Code != CodeLimit {
+			t.Fatalf("size %d: %v", size, err)
+		}
+	}
+}
+
+func TestHoldForChildAcceptsTheLimitCountedInCharactersAndNotBytes(t *testing.T) {
+	filler := strings.Repeat("<!--"+strings.Repeat("日", 100)+"-->", 14000)
+	want := `<r><c r="A1">` + filler + `<f>x</f></c></r>`
+	for _, size := range []int{997, 65536, 1 << 18} {
+		expectRewrite(t, heldXMLWith(filler), heldHandler(), want, size)
+	}
+}
+
+func TestHoldForChildCountsEachCharacterOutsideTheBasicPlaneAsTwoUnits(t *testing.T) {
+	filler := strings.Repeat("<!--"+strings.Repeat("\U0001F600", 100)+"-->", 21000)
+	var output bytes.Buffer
+	err := runRewriteWith(heldXMLWith(filler), heldHandler(), 65536, &output)
+	var failure *ReadError
+	if !errors.As(err, &failure) || failure.Code != CodeLimit {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestTagEditMethodsOutsideAnEventGiveNothingAndDoNotPanic(t *testing.T) {
+	var saved *xmlTagEdit
+	handler := &xmlRewriteHandler{
+		wantsText: true,
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			saved = edit
+			if string(name) == "a" && len(edit.rawTag()) == 0 {
+				return errors.New("no tag inside the event")
+			}
+			return nil
+		},
+		text: func(_ []byte) error {
+			before, after := saved.tagAround("x")
+			if saved.rawTag() != nil || before != "" || after != "" {
+				return errors.New("a tag outside an event")
+			}
+			return nil
+		},
+	}
+	for _, size := range []int{1, 3, 1 << 20} {
+		var output bytes.Buffer
+		if err := runRewriteWith(`<r><a x="1">text</a>tail</r>`, handler, size, &output); err != nil {
+			t.Fatalf("size %d: %v", size, err)
+		}
+	}
+	if saved.rawTag() != nil {
+		t.Fatal("rawTag after the run")
+	}
+	before, after := saved.tagAround("x")
+	if before != "" || after != "" {
+		t.Fatal("tagAround after the run")
+	}
+}

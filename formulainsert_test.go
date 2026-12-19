@@ -3,6 +3,7 @@ package xlsx
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -523,4 +524,17 @@ func FuzzInsertRows(f *testing.F) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestInsertRowsTotalOfExtraRowsDoesNotOverflow(t *testing.T) {
+	points := []insertPoint{{row: 1, extra: math.MaxInt}, {row: 2, extra: math.MaxInt}, {row: 3, extra: math.MaxInt}}
+	expectInsert(t, insert(t, "A5", points), "#REF!")
+	expectInsert(t, insert(t, "SUM(A1:A9)", points), "SUM(#REF!)")
+}
+
+func TestInsertRowsSheetNamesWithInvalidUTF8FoldEachBadByteToTheReplacementCharacter(t *testing.T) {
+	points := []insertPoint{{row: 1, extra: 3}}
+	expectInsert(t, insertWith(t, "'a\xfe'!A2", points, false, -1, "a\xff"), "'a\xfe'!A5")
+	expectInsert(t, insertWith(t, "'a\xfe'!A2", points, false, -1, "a\ufffd"), "'a\xfe'!A5")
+	expectInsert(t, insertWith(t, "'a\xfe'!A2", points, false, -1, "a"), "'a\xfe'!A2")
 }

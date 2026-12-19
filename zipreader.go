@@ -255,7 +255,7 @@ func (a *zipArchive) readEntries(directory zipDirectory) error {
 			continue
 		}
 		entry.name = string(name)
-		key := strings.ToLower(entry.name)
+		key := jsToLower(entry.name)
 		if _, exists := entries[key]; exists {
 			if !a.hasDuplicate {
 				a.duplicate = entry.name
@@ -279,7 +279,7 @@ func growBytes(buffer []byte, length int) []byte {
 }
 
 func (a *zipArchive) find(name string) (zipEntry, bool) {
-	entry, found := a.entries[strings.ToLower(name)]
+	entry, found := a.entries[jsToLower(name)]
 	return entry, found
 }
 

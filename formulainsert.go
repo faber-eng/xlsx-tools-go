@@ -90,6 +90,8 @@ func (p *prefixSpans) find(text string, index int) prefixFound {
 	return prefixFound{start: start, end: bang, flags: flags}
 }
 
+const insertTotalCap = int64(1) << 53
+
 type insertPoint struct {
 	row   int
 	extra int
@@ -130,7 +132,11 @@ func newRowInsertPlan(points []insertPoint, targetName string) (*rowInsertPlan, 
 			return nil, errInsertPointExtra
 		}
 		plan.rows[index] = int32(point.row)
-		plan.cumulative[index+1] = plan.cumulative[index] + int64(point.extra)
+		total := plan.cumulative[index] + int64(point.extra)
+		if total > insertTotalCap {
+			total = insertTotalCap
+		}
+		plan.cumulative[index+1] = total
 		previous = point.row
 	}
 	return plan, nil
@@ -176,11 +182,7 @@ func foldSheetRune(r rune) rune {
 }
 
 func decodeSheetUnit(text string, position int) (rune, int) {
-	r, size := utf8.DecodeRuneInString(text[position:])
-	if r == utf8.RuneError && size == 1 {
-		return 0x110000 + rune(text[position]), 1
-	}
-	return r, size
+	return utf8.DecodeRuneInString(text[position:])
 }
 
 func foldSheetName(name string) string {
@@ -188,11 +190,7 @@ func foldSheetName(name string) string {
 	folded.Grow(len(name))
 	for position := 0; position < len(name); {
 		r, size := decodeSheetUnit(name, position)
-		if r >= 0x110000 {
-			folded.WriteByte(name[position])
-		} else {
-			folded.WriteRune(foldSheetRune(r))
-		}
+		folded.WriteRune(foldSheetRune(r))
 		position += size
 	}
 	return folded.String()
@@ -200,9 +198,6 @@ func foldSheetName(name string) string {
 
 func foldedSheetUnit(text string, position int) (rune, int) {
 	r, size := decodeSheetUnit(text, position)
-	if r >= 0x110000 {
-		return r, size
-	}
 	return foldSheetRune(r), size
 }
 
