@@ -75,6 +75,7 @@ type xmlScanner struct {
 	skipName   []byte
 	skipDepth  int
 	sizeHint   int
+	minFill    int
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -123,10 +124,14 @@ func (s *xmlScanner) scan(source io.Reader) error {
 	filled := 0
 	checkedMark := false
 	emptyReads := 0
+	minFill := xmlMinFillBytes
+	if s.minFill > 0 {
+		minFill = s.minFill
+	}
 	for {
 		fresh := 0
 		atEnd := false
-		for !atEnd && fresh < xmlMinFillBytes {
+		for !atEnd && fresh < minFill {
 			if filled == len(buffer) {
 				larger := make([]byte, len(buffer)*2)
 				copy(larger, buffer[:filled])

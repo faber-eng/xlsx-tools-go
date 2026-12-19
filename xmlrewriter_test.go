@@ -1,0 +1,924 @@
+package xlsx
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+type blockReader struct {
+	data []byte
+	size int
+}
+
+func (c *blockReader) Read(buffer []byte) (int, error) {
+	if len(c.data) == 0 {
+		return 0, io.EOF
+	}
+	count := min(c.size, len(buffer), len(c.data))
+	copy(buffer, c.data[:count])
+	c.data = c.data[count:]
+	return count, nil
+}
+
+type sizeRecorder struct {
+	buffer bytes.Buffer
+	sizes  []int
+}
+
+func (s *sizeRecorder) Write(chunk []byte) (int, error) {
+	s.sizes = append(s.sizes, len(chunk))
+	return s.buffer.Write(chunk)
+}
+
+func runRewriteWith(xml string, handler *xmlRewriteHandler, size int, output io.Writer) error {
+	rewriter := newXMLRewriter(handler, "test.xml", output)
+	rewriter.scanner.minFill = size
+	return rewriter.run(&blockReader{data: []byte(xml), size: size})
+}
+
+func runRewrite(t testing.TB, xml string, handler *xmlRewriteHandler, size int) string {
+	t.Helper()
+	var output bytes.Buffer
+	if err := runRewriteWith(xml, handler, size, &output); err != nil {
+		t.Fatalf("size %d: %v", size, err)
+	}
+	return output.String()
+}
+
+func rewriteFailure(xml string, handler *xmlRewriteHandler) error {
+	return runRewriteWith(xml, handler, 1<<20, io.Discard)
+}
+
+func expectRewrite(t *testing.T, xml string, handler *xmlRewriteHandler, want string, sizes ...int) {
+	t.Helper()
+	for _, size := range sizes {
+		if got := runRewrite(t, xml, handler, size); got != want {
+			t.Fatalf("size %d:\n got  %q\n want %q", size, got, want)
+		}
+	}
+}
+
+const rewriterSample = "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- c < > -->\n<worksheet xmlns=\"urn:a\" xmlns:x=\"urn:x\">\n  <dimension ref=\"A1:C3\"/>\n  <sheetData>\n    <row r=\"1\" spans=\"1:3\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\"><f t=\"shared\" si=\"0\" ref=\"B1:B2\">A1+1</f><v>2</v></c></row>\n    <row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">a &amp; b &lt; c ü 日本</t></is></c><x:ext a='1' b=\"x>y\"/></row>\n  </sheetData>\n  <![CDATA[ raw <> ]]>\n</worksheet>\n"
+
+var rewriterBlockSizes = []int{1, 2, 3, 5, 7, 16, 64, 1000, 1 << 20}
+
+func attributeText(attributes *xmlAttributes, name string) string {
+	value, _ := attributes.get(name)
+	return string(value)
+}
+
+func TestRewriterWithNoEditsGivesTheInputForEveryBlockSize(t *testing.T) {
+	expectRewrite(t, rewriterSample, &xmlRewriteHandler{}, rewriterSample, rewriterBlockSizes...)
+}
+
+func TestRewriterWithAHandlerThatEditsNothingGivesTheInput(t *testing.T) {
+	handler := &xmlRewriteHandler{
+		wantsText: true,
+		open:      func([]byte, *xmlAttributes, *xmlTagEdit) error { return nil },
+		close:     func([]byte, *xmlTagEdit) error { return nil },
+		text:      func([]byte) error { return nil },
+	}
+	expectRewrite(t, rewriterSample, handler, rewriterSample, 1, 4, 33, 1<<20)
+}
+
+func TestSetAttributeChangesOneValueAndKeepsTheRestOfTheTag(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "c":
+			if attributeText(attributes, "r") == "A2" {
+				edit.setAttribute("r", `A<"9">&`, false)
+			}
+		case "dimension":
+			edit.removeAttribute("ref", false)
+		case "row":
+			if attributeText(attributes, "r") == "2" {
+				edit.setAttribute("ht", "20", false)
+			}
+		}
+		return nil
+	}}
+	want := strings.Replace(rewriterSample, `<dimension ref="A1:C3"/>`, `<dimension/>`, 1)
+	want = strings.Replace(want, `<c r="A2"`, `<c r="A&lt;&quot;9&quot;&gt;&amp;"`, 1)
+	want = strings.Replace(want, `<row r="2">`, `<row r="2" ht="20">`, 1)
+	expectRewrite(t, rewriterSample, handler, want, 1, 7, 1<<20)
+}
+
+func TestSetAttributeWorksWithSingleQuotesAndAPrefixName(t *testing.T) {
+	xml := `<a><x:ext a='1' x:b="2"/></a>`
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "ext" {
+			edit.setAttribute("a", "it's", false)
+			edit.setAttribute("b", "3", false)
+		}
+		return nil
+	}}
+	expectRewrite(t, xml, &xmlRewriteHandler{}, xml, 1<<20)
+	expectRewrite(t, xml, handler, `<a><x:ext a='it&apos;s' x:b="3"/></a>`, 1<<20)
+}
+
+func replaceContentHandler(name, text string) *xmlRewriteHandler {
+	return &xmlRewriteHandler{open: func(tag []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(tag) == name {
+			edit.replaceContent(text)
+		}
+		return nil
+	}}
+}
+
+func TestReplaceContentChangesTheTextOfAnElementAndEscapesIt(t *testing.T) {
+	want := strings.Replace(rewriterSample, ">A1+1</f>", ">SUM(A1:A2)&amp;&quot;&lt;</f>", 1)
+	expectRewrite(t, rewriterSample, replaceContentHandler("f", `SUM(A1:A2)&"<`), want, 1, 9, 1<<20)
+}
+
+func TestReplaceContentOpensAnEmptyElement(t *testing.T) {
+	handler := replaceContentHandler("f", "1+1")
+	expectRewrite(t, `<c><f t="x"/><v>1</v></c>`, handler, `<c><f t="x">1+1</f><v>1</v></c>`, 1<<20, 1)
+	expectRewrite(t, `<c><f/></c>`, handler, `<c><f>1+1</f></c>`, 1<<20, 1)
+	expectRewrite(t, `<c><f></f></c>`, handler, `<c><f>1+1</f></c>`, 1<<20, 1)
+}
+
+func TestTransformContentGetsTheDecodedTextAndDropsChildElements(t *testing.T) {
+	var seen []string
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "f" {
+			edit.transformContent(func(text string) (string, error) {
+				seen = append(seen, text)
+				return strings.ToUpper(text) + "&", nil
+			}, maxXMLTransformUnits)
+		}
+		return nil
+	}}
+	xml := `<c><f>a&amp;b<!-- x --><![CDATA[<c>]]></f><v>1</v></c>`
+	for _, size := range []int{1, 5, 1 << 20} {
+		seen = nil
+		expectRewrite(t, xml, handler, `<c><f>A&amp;B&lt;C&gt;&amp;</f><v>1</v></c>`, size)
+		if len(seen) != 1 || seen[0] != "a&b<c>" {
+			t.Fatalf("size %d: seen %q", size, seen)
+		}
+	}
+}
+
+func TestTransformContentRefusesTextPastItsLimit(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "f" {
+			edit.transformContent(func(text string) (string, error) { return text, nil }, 10)
+		}
+		return nil
+	}}
+	err := rewriteFailure("<c><f>"+strings.Repeat("x", 50)+"</f></c>", handler)
+	var failure *ReadError
+	if !errors.As(err, &failure) || failure.Code != CodeLimit {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestTransformContentCountsUTF16UnitsLikeTheNpmLimit(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "f" {
+			edit.transformContent(func(text string) (string, error) { return text, nil }, 4)
+		}
+		return nil
+	}}
+	if err := rewriteFailure("<c><f>"+strings.Repeat("日", 4)+"</f></c>", handler); err != nil {
+		t.Fatalf("4 units: %v", err)
+	}
+	if err := rewriteFailure("<c><f>"+strings.Repeat("😀", 3)+"</f></c>", handler); err == nil {
+		t.Fatal("6 units must pass the limit of 4")
+	}
+}
+
+func TestDropRemovesAnElementWithItsChildrenAlsoANestedElementOfTheSameName(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "drop" {
+			edit.drop()
+		}
+		return nil
+	}}
+	expectRewrite(t, `<a>1<drop><drop>x</drop><b/></drop>2<drop/>3</a>`, handler, `<a>123</a>`, 1, 3, 1<<20)
+}
+
+func TestInsertBeforeAndInsertAfterWriteRawXMLAroundTags(t *testing.T) {
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "b" {
+				edit.insertBefore("<pre/>")
+				edit.insertAfter("<first/>")
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "a" {
+				edit.insertBefore("<last/>")
+			}
+			if string(name) == "b" {
+				edit.insertAfter("<post/>")
+			}
+			return nil
+		},
+	}
+	expectRewrite(t, `<a><b>t</b><c/></a>`, handler, `<a><pre/><b><first/>t</b><post/><c/><last/></a>`, 1, 4, 1<<20)
+}
+
+func TestEventsInsideADroppedElementDoNotReachTheHandler(t *testing.T) {
+	var names []string
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		names = append(names, string(name))
+		if string(name) == "x" {
+			edit.drop()
+		}
+		return nil
+	}}
+	runRewrite(t, `<a><x><y/></x><z/></a>`, handler, 1<<20)
+	if strings.Join(names, ",") != "a,x,z" {
+		t.Fatalf("%v", names)
+	}
+}
+
+func TestABrokenDocumentFailsWithBadXML(t *testing.T) {
+	for _, xml := range []string{"<a><b></a", "<a>"} {
+		err := rewriteFailure(xml, &xmlRewriteHandler{})
+		var failure *ReadError
+		if !errors.As(err, &failure) || failure.Code != CodeBadXML {
+			t.Fatalf("%q: %v", xml, err)
+		}
+	}
+}
+
+func TestALargePartGoesOutInPiecesAndThePiecesStaySmall(t *testing.T) {
+	var xml strings.Builder
+	xml.WriteString("<sheetData>")
+	for row := 1; row <= 40000; row++ {
+		fmt.Fprintf(&xml, `<row r="%d"><c r="A%d"><f>A%d+1</f></c></row>`, row, row, row)
+	}
+	xml.WriteString("</sheetData>")
+	handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "row":
+			number, _ := strconv.Atoi(attributeText(attributes, "r"))
+			edit.setAttribute("r", strconv.Itoa(number+1), false)
+		case "f":
+			edit.replaceContent(strings.Repeat("X", 200))
+		}
+		return nil
+	}}
+	recorder := &sizeRecorder{}
+	rewriter := newXMLRewriter(handler, "big.xml", recorder)
+	if err := rewriter.run(&blockReader{data: []byte(xml.String()), size: 65536}); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorder.sizes) <= 100 {
+		t.Fatalf("%d pieces", len(recorder.sizes))
+	}
+	largest := slices.Max(recorder.sizes)
+	if largest >= 4*xmlOutputBufferBytes {
+		t.Fatalf("largest piece %d", largest)
+	}
+	if recorder.buffer.Len() <= xml.Len() {
+		t.Fatal("the output must be larger than the input")
+	}
+}
+
+func TestTheHandlerGetsCloseForAnElementWithReplacedOrTransformedContentAndItsEditsApply(t *testing.T) {
+	var closed []string
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			switch string(name) {
+			case "f":
+				edit.replaceContent("1")
+			case "g":
+				edit.transformContent(func(text string) (string, error) { return text + "!", nil }, maxXMLTransformUnits)
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			closed = append(closed, string(name))
+			if string(name) == "f" {
+				edit.insertBefore("<in/>")
+				edit.insertAfter("<out/>")
+			}
+			return nil
+		},
+	}
+	for _, size := range []int{1, 6, 1 << 20} {
+		closed = nil
+		expectRewrite(t, `<a><f>old</f><g>x<h/></g><f/></a>`, handler, `<a><f>1<in/></f><out/><g>x!</g><f>1<in/></f><out/></a>`, size)
+		if strings.Join(closed, ",") != "f,g,f,a" {
+			t.Fatalf("size %d: %v", size, closed)
+		}
+	}
+}
+
+func TestTheHandlerGetsNoCloseForADroppedElementAndTwoContentEditsAreRefused(t *testing.T) {
+	var closed []string
+	runRewrite(t, `<a><x><y/></x></a>`, &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "x" {
+				edit.drop()
+			}
+			return nil
+		},
+		close: func(name []byte, _ *xmlTagEdit) error {
+			closed = append(closed, string(name))
+			return nil
+		},
+	}, 1<<20)
+	if strings.Join(closed, ",") != "a" {
+		t.Fatalf("%v", closed)
+	}
+	notReadError := func(err error) {
+		t.Helper()
+		var failure *ReadError
+		if err == nil || errors.As(err, &failure) {
+			t.Fatalf("got %v", err)
+		}
+	}
+	notReadError(rewriteFailure(`<a><x/></a>`, &xmlRewriteHandler{open: func(_ []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		edit.replaceContent("1")
+		edit.drop()
+		return nil
+	}}))
+	notReadError(rewriteFailure(`<a><x/></a>`, &xmlRewriteHandler{open: func(_ []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		edit.drop()
+		edit.transformContent(func(text string) (string, error) { return text, nil }, 10)
+		return nil
+	}}))
+	notReadError(rewriteFailure(`<a><x/></a>`, &xmlRewriteHandler{close: func(_ []byte, edit *xmlTagEdit) error {
+		edit.setAttribute("a", "b", false)
+		return nil
+	}}))
+}
+
+func TestTheLastAttributeEditOfANameWins(t *testing.T) {
+	apply := func(xml string, edits func(edit *xmlTagEdit)) string {
+		return runRewrite(t, xml, &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "c" {
+				edits(edit)
+			}
+			return nil
+		}}, 1<<20)
+	}
+	cases := []struct {
+		xml   string
+		edits func(edit *xmlTagEdit)
+		want  string
+	}{
+		{`<c t="x"/>`, func(e *xmlTagEdit) { e.setAttribute("t", "s", false); e.setAttribute("t", "n", false) }, `<c t="n"/>`},
+		{`<c t="x"/>`, func(e *xmlTagEdit) { e.setAttribute("t", "s", false); e.removeAttribute("t", false) }, `<c/>`},
+		{`<c t="x"/>`, func(e *xmlTagEdit) { e.removeAttribute("t", false); e.setAttribute("t", "s", false) }, `<c t="s"/>`},
+		{`<c/>`, func(e *xmlTagEdit) { e.setAttribute("t", "s", false); e.setAttribute("t", "n", false) }, `<c t="n"/>`},
+		{`<c/>`, func(e *xmlTagEdit) { e.setAttribute("t", "s", false); e.removeAttribute("t", false) }, `<c/>`},
+		{`<c x:b="0"/>`, func(e *xmlTagEdit) { e.setAttribute("b", "1", false); e.setAttribute("x:b", "2", false) }, `<c x:b="2"/>`},
+	}
+	for _, item := range cases {
+		if got := apply(item.xml, item.edits); got != item.want {
+			t.Fatalf("%s: got %s, want %s", item.xml, got, item.want)
+		}
+	}
+}
+
+func TestSetAttributeEscapesLineBreaksAndTabs(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(_ []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		edit.setAttribute("v", "a\nb\rc\td", false)
+		return nil
+	}}
+	expectRewrite(t, `<c/>`, handler, `<c v="a&#10;b&#13;c&#9;d"/>`, 1<<20)
+}
+
+type slowWriter struct {
+	buffer bytes.Buffer
+	writes int
+}
+
+func (s *slowWriter) Write(chunk []byte) (int, error) {
+	s.writes++
+	return s.buffer.Write(chunk)
+}
+
+func TestEditsAtManyBlockSizesGiveTheSameText(t *testing.T) {
+	filler := strings.Repeat("X", 100)
+	var xml, want strings.Builder
+	xml.WriteString("<sheetData>")
+	want.WriteString("<sheetData>")
+	for row := 1; row <= 1500; row++ {
+		fmt.Fprintf(&xml, `<row r="%d"><c r="A%d"><f>old%d</f></c><c r="B%d"/></row>`, row, row, row, row)
+		fmt.Fprintf(&want, `<row r="%d"><c r="A%d"><f>%s</f></c><c r="B%d"/></row>`, row+1, row, filler, row)
+	}
+	xml.WriteString("</sheetData>")
+	want.WriteString("</sheetData>")
+	handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "row":
+			number, _ := strconv.Atoi(attributeText(attributes, "r"))
+			edit.setAttribute("r", strconv.Itoa(number+1), false)
+		case "f":
+			edit.replaceContent(filler)
+		}
+		return nil
+	}}
+	for _, size := range []int{1, 7, 100, 4093, 65536} {
+		output := &slowWriter{}
+		if err := runRewriteWith(xml.String(), handler, size, output); err != nil {
+			t.Fatal(err)
+		}
+		if output.buffer.String() != want.String() {
+			t.Fatalf("size %d differs", size)
+		}
+		if output.writes < 2 {
+			t.Fatalf("size %d: %d writes", size, output.writes)
+		}
+	}
+}
+
+func TestAnEditOnTheFirstTagAfterAByteOrderMarkWorks(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "a" {
+			edit.setAttribute("x", "2", false)
+		}
+		return nil
+	}}
+	expectRewrite(t, "\uFEFF<a x=\"1\"><b/></a>", handler, "\uFEFF<a x=\"2\"><b/></a>", 1, 2, 3, 1<<20)
+	expectRewrite(t, "\uFEFF<?xml version=\"1.0\"?><a x=\"1\"/>", handler, "\uFEFF<?xml version=\"1.0\"?><a x=\"2\"/>", 1, 2, 3, 1<<20)
+}
+
+func TestAMultiByteCharacterSplitAcrossChunksInsideAnEditedTagStaysWhole(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "a" {
+			edit.setAttribute("n", "日本", false)
+		}
+		return nil
+	}}
+	expectRewrite(t, `<a t="日本語" u="é😀" n="x">ü日</a>`, handler, `<a t="日本語" u="é😀" n="日本">ü日</a>`, 1, 2, 3, 4, 5)
+}
+
+func TestWantsTextSetInOpenWorksWhenTheHandlerAlsoEditsTheTag(t *testing.T) {
+	for _, size := range []int{1, 3, 1 << 20} {
+		var texts []string
+		var handler *xmlRewriteHandler
+		handler = &xmlRewriteHandler{
+			open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+				if string(name) != "n" {
+					return nil
+				}
+				edit.setAttribute("k", "2", false)
+				handler.wantsText = true
+				return nil
+			},
+			close: func([]byte, *xmlTagEdit) error { handler.wantsText = false; return nil },
+			text:  func(text []byte) error { texts = append(texts, string(text)); return nil },
+		}
+		expectRewrite(t, `<n k="1">hello</n><m>no</m>`, handler, `<n k="2">hello</n><m>no</m>`, size)
+		if strings.Join(texts, "|") != "hello" {
+			t.Fatalf("size %d: %q", size, texts)
+		}
+		var around []string
+		var withInsert *xmlRewriteHandler
+		withInsert = &xmlRewriteHandler{
+			open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+				if string(name) == "n" {
+					edit.insertBefore("<b/>")
+					withInsert.wantsText = true
+				}
+				return nil
+			},
+			close: func([]byte, *xmlTagEdit) error { withInsert.wantsText = false; return nil },
+			text:  func(text []byte) error { around = append(around, string(text)); return nil },
+		}
+		runRewrite(t, `<n>hello</n><m>no</m>`, withInsert, size)
+		if strings.Join(around, "|") != "hello" {
+			t.Fatalf("size %d: %q", size, around)
+		}
+	}
+}
+
+func TestWantsTextClearedInCloseStopsTheNextText(t *testing.T) {
+	for _, size := range []int{1, 3, 1 << 20} {
+		var texts []string
+		var handler *xmlRewriteHandler
+		handler = &xmlRewriteHandler{
+			wantsText: true,
+			close: func(name []byte, edit *xmlTagEdit) error {
+				if string(name) == "a" {
+					handler.wantsText = false
+					edit.insertAfter("<z/>")
+				}
+				return nil
+			},
+			text: func(text []byte) error { texts = append(texts, string(text)); return nil },
+		}
+		expectRewrite(t, `<r><a>one</a>two<b>three</b></r>`, handler, `<r><a>one</a><z/>two<b>three</b></r>`, size)
+		if strings.Join(texts, "|") != "one" {
+			t.Fatalf("size %d: %q", size, texts)
+		}
+		var plain []string
+		var other *xmlRewriteHandler
+		other = &xmlRewriteHandler{
+			wantsText: true,
+			close: func(name []byte, _ *xmlTagEdit) error {
+				if string(name) == "a" {
+					other.wantsText = false
+				}
+				return nil
+			},
+			text: func(text []byte) error { plain = append(plain, string(text)); return nil },
+		}
+		runRewrite(t, `<r><a>one</a>two</r>`, other, size)
+		if strings.Join(plain, "|") != "one" {
+			t.Fatalf("size %d: %q", size, plain)
+		}
+	}
+}
+
+func TestInsertBeforeInCloseGivesTheSameResultForAnEmptyElementInBothForms(t *testing.T) {
+	handler := &xmlRewriteHandler{close: func(name []byte, edit *xmlTagEdit) error {
+		if string(name) == "sheetData" {
+			edit.insertBefore("<row/>")
+		}
+		return nil
+	}}
+	for _, size := range []int{1, 3, 1 << 20} {
+		expectRewrite(t, `<w><sheetData/></w>`, handler, `<w><sheetData><row/></sheetData></w>`, size)
+		expectRewrite(t, `<w><sheetData></sheetData></w>`, handler, `<w><sheetData><row/></sheetData></w>`, size)
+		expectRewrite(t, `<w><x:sheetData a="1" /></w>`, handler, `<w><x:sheetData a="1" ><row/></x:sheetData></w>`, size)
+		expectRewrite(t, `<w><sheetData a="1" /></w>`, handler, `<w><sheetData a="1" ><row/></sheetData></w>`, size)
+		expectRewrite(t, `<w><sheetData><c/></sheetData></w>`, handler, `<w><sheetData><c/><row/></sheetData></w>`, size)
+	}
+}
+
+func TestAnEditedEmptyElementWithInsertBeforeInCloseExpandsAndKeepsBothInsertAfterParts(t *testing.T) {
+	open := func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "s" {
+			edit.setAttribute("k", "2", false)
+			edit.insertBefore("<o1/>")
+			edit.insertAfter("<a1/>")
+		}
+		return nil
+	}
+	handler := &xmlRewriteHandler{open: open, close: func(name []byte, edit *xmlTagEdit) error {
+		if string(name) == "s" {
+			edit.insertBefore("<b2/>")
+			edit.insertAfter("<a2/>")
+		}
+		return nil
+	}}
+	noBefore := &xmlRewriteHandler{open: open, close: func(name []byte, edit *xmlTagEdit) error {
+		if string(name) == "s" {
+			edit.insertAfter("<a2/>")
+		}
+		return nil
+	}}
+	for _, size := range []int{1, 3, 1 << 20} {
+		expectRewrite(t, `<w><s k="1"/></w>`, handler, `<w><o1/><s k="2"><a1/><b2/></s><a2/></w>`, size)
+		expectRewrite(t, `<w><s k="1"/></w>`, noBefore, `<w><o1/><s k="2"/><a1/><a2/></w>`, size)
+		expectRewrite(t, `<w><s k="1"></s></w>`, handler, `<w><o1/><s k="2"><a1/><b2/></s><a2/></w>`, size)
+	}
+}
+
+func TestAnUnprefixedAttributeWinsOverAPrefixedOneWithTheSameLocalName(t *testing.T) {
+	var seen []string
+	handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) != "c" {
+			return nil
+		}
+		value, found := attributes.get("r")
+		if !found {
+			value = []byte("-")
+		}
+		seen = append(seen, string(value))
+		edit.setAttribute("r", "Z9", false)
+		return nil
+	}}
+	expectRewrite(t, `<c x:r="A1" r="B2"/>`, handler, `<c x:r="A1" r="Z9"/>`, 1<<20)
+	expectRewrite(t, `<c r="B2" x:r="A1"/>`, handler, `<c r="Z9" x:r="A1"/>`, 1<<20)
+	expectRewrite(t, `<c x:r="A1"/>`, handler, `<c x:r="Z9"/>`, 1<<20)
+	if strings.Join(seen, ",") != "B2,B2,A1" {
+		t.Fatalf("%v", seen)
+	}
+	remove := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "c" {
+			edit.removeAttribute("r", false)
+		}
+		return nil
+	}}
+	expectRewrite(t, `<c x:r="A1" r="B2"/>`, remove, `<c x:r="A1"/>`, 1<<20)
+}
+
+func TestAnEditWithThePrefixedChoiceGoesToThePrefixedAttributeFirst(t *testing.T) {
+	var seen []string
+	handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) != "sheet" {
+			return nil
+		}
+		value, found := attributes.getPrefixed("id")
+		if !found {
+			value = []byte("-")
+		}
+		seen = append(seen, string(value))
+		edit.setAttribute("id", "rId9", true)
+		return nil
+	}}
+	expectRewrite(t, `<sheet id="rId2" r:id="rId1"/>`, handler, `<sheet id="rId2" r:id="rId9"/>`, 1<<20)
+	expectRewrite(t, `<sheet r:id="rId1" id="rId2"/>`, handler, `<sheet r:id="rId9" id="rId2"/>`, 1<<20)
+	expectRewrite(t, `<sheet id="rId2"/>`, handler, `<sheet id="rId9"/>`, 1<<20)
+	if strings.Join(seen, ",") != "rId1,rId1,rId2" {
+		t.Fatalf("%v", seen)
+	}
+	remove := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "sheet" {
+			edit.removeAttribute("id", true)
+		}
+		return nil
+	}}
+	expectRewrite(t, `<sheet id="rId2" r:id="rId1"/>`, remove, `<sheet id="rId2"/>`, 1<<20)
+}
+
+func TestRawTagReturnsTheTagTextAsItIsInTheInput(t *testing.T) {
+	var tags []string
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "c" || string(name) == "e" {
+				tags = append(tags, string(edit.rawTag()))
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "e" {
+				tags = append(tags, string(edit.rawTag()))
+			}
+			return nil
+		},
+	}
+	xml := "<w><c  r=\"A1\"\n s='2'>t</c><e a=\"1\"/><e></e></w>"
+	want := []string{"<c  r=\"A1\"\n s='2'>", `<e a="1"/>`, `<e a="1"/>`, `<e>`, `</e>`}
+	for _, size := range []int{1, 3, 1 << 20} {
+		tags = nil
+		expectRewrite(t, xml, handler, xml, size)
+		if !slices.Equal(tags, want) {
+			t.Fatalf("size %d: %q", size, tags)
+		}
+	}
+}
+
+func TestRawTagIsTheUnchangedTextForAnEditedTagAndForAHeldBackSelfClosingTag(t *testing.T) {
+	var seen []string
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) != "s" {
+				return nil
+			}
+			seen = append(seen, string(edit.rawTag()))
+			edit.setAttribute("k", "2", false)
+			edit.insertAfter("<a/>")
+			seen = append(seen, string(edit.rawTag()))
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "s" {
+				edit.insertBefore("<b/>")
+			}
+			return nil
+		},
+	}
+	expectRewrite(t, `<w><s k="1"/></w>`, handler, `<w><s k="2"><a/><b/></s></w>`, 1<<20)
+	if strings.Join(seen, ",") != `<s k="1"/>,<s k="1"/>` {
+		t.Fatalf("%v", seen)
+	}
+}
+
+func TestTagAroundSplitsTheTagAroundTheValueOfOneAttribute(t *testing.T) {
+	var parts []string
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "c" {
+			prefix, suffix := edit.tagAround("r")
+			parts = append(parts, prefix+"|"+suffix)
+		}
+		return nil
+	}}
+	runRewrite(t, `<w><c s="1" r="A1" t="n"/><c s="1"/><c s="1" ></c></w>`, handler, 1<<20)
+	want := []string{`<c s="1" r="|" t="n"/>`, `<c s="1" r="|"/>`, `<c s="1"  r="|">`}
+	if !slices.Equal(parts, want) {
+		t.Fatalf("%q", parts)
+	}
+}
+
+func TestPauseBeforeWritesAtTheTagAndTheTagFollows(t *testing.T) {
+	xml := `<w><row r="1"><c/></row><row r="2"><c/></row><row r="3"/></w>`
+	for _, size := range []int{1, 2, 7, 1 << 20} {
+		calls := 0
+		handler := &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "row" && attributeText(attributes, "r") == "2" {
+				edit.pauseBefore(func(output io.Writer) error {
+					calls++
+					_, err := io.WriteString(output, "<mid/>")
+					return err
+				})
+			}
+			return nil
+		}}
+		expectRewrite(t, xml, handler, `<w><row r="1"><c/></row><mid/><row r="2"><c/></row><row r="3"/></w>`, size)
+		if calls != 1 {
+			t.Fatalf("size %d: %d calls", size, calls)
+		}
+	}
+}
+
+func TestPauseBeforeOnASelfClosingTagAndOnAnEndTagKeepsTheTagAfterTheWrittenText(t *testing.T) {
+	xml := `<w><sheetData><e a="1"/><x/></sheetData></w>`
+	for _, size := range []int{1, 4, 1 << 20} {
+		count := 0
+		write := func(output io.Writer) error {
+			count++
+			_, err := io.WriteString(output, fmt.Sprintf("<p%d/>", count))
+			return err
+		}
+		handler := &xmlRewriteHandler{
+			open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+				if string(name) == "e" {
+					edit.pauseBefore(write)
+				}
+				return nil
+			},
+			close: func(name []byte, edit *xmlTagEdit) error {
+				if string(name) == "sheetData" {
+					edit.pauseBefore(write)
+				}
+				return nil
+			},
+		}
+		expectRewrite(t, xml, handler, `<w><sheetData><p1/><e a="1"/><x/><p2/></sheetData></w>`, size)
+	}
+}
+
+func TestASelfClosingTagWithAnAttributeEditStillWaitsForItsCloseWithPauseBeforeOnTheNextTag(t *testing.T) {
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			switch string(name) {
+			case "e":
+				edit.setAttribute("a", "2", false)
+			case "n":
+				edit.pauseBefore(func(output io.Writer) error {
+					_, err := io.WriteString(output, "<mid/>")
+					return err
+				})
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "e" {
+				edit.insertBefore("<in/>")
+			}
+			return nil
+		},
+	}
+	expectRewrite(t, `<w><e a="1"/><n/></w>`, handler, `<w><e a="2"><in/></e><mid/><n/></w>`, 1, 5, 1<<20)
+}
+
+func TestPauseBeforeOnASelfClosingTagThatWasEditedBeforeWritesTheEditedTagFirst(t *testing.T) {
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "e" {
+				edit.setAttribute("a", "2", false)
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "e" {
+				edit.pauseBefore(func(output io.Writer) error {
+					_, err := io.WriteString(output, "<mid/>")
+					return err
+				})
+			}
+			return nil
+		},
+	}
+	expectRewrite(t, `<w><e a="1"/><n/></w>`, handler, `<w><e a="2"/><mid/><n/></w>`, 1, 5, 1<<20)
+}
+
+const heldXML = `<r><c r="A1" t="str" s="1"> <f>x</f><v>1</v></c><c r="B1" t="str"><v>keep</v></c><c r="C1" t="b"/><c r="D1" t="e"></c></r>`
+
+func heldHandler() *xmlRewriteHandler {
+	inFormula := false
+	return &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "c":
+			inFormula = false
+			if _, found := attributes.get("t"); found {
+				edit.holdForChild()
+			}
+		case "f":
+			inFormula = true
+			edit.removeHeldAttribute("t")
+		case "v":
+			if inFormula {
+				edit.drop()
+			}
+		}
+		return nil
+	}}
+}
+
+func TestHoldForChildLetsTheNextTagRemoveAnAttributeOfTheHeldTagForEveryBlockSize(t *testing.T) {
+	want := `<r><c r="A1" s="1"> <f>x</f></c><c r="B1" t="str"><v>keep</v></c><c r="C1" t="b"/><c r="D1" t="e"></c></r>`
+	for _, size := range []int{1, 2, 3, 5, 7, 16, 1 << 20} {
+		expectRewrite(t, heldXML, heldHandler(), want, size)
+	}
+}
+
+func TestHoldForChildWithEditsOfTheSameTagKeepsTheAttributeEditsAndTheTextBetweenTheTags(t *testing.T) {
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "c":
+			edit.setAttribute("r", "Z9", false)
+			edit.holdForChild()
+		case "f":
+			edit.removeHeldAttribute("t")
+		}
+		return nil
+	}}
+	expectRewrite(t, "<r><c r=\"A1\" t=\"str\">\n  <f>x</f></c></r>", handler, "<r><c r=\"Z9\">\n  <f>x</f></c></r>", 1, 4, 1<<20)
+}
+
+func TestAHandlerErrorStopsTheRewriteAndComesBack(t *testing.T) {
+	stop := errors.New("stop here")
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, _ *xmlTagEdit) error {
+		if string(name) == "b" {
+			return stop
+		}
+		return nil
+	}}
+	if err := rewriteFailure(`<a><b/></a>`, handler); !errors.Is(err, stop) {
+		t.Fatalf("got %v", err)
+	}
+	pause := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "b" {
+			edit.pauseBefore(func(io.Writer) error { return stop })
+		}
+		return nil
+	}}
+	if err := rewriteFailure(`<a><b/></a>`, pause); !errors.Is(err, stop) {
+		t.Fatalf("pause: got %v", err)
+	}
+}
+
+type rewriterBrokenOutput struct {
+	after int
+	err   error
+}
+
+func (f *rewriterBrokenOutput) Write(chunk []byte) (int, error) {
+	if f.after < len(chunk) {
+		return 0, f.err
+	}
+	f.after -= len(chunk)
+	return len(chunk), nil
+}
+
+func TestAnOutputErrorStopsTheRewriteAndComesBack(t *testing.T) {
+	broken := errors.New("disk full")
+	var xml strings.Builder
+	xml.WriteString("<r>")
+	for index := 0; index < 20000; index++ {
+		xml.WriteString(`<c r="A1"><v>1</v></c>`)
+	}
+	xml.WriteString("</r>")
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		if string(name) == "c" {
+			edit.setAttribute("s", "1", false)
+		}
+		return nil
+	}}
+	err := runRewriteWith(xml.String(), handler, 4096, &rewriterBrokenOutput{after: 100000, err: broken})
+	if !errors.Is(err, broken) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestTheRewriterKeepsOnlyABoundedWindow(t *testing.T) {
+	var xml strings.Builder
+	xml.WriteString("<r>")
+	for index := 0; index < 200000; index++ {
+		xml.WriteString(`<c r="A1"><v>1</v></c>`)
+	}
+	xml.WriteString("</r>")
+	handler := &xmlRewriteHandler{}
+	rewriter := newXMLRewriter(handler, "big.xml", io.Discard)
+	if err := rewriter.run(&blockReader{data: []byte(xml.String()), size: 65536}); err != nil {
+		t.Fatal(err)
+	}
+	if cap(rewriter.window) > 1<<20 {
+		t.Fatalf("the window grew to %d bytes", cap(rewriter.window))
+	}
+}
+
+func TestRewriterWithNoEditsGivesTheInputForEveryBlockSizeFrom1To200(t *testing.T) {
+	for size := 1; size <= 200; size++ {
+		if got := runRewrite(t, rewriterSample, &xmlRewriteHandler{}, size); got != rewriterSample {
+			t.Fatalf("size %d differs", size)
+		}
+	}
+}
