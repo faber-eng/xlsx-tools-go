@@ -19,7 +19,7 @@ var readOptions = xlsx.ReadOptions{
 }
 
 const (
-	serveAddress    = ":8080"
+	serveAddress    = "localhost:8080"
 	downloadTimeout = 2 * time.Minute
 )
 

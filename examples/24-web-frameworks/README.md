@@ -7,7 +7,7 @@ go run ./examples/24-web-frameworks
 go run ./examples/24-web-frameworks -check
 ```
 
-The first command starts a server. Open `http://localhost:3000/orders.xlsx`. The flag `-addr` changes the address.
+The first command starts a server. Open `http://localhost:3000/orders.xlsx`. The server listens on this computer only. To accept other computers, set `-addr :3000`.
 
 The flag `-check` starts a server on a free port, requests the file once, saves it to `examples/output/24-web-frameworks.xlsx` and stops.
 
@@ -34,7 +34,7 @@ router.GET("/orders.xlsx", func(c *gin.Context) {
         panic(http.ErrAbortHandler)
     }
 })
-log.Fatal(router.Run(":3000"))
+log.Fatal(router.Run("localhost:3000"))
 ```
 
 The snippet uses `gin.New()` and not `gin.Default()`. `gin.Default()` adds the `Recovery` middleware, and `Recovery` catches `http.ErrAbortHandler`. The connection then ends normally, and the client gets a short file that looks complete. Do not use `Recovery` on a download route. Add `gin.Logger()` if you want a log.
@@ -54,7 +54,7 @@ e.GET("/orders.xlsx", func(c *echo.Context) error {
     }
     return nil
 })
-log.Fatal(e.Start(":3000"))
+log.Fatal(e.Start("localhost:3000"))
 ```
 
 The Gin and Echo code is not part of this module. CI does not build it. This keeps the library free of dependencies.
