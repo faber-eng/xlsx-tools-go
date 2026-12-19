@@ -1002,3 +1002,102 @@ func TestTagEditMethodsOutsideAnEventGiveNothingAndDoNotPanic(t *testing.T) {
 		t.Fatal("tagAround after the run")
 	}
 }
+
+func TestPauseBeforeWithDropWritesAtTheTagAndDropsTheElement(t *testing.T) {
+	for _, size := range []int{1, 2, 5, 1 << 20} {
+		calls := 0
+		handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "n" {
+				edit.pauseBefore(func(output io.Writer) error {
+					calls++
+					_, err := io.WriteString(output, "<mid/>")
+					return err
+				})
+				edit.drop()
+			}
+			return nil
+		}}
+		expectRewrite(t, `<w><n>x</n></w>`, handler, `<w><mid/></w>`, size)
+		expectRewrite(t, `<w><n a="1"><n>y</n></n><k/></w>`, handler, `<w><mid/><k/></w>`, size)
+		expectRewrite(t, `<w><n/><k/></w>`, handler, `<w><mid/><k/></w>`, size)
+		if calls != 3 {
+			t.Fatalf("size %d: %d calls", size, calls)
+		}
+	}
+}
+
+func keepHeldHandler() *xmlRewriteHandler {
+	seenFormula := false
+	return &xmlRewriteHandler{open: func(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
+		switch string(name) {
+		case "c":
+			seenFormula = false
+			if _, found := attributes.get("t"); found {
+				edit.holdForChild()
+			}
+		case "v":
+			if !seenFormula {
+				edit.keepHeld()
+			}
+		case "f":
+			seenFormula = true
+			edit.removeHeldAttribute("t")
+			edit.dropHeld()
+		}
+		return nil
+	}, close: func(name []byte, edit *xmlTagEdit) error {
+		if string(name) == "v" && !seenFormula {
+			edit.keepHeld()
+		}
+		return nil
+	}}
+}
+
+func TestKeepHeldAndDropHeldDropACachedValueBeforeItsFormulaForEveryBlockSize(t *testing.T) {
+	xml := `<r><c r="A1" t="str"><v>old</v><f>B5</f></c><c r="B1" t="str"> <v>old</v> <!-- n --> <f>B5</f></c><c r="D1" t="str"><v>keep</v></c><c r="E1" t="b"><f>1</f><v>1</v></c></r>`
+	want := `<r><c r="A1"><f>B5</f></c><c r="B1"><f>B5</f></c><c r="D1" t="str"><v>keep</v></c><c r="E1"><f>1</f><v>1</v></c></r>`
+	for _, size := range []int{1, 2, 3, 7, 64, 1 << 20} {
+		expectRewrite(t, xml, keepHeldHandler(), want, size)
+	}
+}
+
+func TestKeepHeldRefusesMoreThanTheHeldLimitAndWorksWithManyEvents(t *testing.T) {
+	filler := strings.Repeat("<v>x</v>", 4194304/8+1)
+	for _, size := range []int{997, 65536} {
+		err := runRewriteWith(heldXMLWith(filler), keepHeldHandler(), size, io.Discard)
+		var failure *ReadError
+		if !errors.As(err, &failure) || failure.Code != CodeLimit || !strings.Contains(failure.Message, "after a held tag") {
+			t.Fatalf("size %d: %v", size, err)
+		}
+	}
+}
+
+func TestAnOutputErrorStopsTheScanAtOnce(t *testing.T) {
+	broken := errors.New("disk full")
+	input := "<r>" + strings.Repeat(`<c r="A1"><v>1</v></c>`, 200000) + "</r>"
+	calls := 0
+	handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+		calls++
+		edit.setAttribute("s", "1", false)
+		return nil
+	}}
+	err := runRewriteWith(input, handler, 4096, &rewriterBrokenOutput{after: 0, err: broken})
+	if !errors.Is(err, broken) {
+		t.Fatalf("got %v", err)
+	}
+	if calls > 20000 {
+		t.Fatalf("%d handler calls after the output failed", calls)
+	}
+}
+
+func TestTransformContentRefusesAMaxUnitsBelowOne(t *testing.T) {
+	for _, limit := range []int{0, -1} {
+		handler := &xmlRewriteHandler{open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			edit.transformContent(func(text string) (string, error) { return text, nil }, limit)
+			return nil
+		}}
+		if err := rewriteFailure(`<a>x</a>`, handler); !errors.Is(err, errMaxUnitsNotPositive) {
+			t.Fatalf("%d: %v", limit, err)
+		}
+	}
+}

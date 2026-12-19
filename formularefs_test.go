@@ -264,3 +264,12 @@ func TestInsertRowsFormulaWithInvalidBytesCountsThemAsUnitsForTheLengthLimit(t *
 		t.Fatalf("result %q tooLong %v", result[:3], plan.formulaTooLong)
 	}
 }
+
+func TestCompiledFormulaBytesCountThePrefixes(t *testing.T) {
+	plain := compileFormula("Sheet2!A1+B2").bytes()
+	with := compileFormulaWithPrefixes("Sheet2!A1+B2")
+	want := plain + int64(len(with.prefixes))*4
+	if len(with.prefixes) == 0 || with.bytes() != want {
+		t.Fatalf("plain %d with %d want %d", plain, with.bytes(), want)
+	}
+}

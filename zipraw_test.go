@@ -630,3 +630,54 @@ func TestJSToLowerMatchesJavaScript(t *testing.T) {
 		}
 	}
 }
+
+func TestRawCopyRefusesANameThatIsNotValidUTF8WhateverTheFlagSays(t *testing.T) {
+	names := []string{"a\xe2\x82", "a\xff", "d\xff\xfe.xml", "\xc0\x80", "\xe0\x80\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80"}
+	for _, name := range names {
+		for _, flags := range []uint16{0, 0x800} {
+			archive := openRawZip(t, buildRawZip([]rawSpec{{name: name, flags: flags}, {name: "ok"}}, false))
+			err := archive.validateForRawCopy()
+			var failure *ReadError
+			if !errors.As(err, &failure) || failure.Code != CodeBadZip || !strings.Contains(failure.Message, "is not valid UTF-8") {
+				t.Fatalf("%q: %v", name, err)
+			}
+		}
+	}
+}
+
+func TestTheNotValidUTF8MessageReplacesEachBadByteAndQuotesTheName(t *testing.T) {
+	err := refuseUnsafeZipName("d\xff\xfe\"x")
+	var failure *ReadError
+	if !errors.As(err, &failure) {
+		t.Fatal(err)
+	}
+	want := "The zip entry name \"d\uFFFD\uFFFD\\\"x\" is not valid UTF-8. Save the file again in Excel."
+	if failure.Message != want {
+		t.Fatalf("got %s", failure.Message)
+	}
+}
+
+func TestTheNotValidUTF8MessageReplacesEachMaximalBadSequenceOnce(t *testing.T) {
+	cases := map[string]string{
+		"a\xe2\x82":        "a\uFFFD",
+		"a\xff":            "a\uFFFD",
+		"\xc0\x80":         "\uFFFD\uFFFD",
+		"\xe0\x80\x80":     "\uFFFD\uFFFD\uFFFD",
+		"\xed\xa0\x80":     "\uFFFD\uFFFD\uFFFD",
+		"\xf4\x90\x80\x80": "\uFFFD\uFFFD\uFFFD\uFFFD",
+		"\xe2\x82x":        "\uFFFDx",
+		"d\uFFFD\xff":      "d\uFFFD\uFFFD",
+	}
+	for name, want := range cases {
+		if got := replaceBadUTF8(name); got != want {
+			t.Fatalf("%q: got %q want %q", name, got, want)
+		}
+	}
+}
+
+func TestRawCopyAcceptsAValidNonASCIIName(t *testing.T) {
+	archive := openRawZip(t, buildRawZip([]rawSpec{{name: "xl/日本.xml"}, {name: "a\uFFFDb"}}, false))
+	if err := archive.validateForRawCopy(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 )
 
 const (
@@ -16,8 +16,60 @@ const (
 	zipLocalHeaderBytes  = 30
 )
 
+func badUTF8Length(text string) int {
+	lead := text[0]
+	low, high := byte(0x80), byte(0xbf)
+	need := 0
+	switch {
+	case lead >= 0xc2 && lead <= 0xdf:
+		need = 1
+	case lead >= 0xe0 && lead <= 0xef:
+		need = 2
+		if lead == 0xe0 {
+			low = 0xa0
+		} else if lead == 0xed {
+			high = 0x9f
+		}
+	case lead >= 0xf0 && lead <= 0xf4:
+		need = 3
+		if lead == 0xf0 {
+			low = 0x90
+		} else if lead == 0xf4 {
+			high = 0x8f
+		}
+	default:
+		return 1
+	}
+	length := 1
+	for ; need > 0 && length < len(text); need-- {
+		if text[length] < low || text[length] > high {
+			break
+		}
+		low, high = 0x80, 0xbf
+		length++
+	}
+	return length
+}
+
+func replaceBadUTF8(name string) string {
+	repaired := make([]byte, 0, len(name)+8)
+	for index := 0; index < len(name); {
+		character, size := utf8.DecodeRuneInString(name[index:])
+		if character == utf8.RuneError && size == 1 {
+			repaired = append(repaired, "\uFFFD"...)
+			index += badUTF8Length(name[index:])
+			continue
+		}
+		repaired = append(repaired, name[index:index+size]...)
+		index += size
+	}
+	return string(repaired)
+}
+
 func jsonQuoteName(name string) string {
-	name = strings.ToValidUTF8(name, "\uFFFD")
+	if !utf8.ValidString(name) {
+		name = replaceBadUTF8(name)
+	}
 	quoted := make([]byte, 0, len(name)+2)
 	quoted = append(quoted, '"')
 	for index := 0; index < len(name); index++ {
@@ -48,6 +100,9 @@ func jsonQuoteName(name string) string {
 }
 
 func refuseUnsafeZipName(name string) error {
+	if !utf8.ValidString(name) {
+		return readError(CodeBadZip, fmt.Sprintf("The zip entry name %s is not valid UTF-8. Save the file again in Excel.", jsonQuoteName(name)))
+	}
 	length := len(name)
 	segmentStart := 0
 	for index := 0; index <= length; index++ {
@@ -88,9 +143,6 @@ func (a *zipArchive) validateForRawCopy() error {
 		return readError(CodeBadZip, fmt.Sprintf("The zip file has more than one entry named %s (names are not case sensitive). A template cannot have this.", a.duplicate))
 	}
 	count := len(a.order)
-	if count > maxZipEntries {
-		return readError(CodeLimit, fmt.Sprintf("The zip file has more than %d entries", maxZipEntries))
-	}
 	sourceSize := uint64(a.size)
 	items := make([]zipOverlapItem, count)
 	var totalCompressed uint64

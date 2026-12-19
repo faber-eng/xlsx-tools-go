@@ -387,7 +387,7 @@ func compileFormulaWith(text string, recordPrefixes bool) compiledFormula {
 }
 
 func (c compiledFormula) bytes() int64 {
-	return max(int64(len(c.text)), int64(c.textUnits)*2) + int64(len(c.references)/referenceStride)*sharedReferenceCost + sharedMasterEntryCost
+	return max(int64(len(c.text)), int64(c.textUnits)*2) + int64(len(c.references)/referenceStride)*sharedReferenceCost + int64(len(c.prefixes))*4 + sharedMasterEntryCost
 }
 
 func shiftPart(kind, column, row, flags, rowOffset, columnOffset int) (int, int, bool) {
