@@ -1,0 +1,19 @@
+{
+ "name": "shared-formula-budget-one-sheet",
+ "description": "One sheet with 500 shared formulas of 500 references stays under a limit of 2,000,000 characters.",
+ "open": {
+  "maxUncompressedBytes": 2000000
+ },
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "x": "x-1"
+    }
+   ]
+  }
+ ]
+}

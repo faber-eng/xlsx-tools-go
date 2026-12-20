@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { openTemplate } from '@faber-eng/xlsx-tools'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -148,6 +148,44 @@ function notValidUTF8Name() {
     return source
 }
 
+function sheetPackage(sheets) {
+    let entries = ''
+    let relations = ''
+    const parts = {}
+    const overrides = {}
+    for (let index = 0; index < sheets.length; index++) {
+        const number = index + 1
+        entries += `<sheet name="S${number}" sheetId="${number}" r:id="rId${number}"/>`
+        relations += `<Relationship Id="rId${number}" Type="${REL_NS}/worksheet" Target="worksheets/sheet${number}.xml"/>`
+        const name = `xl/worksheets/sheet${number}.xml`
+        parts[name] = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheetData>${sheets[index]}</sheetData></worksheet>`
+        overrides[name] = WORKSHEET
+    }
+    parts['xl/workbook.xml'] = `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets>${entries}</sheets><calcPr calcId="1"/></workbook>`
+    parts['xl/_rels/workbook.xml.rels'] = rels(relations)
+    return buildPackage({ overrides, parts })
+}
+
+function editedPackage(source, edits) {
+    const files = unzipSync(source)
+    for (const [part, pairs] of Object.entries(edits)) {
+        let text = strFromU8(files[part])
+        for (const [from, to] of pairs) text = text.split(from).join(to)
+        files[part] = strToU8(text)
+    }
+    return Buffer.from(zipSync(files, { mtime: 315532800000 + 86400000 }))
+}
+
+function sharedBudgetSheet(withMarker) {
+    const children = 500
+    let master = 'A1'
+    for (let index = 2; index <= 500; index++) master += `+A${index}`
+    let rows = `<row r="1"><c r="B1"><f t="shared" ref="B1:B${children + 1}" si="0">${master}</f></c></row>`
+    for (let row = 2; row <= children + 1; row++) rows += `<row r="${row}"><c r="B${row}"><f t="shared" si="0"/></c></row>`
+    if (withMarker) rows += `<row r="${children + 5}">${inline(`A${children + 5}`, '{{x}}')}</row>`
+    return rows
+}
+
 function whitespaceKeyTemplate() {
     const row = `<row r="5"><c r="A5" t="s"><v>1</v></c><c r="B5" t="s"><v>0</v></c><c r="C5" t="str"><v>{{ b }}</v></c>`
         + `${inline('D5', '{{\u3000c}}')}${inline('E5', '{{item}}')}<c r="F5" t="str"><v>{{p q}}</v></c>${inline('G5', '{{\u00a0d}}')}${inline('H5', '{{ }}')}</row>`
@@ -243,6 +281,36 @@ scenario('error-relative-below-area', fullTemplate({ sheet1Rows: `<row r="4">${i
 scenario('error-formula-too-long-after-move', fullTemplate({ sheet2: formulaSheet(`${'Data!A9+'.repeat(1023)}Data!A9`) }), { open: fullArea, values: {}, rows: {}, description: 'A formula of 8191 characters is longer than 8192 after the references move.' })
 scenario('error-name-not-valid-utf8', notValidUTF8Name(), { open: {}, values: {}, rows: {}, description: 'A zip entry name that is not valid UTF-8.' })
 
+const keepRows = `<row r="5">${inline('A5', '{{a}}')}${inline('B5', '{{b}}')}<c r="C5"><f>A5*2</f></c></row>`
+const keepCells = `<row r="5">${inline('A5', '{{a}}')}${inline('B5', 'KEEP')}<c r="C5"><f>A5*2</f></c></row>`
+const dataArea = { area: { sheet: 'Data', cell: 'A5' } }
+scenario('empty-string-keeps-write-rows', oneSheetTemplate(keepCells), { open: dataArea, values: {}, writes: [{ area: null, kind: 'rows', rows: [[{ value: 1 }, { value: '' }, { value: '' }], [{ value: 2 }, { value: null }, { value: null }]] }], description: 'An empty string and null keep the template cell and its formula in writeRows.' })
+scenario('empty-string-keeps-write-objects', oneSheetTemplate(keepRows), { open: {}, values: {}, writes: [{ area: null, kind: 'objects', objects: [{ a: 1, b: '' }, { a: 2, b: null }, { a: 3 }] }], description: 'An empty string and null keep the template cell in writeObjects.' })
+scenario('empty-string-with-formula-or-link', oneSheetTemplate(`<row r="5">${inline('A5', '{{a}}')}${inline('B5', 'KEEP')}${inline('C5', 'KEEPC')}</row>`), { open: dataArea, values: {}, writes: [{ area: null, kind: 'rows', rows: [[{ value: 1 }, { value: '', formula: 'A5+1' }, { value: '', link: 'https://example.com' }]] }], description: 'An empty string with a formula or a link is a real cell, not a keep.' })
+const belowRows = `<row r="5">${inline('A5', '{{a}}')}${inline('B5', '{{b}}')}</row><row r="9"><c r="A9"><v>1</v></c></row>`
+const belowTail = `<conditionalFormatting sqref="A9:A9"><cfRule type="expression" dxfId="0" priority="1"><formula>$A$9&gt;0</formula></cfRule></conditionalFormatting><rowBreaks count="1" manualBreakCount="1"><brk id="9" max="16383" man="1"/></rowBreaks>`
+const spannedRows = [[{ value: 'x', colspan: 2 }], [{ value: 'y', colspan: 2 }], [{ value: 'z', colspan: 2 }]]
+const plainRows = [[{ value: 'x' }, { value: 'x2' }], [{ value: 'y' }, { value: 'y2' }], [{ value: 'z' }, { value: 'z2' }]]
+scenario('tail-after-added-merges', oneSheetTemplate(belowRows, { tail: belowTail }), { open: dataArea, values: {}, writes: [{ area: null, kind: 'rows', rows: spannedRows }], description: 'Rows with colspan 2 add merges to a sheet without mergeCells. A conditionalFormatting and a rowBreaks below the area move after the new mergeCells.' })
+scenario('tail-without-merges', oneSheetTemplate(belowRows, { tail: belowTail }), { open: dataArea, values: {}, writes: [{ area: null, kind: 'rows', rows: plainRows }], description: 'The same template and tail with rows that add no merges.' })
+const areaRow = `<row r="5">${inline('A5', '{{a}}')}</row>`
+scenario('shared-formula-budget-one-sheet', sheetPackage([sharedBudgetSheet(true)]), { open: { maxUncompressedBytes: 2000000 }, values: {}, rows: { default: 1 }, description: 'One sheet with 500 shared formulas of 500 references stays under a limit of 2,000,000 characters.' })
+scenario('error-shared-formula-budget-three-sheets', sheetPackage([sharedBudgetSheet(true), sharedBudgetSheet(false), sharedBudgetSheet(false)]), { open: { maxUncompressedBytes: 2000000 }, values: {}, rows: {}, description: 'Three sheets share one budget of expanded shared formula text.' })
+scenario('error-bad-row-number-in-fill', sheetPackage([areaRow, `<row r="1"><c r="A1"><f>S1!A6</f></c></row><row r="1.5"><c r="A2"><v>1</v></c></row>`]), { open: {}, values: {}, rows: { default: 2 }, description: 'A sheet that the fill rewrites has a row number that is not a whole number.' })
+scenario('error-bad-row-number-zero-in-fill', sheetPackage([areaRow, `<row r="1"><c r="A1"><f>S1!A6</f></c></row><row r="0"><c r="A2"><v>1</v></c></row>`]), { open: {}, values: {}, rows: { default: 2 }, description: 'A sheet that the fill rewrites has the row number 0.' })
+scenario('error-bad-row-number-no-r-past-last', sheetPackage([areaRow, `<row r="1"><c r="A1"><f>S1!A6</f></c></row><row r="1048576"><c r="A1048576"><v>1</v></c></row><row><c><v>2</v></c></row>`]), { open: {}, values: {}, rows: { default: 2 }, description: 'A row without r after row 1,048,576 in a sheet without an area.' })
+scenario('error-bad-shared-index', sheetPackage([`${areaRow}<row r="9"><c r="B9"><f t="shared" ref="B9:B10" si="1.5">A9*2</f></c></row>`]), { open: {}, values: {}, rows: { default: 1 }, description: 'A shared formula index that is not a whole number.' })
+scenario('error-bad-shared-index-negative', sheetPackage([`${areaRow}<row r="9"><c r="B9"><f t="shared" ref="B9:B10" si="-2">A9*2</f></c></row>`]), { open: {}, values: {}, rows: { default: 1 }, description: 'A negative shared formula index.' })
+scenario('shared-formula-without-index', sheetPackage([`${areaRow}<row r="9"><c r="B9"><f t="shared" ref="B9:B10">A9*2</f></c></row>`]), { open: {}, values: {}, rows: { default: 1 }, description: 'A shared formula without an index stays legal.' })
+scenario('error-marker-outside-row', sheetPackage([`${inline('A1', '{{a}}')}<row r="5">${inline('A5', '{{b}}')}</row>`]), { open: {}, values: {}, rows: {}, description: 'A cell with a marker before any row.' })
+scenario('error-marker-after-self-closing-row', sheetPackage([`<row r="1"/>${inline('A1', '{{a}}')}`]), { open: {}, values: {}, rows: {}, description: 'A cell with a marker after a self-closing row.' })
+scenario('marker-plain-cell-outside-row-opens', sheetPackage([`<c r="A1"><v>1</v></c><row r="5">${inline('A5', '{{a}}')}</row>`]), { open: {}, values: {}, rows: { default: 1 }, description: 'A plain cell outside a row does not stop the open.' })
+for (const [label, header, totals] of [['huge-header', '9223372036854774784', '0'], ['header-past-sheet', '1048577', '0'], ['totals-past-sheet', '1', '1048577'], ['fraction', '1.5', '0'], ['text', 'many', '0'], ['negative', '-4', '0']]) {
+    scenario(`error-table-row-count-${label}`, editedPackage(fullTemplate(), { 'xl/tables/table1.xml': [['ref="A4:C5"', `ref="A2000:C2001" headerRowCount="${header}" totalsRowCount="${totals}"`]] }), { open: { area: { table: 'Sales' } }, values: {}, rows: {}, description: `The table Sales has headerRowCount ${header} and totalsRowCount ${totals}.` })
+}
+scenario('table-row-counts-inside-sheet', editedPackage(fullTemplate(), { 'xl/tables/table1.xml': [['ref="A4:C5"', 'ref="A2000:C2003" headerRowCount="2" totalsRowCount="1"']] }), { open: { area: { table: 'Sales' } }, values: { customer: 'x', date: 'x', item: 'x', qty: 'x' }, rows: {}, description: 'Row counts inside the sheet keep the table area.' })
+scenario('bad-table-not-the-area-opens', editedPackage(fullTemplate(), { 'xl/tables/table1.xml': [['ref="A4:C5"', 'ref="A4:C5" headerRowCount="x"']] }), { open: dataArea, values: { customer: 'x' }, rows: { default: 1 }, description: 'A bad table that is not the area does not stop the open.' })
+
 function collect() {
     const chunks = []
     const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(Buffer.from(chunk)); callback() } })
@@ -310,7 +378,8 @@ async function run(item) {
         }
         for (const [name, keys] of byArea) keysByName.set(name, keys)
     }
-    const names = Object.keys(item.rows)
+    const names = Object.keys(item.rows ?? {})
+    if (item.writes !== undefined) for (const write of item.writes) caseInfo.writes.push({ ...write, count: (write.rows ?? write.objects).length })
     for (const name of names) {
         const keys = item.writeKeys ?? keysByName.get(name) ?? keysByName.values().next().value ?? []
         const objects = objectsFor(keys, item.rows[name], item.dates === true)
@@ -331,9 +400,9 @@ async function run(item) {
     }
     try {
         for (const write of caseInfo.writes) {
-            const objects = revive(write.objects)
-            if (write.area === null) await writer.writeObjects(objects)
-            else await writer.area(write.area).writeObjects(objects)
+            const target = write.area === null ? writer : writer.area(write.area)
+            if (write.kind === 'rows') await target.writeRows(write.rows.map(cells => ({ cells })))
+            else await target.writeObjects(revive(write.objects))
         }
         outcome = await writer.end()
     } catch (error) {

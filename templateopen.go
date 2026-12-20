@@ -654,10 +654,11 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 	}
 	base.explicit = explicit
 	budget := 0
+	var expandedBudget int64
 	for _, index := range worksheetIndexes {
 		scan := newWorksheetScan(sheetScanOptions{
 			partName: sheets[index].part, sheetName: sheets[index].name, sheetIndex: index, placeholders: placeholders.found,
-			markerBudget: &budget, maxExpandedChars: maxUncompressed,
+			markerBudget: &budget, maxExpandedChars: maxUncompressed, expandedBudget: &expandedBudget,
 		})
 		if _, err := scanArchivePart(archive, closed, sheets[index].part, scan, true); err != nil {
 			return nil, err
@@ -925,6 +926,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	scanResults := map[int]*sheetScanResult{}
 	affectedSheets := map[int]string{}
 	var affectedOrder []int
+	var expandedBudget int64
 	for index := range sheets {
 		part := sheets[index].part
 		if part == "" {
@@ -937,7 +939,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		sheetIndex := index
 		options := sheetScanOptions{
 			partName: part, sheetName: sheets[index].name, sheetIndex: index, placeholders: base.placeholders, markerBudget: new(int),
-			maxExpandedChars: base.maxUncompressed,
+			maxExpandedChars: base.maxUncompressed, expandedBudget: &expandedBudget,
 			check: func(text, where string, rule bool) (bool, error) {
 				set := hypothetical
 				if rule && hasAreas {

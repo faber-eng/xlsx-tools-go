@@ -1,0 +1,6 @@
+{
+ "stage": "write",
+ "class": "XlsxReadError",
+ "code": "BAD_VALUE",
+ "message": "The sheet \"S1\" has a shared formula with the index \"1.5\"."
+}

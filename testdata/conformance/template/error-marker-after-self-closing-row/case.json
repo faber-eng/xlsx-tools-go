@@ -1,0 +1,7 @@
+{
+ "name": "error-marker-after-self-closing-row",
+ "description": "A cell with a marker after a self-closing row.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

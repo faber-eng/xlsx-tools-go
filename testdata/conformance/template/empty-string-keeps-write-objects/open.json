@@ -1,0 +1,29 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 2,
+   "keys": [
+    "a",
+    "b"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "a",
+   "area": null,
+   "sheet": "Data",
+   "cell": "A5"
+  },
+  {
+   "key": "b",
+   "area": null,
+   "sheet": "Data",
+   "cell": "B5"
+  }
+ ]
+}

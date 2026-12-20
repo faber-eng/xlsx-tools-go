@@ -1,0 +1,7 @@
+{
+ "name": "error-bad-row-number-in-fill",
+ "description": "A sheet that the fill rewrites has a row number that is not a whole number.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

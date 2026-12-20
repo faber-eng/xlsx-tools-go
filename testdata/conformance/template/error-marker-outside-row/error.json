@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "xl/worksheets/sheet1.xml has a cell with a {{key}} text outside a row"
+}

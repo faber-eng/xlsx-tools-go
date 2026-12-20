@@ -1,0 +1,11 @@
+{
+ "name": "error-table-row-count-negative",
+ "description": "The table Sales has headerRowCount -4 and totalsRowCount 0.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {},
+ "writes": []
+}

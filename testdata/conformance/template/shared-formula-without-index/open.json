@@ -1,0 +1,22 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "S1",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 1,
+   "keys": [
+    "a"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "a",
+   "area": null,
+   "sheet": "S1",
+   "cell": "A5"
+  }
+ ]
+}

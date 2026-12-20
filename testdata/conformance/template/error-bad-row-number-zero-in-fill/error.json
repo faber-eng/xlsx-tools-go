@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_VALUE",
+ "message": "xl/worksheets/sheet2.xml has a row with the number \"0\""
+}

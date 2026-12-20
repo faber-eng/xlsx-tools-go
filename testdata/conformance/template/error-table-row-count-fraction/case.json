@@ -1,0 +1,11 @@
+{
+ "name": "error-table-row-count-fraction",
+ "description": "The table Sales has headerRowCount 1.5 and totalsRowCount 0.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {},
+ "writes": []
+}

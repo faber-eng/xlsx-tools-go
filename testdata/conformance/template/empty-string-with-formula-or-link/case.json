@@ -1,0 +1,33 @@
+{
+ "name": "empty-string-with-formula-or-link",
+ "description": "An empty string with a formula or a link is a real cell, not a keep.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": 1
+     },
+     {
+      "value": "",
+      "formula": "A5+1"
+     },
+     {
+      "value": "",
+      "link": "https://example.com"
+     }
+    ]
+   ],
+   "count": 1
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "name": "empty-string-keeps-write-objects",
+ "description": "An empty string and null keep the template cell in writeObjects.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "objects",
+   "objects": [
+    {
+     "a": 1,
+     "b": ""
+    },
+    {
+     "a": 2,
+     "b": null
+    },
+    {
+     "a": 3
+    }
+   ],
+   "count": 3
+  }
+ ]
+}

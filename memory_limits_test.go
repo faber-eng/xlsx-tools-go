@@ -300,6 +300,7 @@ func TestJSONRecordValueCountResetsForEachRecord(t *testing.T) {
 }
 
 func TestWideCSVKeepsTheLiveHeapSmall(t *testing.T) {
+	skipUnderRace(t)
 	expectLiveHeap(t, func() error {
 		_, err := CSVToXlsx(repeatedLines(wideCSVLine(16384, "a"), 200), io.Discard, CSVToXlsxOptions{NoHeader: true})
 		return err
@@ -307,6 +308,7 @@ func TestWideCSVKeepsTheLiveHeapSmall(t *testing.T) {
 }
 
 func TestWideNDJSONKeepsTheLiveHeapSmall(t *testing.T) {
+	skipUnderRace(t)
 	var line strings.Builder
 	line.WriteString("{")
 	for index := 0; index < 16384; index++ {
@@ -323,6 +325,7 @@ func TestWideNDJSONKeepsTheLiveHeapSmall(t *testing.T) {
 }
 
 func TestWideWorkbookCopyKeepsTheLiveHeapSmall(t *testing.T) {
+	skipUnderRace(t)
 	var source bytes.Buffer
 	writer, err := NewWriter(&source, Options{ColumnWidths: []float64{10}})
 	if err != nil {
@@ -351,6 +354,7 @@ func TestWideWorkbookCopyKeepsTheLiveHeapSmall(t *testing.T) {
 }
 
 func TestRaggedCSVKeepsTheLiveHeapSmall(t *testing.T) {
+	skipUnderRace(t)
 	input := io.MultiReader(strings.NewReader(strings.Repeat(",", 16383)+"\n"), repeatedLines("a\n", 2000))
 	expectLiveHeap(t, func() error {
 		_, err := CSVToXlsx(input, io.Discard, CSVToXlsxOptions{NoHeader: true})
@@ -398,4 +402,100 @@ func TestLongTextRowXMLIsExact(t *testing.T) {
 	if !strings.HasPrefix(sheet[position:], "</row>") {
 		t.Fatal("the row does not end")
 	}
+}
+
+const smallWideColumns = 1000
+
+func expectRepeatedValue(t *testing.T, rows [][]Value, first, count int, width int, want string) {
+	t.Helper()
+	if len(rows) != first+count {
+		t.Fatalf("%d rows, want %d", len(rows), first+count)
+	}
+	for index := first; index < len(rows); index++ {
+		if len(rows[index]) != width {
+			t.Fatalf("row %d has %d values, want %d", index+1, len(rows[index]), width)
+		}
+		for column, value := range rows[index] {
+			if text, _ := value.AsText(); text != want {
+				t.Fatalf("row %d column %d is %q", index+1, column+1, text)
+			}
+		}
+	}
+}
+
+func TestSmallWideCSVConvertsEveryField(t *testing.T) {
+	var output bytes.Buffer
+	if _, err := CSVToXlsx(repeatedLines(wideCSVLine(smallWideColumns, "a"), 3), &output, CSVToXlsxOptions{NoHeader: true}); err != nil {
+		t.Fatal(err)
+	}
+	expectRepeatedValue(t, readAllRows(t, output.Bytes()), 0, 3, smallWideColumns, "a")
+}
+
+func TestSmallWideNDJSONConvertsEveryKey(t *testing.T) {
+	var line strings.Builder
+	line.WriteString("{")
+	for index := 0; index < smallWideColumns; index++ {
+		if index > 0 {
+			line.WriteString(",")
+		}
+		line.WriteString(`"k` + strconv.Itoa(index) + `":"v"`)
+	}
+	line.WriteString("}\n")
+	var output bytes.Buffer
+	if _, err := JSONToXlsx(repeatedLines(line.String(), 3), &output, JSONToXlsxOptions{Format: "ndjson"}); err != nil {
+		t.Fatal(err)
+	}
+	rows := readAllRows(t, output.Bytes())
+	if len(rows) == 0 || len(rows[0]) != smallWideColumns {
+		t.Fatalf("header has %d values", len(rows[0]))
+	}
+	if first, _ := rows[0][0].AsText(); first != "k0" {
+		t.Fatalf("first key %q", first)
+	}
+	if last, _ := rows[0][smallWideColumns-1].AsText(); last != "k"+strconv.Itoa(smallWideColumns-1) {
+		t.Fatalf("last key %q", last)
+	}
+	expectRepeatedValue(t, rows, 1, 3, smallWideColumns, "v")
+}
+
+func TestSmallWideWorkbookCopyKeepsEveryCell(t *testing.T) {
+	var source bytes.Buffer
+	writer, err := NewWriter(&source, Options{ColumnWidths: []float64{10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := make([]Cell, smallWideColumns)
+	for index := range cells {
+		cells[index] = Cell{Value: Text("a")}
+	}
+	for range 3 {
+		if err := writer.WriteRows([]Row{{Cells: cells}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	workbook, err := OpenWorkbookReader(bytes.NewReader(source.Bytes()), int64(source.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if _, err := workbook.ToXlsx(&output, XlsToXlsxOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	expectRepeatedValue(t, readAllRows(t, output.Bytes()), 0, 3, smallWideColumns, "a")
+}
+
+func TestSmallRaggedCSVKeepsTheShortRows(t *testing.T) {
+	input := io.MultiReader(strings.NewReader(strings.Repeat(",", smallWideColumns-1)+"\n"), repeatedLines("a\n", 20))
+	var output bytes.Buffer
+	if _, err := CSVToXlsx(input, &output, CSVToXlsxOptions{NoHeader: true}); err != nil {
+		t.Fatal(err)
+	}
+	rows := readAllRows(t, output.Bytes())
+	if len(rows) != 21 {
+		t.Fatalf("%d rows", len(rows))
+	}
+	expectRepeatedValue(t, rows[1:], 0, 20, 1, "a")
 }

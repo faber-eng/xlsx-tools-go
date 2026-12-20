@@ -143,7 +143,7 @@ mkdirSync(expectedRoot, { recursive: true })
 
 for (const name of readdirSync(writerRoot).sort()) {
     const directory = join(writerRoot, name)
-    if (!statSync(directory).isDirectory() || name.startsWith('_')) continue
+    if (!statSync(directory).isDirectory() || name.startsWith('_') || name === 'template' || name === 'template-parts') continue
     if (listFiles(directory).some(path => path.endsWith('error.txt'))) continue
     writeFileSync(join(filesRoot, `writer-${name}.xlsx`), zipWriterCase(directory))
 }

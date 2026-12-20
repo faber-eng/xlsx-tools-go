@@ -1,0 +1,26 @@
+{
+ "name": "bad-table-not-the-area-opens",
+ "description": "A bad table that is not the area does not stop the open.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {
+  "customer": "x"
+ },
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1
+    }
+   ]
+  }
+ ]
+}

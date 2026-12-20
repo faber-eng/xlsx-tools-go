@@ -17,7 +17,8 @@ type templateCaseFile struct {
 			Sheet string `json:"sheet"`
 			Cell  string `json:"cell"`
 		} `json:"area"`
-		AllowActiveContent bool `json:"allowActiveContent"`
+		AllowActiveContent   bool  `json:"allowActiveContent"`
+		MaxUncompressedBytes int64 `json:"maxUncompressedBytes"`
 	} `json:"open"`
 }
 
@@ -43,6 +44,13 @@ type templateErrorFile struct {
 	Class   string `json:"class"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+func templateOpenOptionsOfCase(info templateCaseFile) []OpenOption {
+	if info.Open.MaxUncompressedBytes > 0 {
+		return []OpenOption{WithMaxUncompressedBytes(info.Open.MaxUncompressedBytes)}
+	}
+	return nil
 }
 
 func templateOptionsOfCase(info templateCaseFile) TemplateOptions {
@@ -79,7 +87,7 @@ func TestTemplateOpenConformance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			template, openErr := OpenTemplateReader(bytes.NewReader(input), int64(len(input)), templateOptionsOfCase(info))
+			template, openErr := OpenTemplateReader(bytes.NewReader(input), int64(len(input)), templateOptionsOfCase(info), templateOpenOptionsOfCase(info)...)
 			var failure templateErrorFile
 			hasFailure := false
 			if _, statErr := os.Stat(filepath.Join(base, "error.json")); statErr == nil {

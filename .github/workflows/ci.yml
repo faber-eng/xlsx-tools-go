@@ -40,8 +40,27 @@ jobs:
       - name: Tidy
         run: go mod tidy -diff
       - name: Test
-        run: go test -race -timeout 30m ./...
+        run: go test -race -timeout 30m -json ./... > race-test.json
+      - name: Failed test output
+        if: failure()
+        run: |
+          jq -rj 'select(.Action=="output") | .Output' race-test.json > race-test.txt
+          grep -A 40 'panic: test timed out' race-test.txt || true
+          grep -vE '^(=== (RUN|PAUSE|CONT)|\s*--- (PASS|SKIP))' race-test.txt | tail -n 300
+      - name: Keep the race test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: race-test-${{ matrix.os }}-go${{ matrix.go }}
+          path: race-test.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Slowest tests under the race detector
+        if: always()
+        run: jq -r 'select((.Action=="pass" or .Action=="fail") and .Test != null and (.Test | contains("/") | not)) | "\(.Elapsed) \(.Action) \(.Package | split("/") | last) \(.Test)"' race-test.json | sort -rn | awk 'NR <= 25'
       - name: Heavy tests without the race detector
-        run: go test -count=1 -timeout 15m -run 'TestTemplateMutants|TestHostileZipBombWithTrueSizes|TestHostileTemplateWith19990Parts|TestTemplateMemory' .
+        run: go test -count=1 -timeout 15m -run 'TestTemplateMutants|TestHostileZipBombWithTrueSizes|TestHostileTemplateWith19990Parts|TestTemplateMemory|TestWideCSVKeepsTheLiveHeapSmall|TestWideNDJSONKeepsTheLiveHeapSmall|TestWideWorkbookCopyKeepsTheLiveHeapSmall|TestRaggedCSVKeepsTheLiveHeapSmall' .
+      - name: Large text cases without the race detector
+        run: go test -count=1 -timeout 15m -v -run 'TestTextConformance/.*-large' .
       - name: Vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

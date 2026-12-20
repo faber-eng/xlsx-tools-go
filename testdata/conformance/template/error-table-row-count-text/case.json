@@ -1,0 +1,11 @@
+{
+ "name": "error-table-row-count-text",
+ "description": "The table Sales has headerRowCount many and totalsRowCount 0.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {},
+ "writes": []
+}

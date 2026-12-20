@@ -51,6 +51,7 @@ type sheetScanOptions struct {
 	markerBudget     *int
 	check            func(text, where string, rule bool) (bool, error)
 	maxExpandedChars int64
+	expandedBudget   *int64
 	areaRows         []int
 	detail           bool
 }
@@ -139,6 +140,9 @@ func newWorksheetScan(options sheetScanOptions) *worksheetScan {
 		areaRows: options.areaRows,
 		detail:   options.detail,
 		current:  -1,
+	}
+	if options.expandedBudget != nil {
+		scan.shared.expandedChars = options.expandedBudget
 	}
 	if scan.detail {
 		scan.result.areas = make([]areaRowScan, len(options.areaRows))

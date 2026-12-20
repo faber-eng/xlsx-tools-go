@@ -47,6 +47,7 @@ The examples import the package with `xlsx "github.com/faber-eng/xlsx-tools-go"`
 | [23-stop-export-on-timeout](23-stop-export-on-timeout/README.md) | Stop an export with a `context.Context`. No partial file stays. |
 | [24-web-frameworks](24-web-frameworks/README.md) | An `.xlsx` download with `net/http`, Gin and Echo. |
 | [25-command-line-job](25-command-line-job/README.md) | A command-line tool with flags and exit codes. |
+| [26-fill-template](26-fill-template/README.md) | Fill an invoice template. Single values, a row area, a total above the data. |
 
 ## The sample data
 

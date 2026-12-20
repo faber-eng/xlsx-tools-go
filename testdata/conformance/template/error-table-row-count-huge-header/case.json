@@ -1,0 +1,11 @@
+{
+ "name": "error-table-row-count-huge-header",
+ "description": "The table Sales has headerRowCount 9223372036854774784 and totalsRowCount 0.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {},
+ "writes": []
+}

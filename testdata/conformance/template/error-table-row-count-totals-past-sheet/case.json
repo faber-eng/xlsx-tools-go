@@ -1,0 +1,11 @@
+{
+ "name": "error-table-row-count-totals-past-sheet",
+ "description": "The table Sales has headerRowCount 1 and totalsRowCount 1048577.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {},
+ "writes": []
+}

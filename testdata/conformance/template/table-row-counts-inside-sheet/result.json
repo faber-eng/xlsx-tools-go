@@ -1,0 +1,16 @@
+{
+ "rows": 0,
+ "sheet": "Data",
+ "firstRow": 2002,
+ "lastRow": 2002,
+ "movedRows": 0,
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Data",
+   "rows": 0,
+   "firstRow": 2002,
+   "lastRow": 2002
+  }
+ ]
+}

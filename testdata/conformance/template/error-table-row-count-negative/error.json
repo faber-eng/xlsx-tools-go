@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "NO_AREA",
+ "message": "The table Sales has no data row. The library repeats the first data row. Fix: add one data row to the table."
+}

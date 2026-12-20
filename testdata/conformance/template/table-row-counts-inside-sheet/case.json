@@ -1,0 +1,16 @@
+{
+ "name": "table-row-counts-inside-sheet",
+ "description": "Row counts inside the sheet keep the table area.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {
+  "customer": "x",
+  "date": "x",
+  "item": "x",
+  "qty": "x"
+ },
+ "writes": []
+}

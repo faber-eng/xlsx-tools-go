@@ -1,0 +1,20 @@
+{
+ "name": "error-bad-row-number-no-r-past-last",
+ "description": "A row without r after row 1,048,576 in a sheet without an area.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "a": "a-1"
+    },
+    {
+     "a": "a-2"
+    }
+   ]
+  }
+ ]
+}
