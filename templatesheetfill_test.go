@@ -813,7 +813,7 @@ func TestSheetFillRefusesARowNumberThatIsNotAWholeNumberInTheRange(t *testing.T)
 		}}
 		_, err := run.run(t)
 		var failure *ReadError
-		want := `xl/worksheets/sheet1.xml has a row with the number "` + given + `"`
+		want := `The sheet "Data" has a row with the number "` + given + `".`
 		if !errors.As(err, &failure) || failure.Code != CodeBadValue || failure.Message != want {
 			t.Fatalf("%q: %v", given, err)
 		}
@@ -827,12 +827,23 @@ func TestSheetFillRefusesARowNumberThatIsNotAWholeNumberInTheRange(t *testing.T)
 	}
 }
 
-func TestSheetFillTreatsASharedIndexThatIsNotAWholeNumberAsAbsent(t *testing.T) {
-	for _, given := range []string{"1.5", "NaN", "1e400", "-1", "99999999999999999999"} {
-		rows := `<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="` + given + `">B1</f></c></row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
-		run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
-		if _, err := run.run(t); err != nil {
+func TestSheetFillRefusesASharedIndexThatIsNotAWholeNumber(t *testing.T) {
+	sharedRow := func(attribute string) string {
+		return `<row r="1"><c r="A1"><f t="shared" ref="A1:A2"` + attribute + `>B1</f></c></row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+	}
+	for _, given := range []string{"1.5", "-2", "NaN", "1e400", "abc", "99999999999999999999"} {
+		run := &sheetFillRun{xml: sheetFillSheet(sharedRow(` si="`+given+`"`), ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+		_, err := run.run(t)
+		var failure *ReadError
+		want := `The sheet "Data" has a shared formula with the index "` + given + `".`
+		if !errors.As(err, &failure) || failure.Code != CodeBadValue || failure.Message != want {
 			t.Fatalf("%q: %v", given, err)
+		}
+	}
+	for _, attribute := range []string{"", ` si="-1"`, ` si="0"`, ` si="3"`} {
+		run := &sheetFillRun{xml: sheetFillSheet(sharedRow(attribute), ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+		if _, err := run.run(t); err != nil {
+			t.Fatalf("%q: %v", attribute, err)
 		}
 	}
 }
@@ -868,26 +879,37 @@ func TestSheetRowLimitSumsInInt64(t *testing.T) {
 	}
 }
 
-func TestSheetFillRefusesARowWithMoreCellsThanTheColumnLimit(t *testing.T) {
-	var cells strings.Builder
-	for index := 0; index <= maxSheetColumns; index++ {
-		cells.WriteString(`<c r="A1"/>`)
+func TestSheetFillRefusesACellAfterTheLastColumn(t *testing.T) {
+	bareCells := func(count int) string {
+		var cells strings.Builder
+		for index := 0; index < count; index++ {
+			cells.WriteString(`<c/>`)
+		}
+		return cells.String()
 	}
-	rows := `<row r="1">` + cells.String() + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
-	run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
-	_, err := run.run(t)
-	var failure *ReadError
-	if !errors.As(err, &failure) || failure.Code != CodeLimit || !strings.Contains(failure.Message, "more than 16384 cells in the row 1") {
-		t.Fatalf("%v", err)
+	refused := []string{
+		`<row r="2">` + bareCells(maxSheetColumns+1) + `</row>`,
+		`<row r="2"><c r="XFD2"/><c/><c/></row>`,
+		`<row r="2"><c r="XFC2"/><c/><c/></row>`,
 	}
-	cells.Reset()
-	for index := 0; index < maxSheetColumns; index++ {
-		cells.WriteString(`<c r="A1"/>`)
+	for _, row := range refused {
+		run := &sheetFillRun{xml: sheetFillSheet(row+`<row r="5">`+sheetFillInline("A5", "{{a}}")+`</row>`, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+		_, err := run.run(t)
+		var failure *ReadError
+		if !errors.As(err, &failure) || failure.Code != CodeLimit || failure.Message != `Row 2 of the sheet "Data" has more than 16384 cells` {
+			t.Fatalf("%.40s: %v", row, err)
+		}
 	}
-	rows = `<row r="1">` + cells.String() + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
-	run = &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
-	if _, err := run.run(t); err != nil {
-		t.Fatal(err)
+	allowed := []string{
+		`<row r="2">` + bareCells(maxSheetColumns) + `</row>`,
+		`<row r="2"><c r="XFC2"/><c/></row>`,
+		`<row r="2">` + strings.Repeat(`<c r="A2"/>`, maxSheetColumns+1) + `</row>`,
+	}
+	for _, row := range allowed {
+		run := &sheetFillRun{xml: sheetFillSheet(row+`<row r="5">`+sheetFillInline("A5", "{{a}}")+`</row>`, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+		if _, err := run.run(t); err != nil {
+			t.Fatalf("%.40s: %v", row, err)
+		}
 	}
 }
 

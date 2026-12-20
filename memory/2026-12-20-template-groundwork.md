@@ -50,3 +50,11 @@
 - `setAttributeBytes` copies the value into a new string. It does not make a string view of the arena with `unsafe`. A view that lives after the arena reset reads bytes that a later append changed.
 - The cost is one allocation for each moved `r` attribute of a row below the area: about 4 for each such row with two cells. The rows that the writer adds do not use this path.
 - Speed pass on the bench box: keep the value bytes in the arena and store offsets in the edit, with no string at all.
+
+## Fill checks equal to npm 0.28.2 (U5 round 2, review R1)
+
+- The fill checks the column of each cell, not the count of cells. A cell after column XFD gives `LIMIT` with the npm text `Row <row> of the sheet "<name>" has more than 16384 cells`. The marker key is `markerKey(row, column)`. It is never the key of a cell in the next row.
+- A bad row number gives `BAD_VALUE` with the npm text `The sheet "<name>" has a row with the number "<given>".`
+- A bad shared index gives `BAD_VALUE` with the npm text `The sheet "<name>" has a shared formula with the index "<si>".` A shared formula without `si`, or with `si="-1"`, stays legal.
+- Difference: npm accepts a whole number index above 2,147,483,647. Go refuses it, because the index is an `int` on 32-bit builds too.
+- Difference: a self-closing tag with an attribute edit and a pause, with an insert before its end in the close event, gives correct output in Go. npm 0.28.2 refuses this case with an error. The fill does not use it.

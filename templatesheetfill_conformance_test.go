@@ -142,7 +142,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
 		options.markers = map[int]markerCell{}
 		for _, marker := range markers {
-			options.markers[marker.row*16385+marker.column] = marker
+			options.markers[markerKey(marker.row, marker.column)] = marker
 		}
 		options.markerXML = func(marker markerCell, row int) (string, error) {
 			var cell gridCell
