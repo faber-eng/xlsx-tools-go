@@ -410,7 +410,7 @@ func TestSheetFillRuleFormulasUseTheRuleFlag(t *testing.T) {
 	var flags []bool
 	tail := `<conditionalFormatting sqref="A5"><cfRule type="expression"><formula>A5&gt;0</formula></cfRule></conditionalFormatting>` +
 		`<dataValidations count="1"><dataValidation type="whole" sqref="B5"><formula1>A5</formula1><formula2>A6</formula2></dataValidation></dataValidations>` +
-		`<extLst><ext><x14:sparklineGroups xmlns:x14="u"><x14:sparklineGroup><x14:sparklines><x14:sparkline><xm:f xmlns:xm="v">Data!A5:A5</xm:f><xm:sqref>B5</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>`
+		`<extLst><ext><x14:sparklineGroups xmlns:x14="u"><x14:sparklineGroup><x14:sparklines><x14:sparkline xmlns:xm="v"><xm:f>Data!A5:A5</xm:f><xm:sqref>B5</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>`
 	_, _ = sheetFillRows(t, sheetFillSheet(rows, tail), []sheetFillArea{{row: 5, exists: true}}, []int{2}, func(options *sheetFillOptions) {
 		inner := options.moveFormula
 		options.moveFormula = func(text string, where func() string, rule bool) (string, error) {
