@@ -134,6 +134,9 @@ func TestTextConformance(t *testing.T) {
 		delete(expected, "format")
 		for _, mode := range xlsSourceModes() {
 			t.Run(name+"/"+mode.name, func(t *testing.T) {
+				if strings.HasSuffix(name, "-large") {
+					skipUnderRace(t)
+				}
 				var format string
 				opener := func() (*Workbook, error) {
 					workbook, err := mode.open(path, data, open)

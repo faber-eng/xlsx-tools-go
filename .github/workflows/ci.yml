@@ -43,5 +43,7 @@ jobs:
         run: go test -race -timeout 30m ./...
       - name: Heavy tests without the race detector
         run: go test -count=1 -timeout 15m -run 'TestTemplateMutants|TestHostileZipBombWithTrueSizes|TestHostileTemplateWith19990Parts|TestTemplateMemory' .
+      - name: Large text cases without the race detector
+        run: go test -count=1 -timeout 15m -v -run 'TestTextConformance/.*-large' .
       - name: Vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
