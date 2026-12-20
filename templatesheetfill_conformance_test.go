@@ -140,7 +140,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 		writeAddedMerges: func(io.Writer) error { return nil },
 	}
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
-		options.markers = map[int]markerCell{}
+		options.markers = map[int64]markerCell{}
 		for _, marker := range markers {
 			options.markers[markerKey(marker.row, marker.column)] = marker
 		}

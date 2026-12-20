@@ -790,9 +790,9 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 		writeAddedMerges: func(io.Writer) error { return nil },
 	}
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
-		options.markers = make(map[int]markerCell, len(markers))
+		options.markers = make(map[int64]markerCell, len(markers))
 		for _, marker := range markers {
-			options.markers[marker.row*16385+marker.column] = marker
+			options.markers[markerKey(marker.row, marker.column)] = marker
 		}
 		options.markerXML = w.markerXML
 	}
