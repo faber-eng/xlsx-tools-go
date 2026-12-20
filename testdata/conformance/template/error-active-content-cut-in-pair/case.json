@@ -1,0 +1,12 @@
+{
+ "name": "error-active-content-cut-in-pair",
+ "description": "An external link target whose 80-unit cut falls inside a surrogate pair.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

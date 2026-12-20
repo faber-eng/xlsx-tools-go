@@ -183,3 +183,11 @@ func hasInvalidXMLCharacter(text string) bool {
 	}
 	return false
 }
+
+func truncateUTF16Lossy(text string, maxUnits int) string {
+	cut := truncateUTF16(text, maxUnits)
+	if len(cut) == len(text) || utf16Length(cut) >= maxUnits {
+		return cut
+	}
+	return cut + "\uFFFD"
+}

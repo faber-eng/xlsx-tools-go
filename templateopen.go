@@ -723,7 +723,7 @@ func checkActiveContent(base *templateBase) error {
 			if _, active := activeRelationshipKinds[lowerKind]; active {
 				notes.note(fmt.Sprintf("%s (%s)", part, kind))
 			} else if item.external && lowerKind != "hyperlink" && !isContentIDPicture(item.kind, item.target) {
-				notes.note(fmt.Sprintf("%s (a link to %s)", part, truncateUTF16(item.target, maxActiveTargetUnits)))
+				notes.note(fmt.Sprintf("%s (a link to %s)", part, truncateUTF16Lossy(item.target, maxActiveTargetUnits)))
 			}
 		}
 	}

@@ -932,3 +932,18 @@ func TestTemplateRefuseCommentsBelow(t *testing.T) {
 	}
 	tplExpectTemplateError(t, refuseCommentsBelow("xl/comments1.xml", "A5", 5, "Data"), TemplateUnsupportedFeature, `"Data"`, "comment in A5", "area row 5", "xl/comments1.xml")
 }
+
+func TestTemplateActiveContentCutInsideASurrogatePairKeepsTheHighHalf(t *testing.T) {
+	target := "https://example.com/" + strings.Repeat("a", 59) + "\U0001F600tail"
+	data := tplActiveCase(map[string]string{
+		"xl/drawings/_rels/drawing1.xml.rels": tplRels(`<Relationship Id="rId1" Type="` + tplRelNS + `/oleLink" Target="` + target + `" TargetMode="External"/>`),
+	}, nil, "")
+	_, err := tplOpen(t, data, TemplateOptions{})
+	tplExpectTemplateError(t, err, TemplateActiveContent, "(a link to https://example.com/"+strings.Repeat("a", 59)+"\uFFFD)")
+	if got := truncateUTF16Lossy("ab\U0001F600", 3); got != "ab\uFFFD" {
+		t.Fatalf("cut %q", got)
+	}
+	if got := truncateUTF16Lossy("ab\U0001F600", 4); got != "ab\U0001F600" {
+		t.Fatalf("cut %q", got)
+	}
+}
