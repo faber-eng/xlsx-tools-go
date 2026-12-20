@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 (unreleased)
+
+This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.
+
+### Added
+
+- Templates. `OpenTemplate`, `OpenTemplateReader` and `OpenTemplateStream` open a styled `.xlsx` or `.xltx` file with `{{key}}` cells and check it. `Template.NewWriter` and `Template.CreateFile` make a `TemplateWriter`. The writer puts your rows into the marked row and keeps the rest of the file. It does not hold the rows in memory. See [Fill a template](README.md#fill-a-template).
+- The area of a template is the `{{key}}` row, a table (`TableArea`) or a cell row (`CellArea`). A template can have several areas (`{{name.key}}`) and single values (`TemplateWriterOptions.Values`). `Template.Areas` and `Template.Markers` list them.
+- The rows below an area move down. The formulas, defined names, print areas, merged cells, tables, conditional formats, data validations, filters, hyperlinks, row breaks, charts and drawings follow. A total above the data uses a hidden name (`_fill_1`). The library drops the calculation chain, sets `fullCalcOnLoad`, and removes the stored results of formulas.
+- `TemplateWriter` has `WriteRows`, `WriteValues`, `WriteObjects`, `WriteObjectSeq`, `WriteChunk`, `WriteHTML`, `Area`, `AreaNames`, `RowCount`, `RemainingRows`, `Close` and `Abort`. `TemplateAreaWriter` has the write methods for one area. `Close` gives a `TemplateResult`.
+- `TemplateError` has the codes `TemplateNoArea`, `TemplateBadArea`, `TemplateNoKeys`, `TemplateUnknownKeys`, `TemplateUnsupportedFeature`, `TemplateMacros`, `TemplateActiveContent`, `TemplateMissingValue` and `TemplateAreaOrder`. A problem of the file is a `*ReadError`.
+- Safety. The default limits are 64 MiB for the source and 256 MiB of inflated bytes. A template with macros or active content fails, unless you set `TemplateOptions.AllowActiveContent`. The library checks names of zip entries, XML depth, the number of entries, markers, areas, hidden names and merges. Three fuzz targets and the hostile cases check the code.
+- `Abort` is safe from any goroutine and from any callback. `CreateFile` makes the file at the first write call. A fill that fails removes the file that it made.
+- The program `examples/26-fill-template` fills an invoice.
+
+### Differences from the npm package
+
+- The default `Location` of the template writer is UTC. The default of the npm package is the local time zone.
+- `TemplateUnknownKeys` lists the keys of the object in sorted order.
+- A plan error comes from `NewWriter` or `CreateFile`, and not from the first write.
+- A key in `Values` with a `nil` value is a single value.
+- The library refuses a shared formula index above 2,147,483,647.
+- `WithMaxCells`, `WithMaxTextBytes` and `WithMaxTextChars` do nothing for a template.
+- An area row has 16,384 cells at most. A sheet keeps 1,048,576 far merged cells and 1,048,576 far data validations at most.
 
 ### Fixed
 

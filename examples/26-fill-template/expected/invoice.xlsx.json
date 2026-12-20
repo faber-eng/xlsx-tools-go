@@ -1,0 +1,37 @@
+{
+  "sheets": [
+    {"name": "Invoice", "state": "visible", "rows": [
+      [1, ["Invoice"]],
+      [2, ["Customer","CV Maju Bersama"]],
+      [3, ["Invoice number","INV-2026-0001"]],
+      [4, ["Date","2026-12-01T00:00:00Z"]],
+      [5, ["Grand total",null,null,{"formula":"SUM(_fill_1)","result":null}]],
+      [7, ["Item","Quantity","Unit price","Line total","Share"]],
+      [8, ["Printer paper A4",5,45000,{"formula":"B8*C8","result":null},{"formula":"D8/_fill_2","result":null}]],
+      [9, ["Paper clips (100)",2,8500,{"formula":"B9*C9","result":null},{"formula":"D9/_fill_2","result":null}]],
+      [10, ["Ink cartridge black",9,185000,{"formula":"B10*C10","result":null},{"formula":"D10/_fill_2","result":null}]],
+      [11, ["USB cable 1m",1,25000,{"formula":"B11*C11","result":null},{"formula":"D11/_fill_2","result":null}]],
+      [12, ["Ink cartridge black",4,185000,{"formula":"B12*C12","result":null},{"formula":"D12/_fill_2","result":null}]],
+      [13, ["Printer paper A4",4,45000,{"formula":"B13*C13","result":null},{"formula":"D13/_fill_2","result":null}]],
+      [14, ["Whiteboard marker",9,12000,{"formula":"B14*C14","result":null},{"formula":"D14/_fill_2","result":null}]],
+      [15, ["Paper clips (100)",1,8500,{"formula":"B15*C15","result":null},{"formula":"D15/_fill_2","result":null}]],
+      [16, ["Notebook A5",3,15000,{"formula":"B16*C16","result":null},{"formula":"D16/_fill_2","result":null}]],
+      [17, ["Whiteboard marker",7,12000,{"formula":"B17*C17","result":null},{"formula":"D17/_fill_2","result":null}]],
+      [18, ["Stapler",6,32000,{"formula":"B18*C18","result":null},{"formula":"D18/_fill_2","result":null}]],
+      [19, ["Stapler",2,32000,{"formula":"B19*C19","result":null},{"formula":"D19/_fill_2","result":null}]],
+      [20, ["Ink cartridge black",2,185000,{"formula":"B20*C20","result":null},{"formula":"D20/_fill_2","result":null}]],
+      [21, ["Notebook A5",7,15000,{"formula":"B21*C21","result":null},{"formula":"D21/_fill_2","result":null}]],
+      [22, ["Desk lamp",6,215000,{"formula":"B22*C22","result":null},{"formula":"D22/_fill_2","result":null}]],
+      [23, ["Printer paper A4",9,45000,{"formula":"B23*C23","result":null},{"formula":"D23/_fill_2","result":null}]],
+      [24, ["Desk lamp",2,215000,{"formula":"B24*C24","result":null},{"formula":"D24/_fill_2","result":null}]],
+      [25, ["Paper clips (100)",7,8500,{"formula":"B25*C25","result":null},{"formula":"D25/_fill_2","result":null}]],
+      [26, ["Whiteboard marker",10,12000,{"formula":"B26*C26","result":null},{"formula":"D26/_fill_2","result":null}]],
+      [27, ["Paper clips (100)",1,8500,{"formula":"B27*C27","result":null},{"formula":"D27/_fill_2","result":null}]],
+      [28, ["Desk lamp",4,215000,{"formula":"B28*C28","result":null},{"formula":"D28/_fill_2","result":null}]],
+      [29, ["Printer paper A4",5,45000,{"formula":"B29*C29","result":null},{"formula":"D29/_fill_2","result":null}]],
+      [30, ["Paper clips (100)",2,8500,{"formula":"B30*C30","result":null},{"formula":"D30/_fill_2","result":null}]],
+      [31, ["Total",{"formula":"SUM(B8:B30)","result":null},null,{"formula":"SUM(D8:D30)","result":null}]]
+    ]}
+  ],
+  "definedNames": ["_fill_1 'Invoice'!$D$8:$D$30","_fill_2 'Invoice'!$D$31"]
+}

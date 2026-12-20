@@ -41,3 +41,5 @@ The test runs the tool 5 times: a good file, `bad.csv`, no flags, `-h` and the s
 ```sh
 go test ./examples/
 ```
+
+Next: [26-fill-template](../26-fill-template/README.md)

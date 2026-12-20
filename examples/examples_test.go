@@ -55,6 +55,7 @@ var examples = []example{
 	{slug: "22-json-to-xlsx", outputs: []string{"22-orders.xlsx", "22-events.xlsx"}},
 	{slug: "23-stop-export-on-timeout", outputs: []string{"23-stop-export-on-timeout.xlsx"}},
 	{slug: "24-web-frameworks", runs: []invocation{{args: []string{"-check"}}}, outputs: []string{"24-web-frameworks.xlsx"}},
+	{slug: "26-fill-template", outputs: []string{"26-invoice.xlsx"}},
 	{
 		slug: "25-command-line-job",
 		runs: []invocation{
@@ -398,6 +399,7 @@ var (
 	hyperlinkPattern  = regexp.MustCompile(`<hyperlink ref="([^"]+)"`)
 	filterPattern     = regexp.MustCompile(`<autoFilter ref="([^"]+)"`)
 	panePattern       = regexp.MustCompile(`<pane [^>]*?ySplit="([^"]+)"`)
+	namePattern       = regexp.MustCompile(`<definedName name="(_fill_[0-9]+)"[^>]*>([^<]*)</definedName>`)
 	sheetPartPattern  = regexp.MustCompile(`^xl/worksheets/sheet(\d+)\.xml$`)
 )
 
@@ -406,7 +408,7 @@ func packageDetails(content []byte) ([]detail, error) {
 	if err != nil {
 		return nil, err
 	}
-	var merges, validations, hyperlinks, filters, panes []string
+	var merges, validations, hyperlinks, filters, panes, names []string
 	charts, images := 0, 0
 	files := append([]*zip.File{}, archive.File...)
 	sort.Slice(files, func(i, j int) bool { return files[i].Name < files[j].Name })
@@ -416,6 +418,15 @@ func packageDetails(content []byte) ([]detail, error) {
 			charts++
 		case strings.HasPrefix(file.Name, "xl/media/"):
 			images++
+		}
+		if file.Name == "xl/workbook.xml" {
+			body, err := readPart(file)
+			if err != nil {
+				return nil, err
+			}
+			for _, found := range namePattern.FindAllStringSubmatch(body, -1) {
+				names = append(names, found[1]+" "+found[2])
+			}
 		}
 		match := sheetPartPattern.FindStringSubmatch(file.Name)
 		if match == nil {
@@ -451,6 +462,7 @@ func packageDetails(content []byte) ([]detail, error) {
 		encoded, _ := marshal(list)
 		details = append(details, detail{name, string(encoded)})
 	}
+	add("definedNames", names)
 	add("mergedCells", merges)
 	add("listValidations", validations)
 	add("hyperlinks", hyperlinks)
