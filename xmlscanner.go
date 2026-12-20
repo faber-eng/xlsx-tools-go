@@ -78,6 +78,7 @@ type xmlScanner struct {
 	skipDepth  int
 	sizeHint   int
 	minFill    int
+	chars      xmlCharChecker
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -126,6 +127,8 @@ func (s *xmlScanner) scan(source io.Reader) error {
 	filled := 0
 	checkedMark := false
 	emptyReads := 0
+	problem := ""
+	problemAt := 0
 	minFill := xmlMinFillBytes
 	if s.minFill > 0 {
 		minFill = s.minFill
@@ -140,6 +143,11 @@ func (s *xmlScanner) scan(source io.Reader) error {
 				buffer = larger
 			}
 			count, err := source.Read(buffer[filled:])
+			if s.strict && count > 0 && problem == "" {
+				var offset int
+				problem, offset = s.chars.feed(buffer[filled : filled+count])
+				problemAt = max(filled+offset, 0)
+			}
 			filled += count
 			fresh += count
 			atEnd = errors.Is(err, io.EOF)
@@ -155,6 +163,15 @@ func (s *xmlScanner) scan(source io.Reader) error {
 			}
 			emptyReads = 0
 		}
+		if atEnd && s.strict && problem == "" {
+			if problem = s.chars.finish(); problem != "" {
+				problemAt = max(filled-s.chars.carryN, 0)
+			}
+		}
+		limit := filled
+		if problem != "" {
+			limit = problemAt
+		}
 		start := 0
 		if !checkedMark {
 			checkedMark = true
@@ -162,9 +179,12 @@ func (s *xmlScanner) scan(source io.Reader) error {
 				start = 3
 			}
 		}
-		position, processErr := s.process(buffer[:filled], start)
+		position, processErr := s.process(buffer[:limit], min(start, limit))
 		if processErr != nil {
 			return processErr
+		}
+		if problem != "" {
+			return s.fail(problem)
 		}
 		filled = copy(buffer, buffer[position:filled])
 		s.origin += int64(position)

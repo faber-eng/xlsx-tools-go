@@ -325,7 +325,8 @@ function rawSheetPackage(sheetXml) {
 const SHEET_OPEN = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>`
 const MARKER_ROW = `<row r="1">${inline('A1', '{{m}}')}</row>`
 const FUZZ_SHEET = '<0><sheetData></><row><c t="inlineStr"><is><t>{{m}}</t></></c></sheetData></>'
-const mutatedSheet = readFileSync(join(here, '..', 'testdata', 'template-xml', 'fuzz-mutated-sheet1.xml'), 'utf8')
+const mutatedSheetBytes = readFileSync(join(here, '..', 'testdata', 'template-xml', 'fuzz-mutated-sheet1.xml'))
+const mutatedSheet = Buffer.from(mutatedSheetBytes.map(byte => (byte >= 0x80 || (byte < 0x20 && byte !== 9 && byte !== 10 && byte !== 13) ? 0x78 : byte))).toString('utf8')
 
 const malformedScenarios = [
     ['fuzz-77-bytes', 'The 77-byte sheet of the first fuzz finding.', rawSheetPackage(FUZZ_SHEET)],
@@ -356,6 +357,57 @@ for (const [label, input] of [
 ]) {
     scenario(`error-duplicate-attribute-${label}`, input, { open: {}, values: {}, rows: {}, description: 'An element has the same attribute twice.' })
 }
+
+const BYTES_TOKEN = 'BYTES@'
+function patchBytes(source, part, bytes) {
+    const files = unzipSync(source)
+    const text = Buffer.from(files[part])
+    const at = text.indexOf(BYTES_TOKEN)
+    if (at < 0) throw new Error(`${part} has no token`)
+    files[part] = new Uint8Array(Buffer.concat([text.subarray(0, at), Buffer.from(bytes), text.subarray(at + BYTES_TOKEN.length)]))
+    return Buffer.from(zipSync(files, { mtime: 315532800000 + 86400000 }))
+}
+const sheetWithToken = (rowAttributes, text) => rawSheetPackage(`${SHEET_OPEN}<row r="1"${rowAttributes}>${inline('A1', '{{m}}')}${inline('B1', text)}</row></sheetData></worksheet>`)
+const sharedWithToken = () => patchSource(whitespaceKeyTemplate())
+function patchSource(source) {
+    const files = unzipSync(source)
+    files['xl/sharedStrings.xml'] = strToU8(strFromU8(files['xl/sharedStrings.xml']).replace('<t>{{ a }}</t>', `<t>${BYTES_TOKEN}</t>`))
+    return Buffer.from(zipSync(files, { mtime: 315532800000 + 86400000 }))
+}
+const SHEET = 'xl/worksheets/sheet1.xml'
+const utf8Cases = [
+    ['sheet-attribute-name', 'The attribute name customHeight has bytes that are not UTF-8.', sheetWithToken(` ${BYTES_TOKEN}="1"`, 'x'), SHEET, [0x63, 0x75, 0x73, 0xcb, 0xb4, 0xa8, 0xff, 0xcb, 0x4e, 0x85, 0x74, 0x6f, 0x6d]],
+    ['workbook-attribute-name', 'The attribute name sheetId in workbook.xml has bytes that are not UTF-8.', editedPackage(rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>`), { 'xl/workbook.xml': [['sheetId', BYTES_TOKEN]] }), 'xl/workbook.xml', [0x73, 0x68, 0x65, 0x65, 0x74, 0x49, 0x64, 0x82, 0xd4, 0xb0, 0xde, 0x52]],
+    ['text-in-shared-strings', 'A text node of the shared strings part has a byte 0xFF.', sharedWithToken(), 'xl/sharedStrings.xml', [0xff]],
+    ['overlong-c0-af', 'An overlong form C0 AF in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0xc0, 0xaf]],
+    ['surrogate-ed-a0-80', 'An encoded surrogate ED A0 80 in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0xed, 0xa0, 0x80]],
+    ['above-10ffff-f4-90-80-80', 'A sequence above U+10FFFF in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0xf4, 0x90, 0x80, 0x80]],
+    ['truncated-at-end', 'A truncated sequence at the end of the part.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>${BYTES_TOKEN}`), SHEET, [0xe6, 0x97]],
+    ['ff-before-control-character', 'A byte 0xFF before a control character: the first problem in byte order wins.', sheetWithToken('', `${BYTES_TOKEN}\u0001`), SHEET, [0xff]],
+    ['wrong-end-tag-before-ff', 'A wrong end tag before a byte 0xFF.', rawSheetPackage(`${SHEET_OPEN}<row r="1"></c></row></sheetData></worksheet>${BYTES_TOKEN}`), SHEET, [0xff]]
+]
+function mutatedRealSheetWithBadBytes() {
+    const files = unzipSync(fullTemplate())
+    files['xl/worksheets/sheet1.xml'] = new Uint8Array(mutatedSheetBytes)
+    return Buffer.from(zipSync(files, { mtime: 315532800000 + 86400000 }))
+}
+scenario('error-utf8-fuzz-mutated-real-sheet', mutatedRealSheetWithBadBytes(), { open: fullArea, values: {}, rows: {}, description: 'The mutated real worksheet of the second fuzz finding with its bad bytes: they come before the wrong end tag.' })
+for (const [label, description, input, part, bytes] of utf8Cases) {
+    scenario(`error-utf8-${label}`, patchBytes(input, part, bytes), { open: {}, values: {}, rows: {}, description })
+}
+const xmlCharCases = [
+    ['sheet-namespace-value', 'A namespace value with the control characters 00 01 00 00.', rawSheetPackage(`<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/rel${BYTES_TOKEN}nships"><sheetData>${MARKER_ROW}</sheetData></worksheet>`), SHEET, [0x00, 0x01, 0x00, 0x00]],
+    ['text-in-shared-strings', 'A text node of the shared strings part has the control character 0x01.', sharedWithToken(), 'xl/sharedStrings.xml', [0x01]],
+    ['vertical-tab', 'A vertical tab in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0x0b]],
+    ['fffe', 'The character U+FFFE in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0xef, 0xbf, 0xbe]],
+    ['ffff', 'The character U+FFFF in a text node.', sheetWithToken('', BYTES_TOKEN), SHEET, [0xef, 0xbf, 0xbf]],
+    ['before-wrong-end-tag', 'A control character before a wrong end tag.', rawSheetPackage(`${SHEET_OPEN}<row r="1">${BYTES_TOKEN}</c></row></sheetData></worksheet>`), SHEET, [0x01]]
+]
+for (const [label, description, input, part, bytes] of xmlCharCases) {
+    scenario(`error-xmlchar-${label}`, patchBytes(input, part, bytes), { open: {}, values: {}, rows: {}, description })
+}
+scenario('utf8-four-byte-character-fills', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW.replace('</row>', `${inline('B1', '\u{1F600} \u00e9 \u65e5\u672c')}</row>`)}</sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A text node with a 4-byte character, an accent and CJK characters opens and fills.' })
+scenario('xml-white-space-and-c1-characters-fill', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW.replace('</row>', `${inline('B1', 'a\tb\u0085c\u007fd')}</row>`)}</sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A tab, U+0085 and U+007F are allowed.' })
 
 function nestedNamespacePackage(depth, declarations) {
     let declared = ''

@@ -37,9 +37,21 @@ func singleSheetPackage(t testing.TB, sheet string) []byte {
 
 func mutatedRealSheetPackage(t testing.TB) []byte {
 	t.Helper()
+	return mutatedRealSheetPackageWith(t, false)
+}
+
+func mutatedRealSheetPackageWith(t testing.TB, replaceBadBytes bool) []byte {
+	t.Helper()
 	text, err := os.ReadFile(filepath.Join("testdata", "template-xml", "fuzz-mutated-sheet1.xml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if replaceBadBytes {
+		for index, code := range text {
+			if code >= 0x80 || code < 0x20 && code != '\t' && code != '\n' && code != '\r' {
+				text[index] = 'x'
+			}
+		}
 	}
 	return tplFullTemplate(tplFullOptions{extraParts: map[string]string{malformedPart: string(text)}}).build(t)
 }
@@ -57,7 +69,8 @@ func sheetCase(label, sheet, message string) malformedCase {
 func malformedCases() []malformedCase {
 	return []malformedCase{
 		sheetCase("fuzz input of 77 bytes", fuzzSheet77, nameMessage),
-		{label: "fuzz input, a mutated real worksheet", build: mutatedRealSheetPackage, message: endTagMessage},
+		{label: "fuzz input, a mutated real worksheet (bad bytes before the wrong end tag)", build: mutatedRealSheetPackage, message: malformedPart + utf8Tail},
+		{label: "fuzz input, a mutated real worksheet with the bad bytes replaced", build: func(t testing.TB) []byte { return mutatedRealSheetPackageWith(t, true) }, message: endTagMessage},
 		sheetCase("empty end tag", sheetOpenText+`<row r="1"><c t="inlineStr"><is><t>{{m}}</t></is></c></></row></sheetData></worksheet>`, endTagMessage),
 		sheetCase("wrong end tag", sheetOpenText+`<row r="1"></c></row></sheetData></worksheet>`, endTagMessage),
 		sheetCase("end tag with the wrong case", sheetOpenText+markerRowText+`</sheetdata></worksheet>`, endTagMessage),

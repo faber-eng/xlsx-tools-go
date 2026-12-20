@@ -126,16 +126,7 @@ func validReference(text []byte) bool {
 }
 
 func scrubCharacters(data []byte) []byte {
-	clean := make([]byte, 0, len(data))
-	for position := 0; position < len(data); {
-		code, size := utf8.DecodeRune(data[position:])
-		if code == utf8.RuneError && size <= 1 || !isXMLCharacter(code) {
-			clean = append(clean, "\u00e9"...)
-		} else {
-			clean = append(clean, data[position:position+size]...)
-		}
-		position += size
-	}
+	clean := data
 	scrubbed := make([]byte, 0, len(clean))
 	inTag := false
 	var quote byte
@@ -189,6 +180,20 @@ func scrubCharacters(data []byte) []byte {
 	return scrubbed
 }
 
+func outputCharacterProblem(content []byte) error {
+	if !utf8.Valid(content) {
+		return errors.New("the output part has bytes that are not UTF-8")
+	}
+	for position := 0; position < len(content); {
+		code, size := utf8.DecodeRune(content[position:])
+		if !isXMLCharacter(code) {
+			return fmt.Errorf("the output part has the character U+%04X at byte %d, which XML does not allow", code, position)
+		}
+		position += size
+	}
+	return nil
+}
+
 func strictOutputProblem(source, output []byte) error {
 	before := tolerantZipEntries(source)
 	for name, content := range tolerantZipEntries(output) {
@@ -197,6 +202,9 @@ func strictOutputProblem(source, output []byte) error {
 		}
 		if original, found := before[name]; found && bytes.Equal(original, content) {
 			continue
+		}
+		if err := outputCharacterProblem(content); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
 		}
 		if err := strictXMLProblem(scrubCharacters(content)); err != nil {
 			return fmt.Errorf("%s is not well formed: %w", name, err)
