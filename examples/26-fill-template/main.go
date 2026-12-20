@@ -67,7 +67,7 @@ func run() error {
 	if err != nil {
 		return reportTemplateError(err)
 	}
-	fmt.Printf("wrote %d lines to the sheet %s, rows %d to %d. The %d row below the lines moved down.\n", result.Rows, result.Sheet, result.FirstRow, result.LastRow, result.MovedRows)
+	fmt.Printf("wrote %d lines to the sheet %s, rows %d to %d. Rows below the lines that moved down: %d.\n", result.Rows, result.Sheet, result.FirstRow, result.LastRow, result.MovedRows)
 	return nil
 }
 

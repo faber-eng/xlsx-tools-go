@@ -22,6 +22,7 @@ var (
 	writer   *xlsx.Writer
 	template *xlsx.Template
 	sales    []map[string]any
+	costs    []map[string]any
 	output   io.Writer
 	file     io.Reader
 	response http.ResponseWriter

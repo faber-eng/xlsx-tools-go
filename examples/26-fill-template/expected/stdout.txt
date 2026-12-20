@@ -1,1 +1,1 @@
-wrote 23 lines to the sheet Invoice, rows 8 to 30. The 1 row below the lines moved down.
+wrote 23 lines to the sheet Invoice, rows 8 to 30. Rows below the lines that moved down: 1.
