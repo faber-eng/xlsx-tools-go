@@ -1,0 +1,44 @@
+{
+ "name": "styles-no-number-formats",
+ "description": "Date values in cells with a plain style: two number formats and three derived styles, a numFmts element is added.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [],
+ "styleCalls": [
+  {
+   "base": 0,
+   "format": "yyyy-mm-dd"
+  },
+  {
+   "base": 2,
+   "format": "yyyy-mm-dd"
+  },
+  {
+   "base": 0,
+   "format": "yyyy-mm-dd hh:mm:ss"
+  }
+ ],
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "d1": "2022-12-31T17:00:00.000Z",
+     "d2": "2023-01-31T17:00:00.000Z",
+     "d3": "2023-03-01T03:30:05.000Z"
+    },
+    {
+     "d1": "2023-01-01T17:00:00.000Z",
+     "d2": "2023-02-01T17:00:00.000Z",
+     "d3": "2023-03-02T03:30:05.000Z"
+    },
+    {
+     "d1": "2023-01-02T17:00:00.000Z",
+     "d2": "2023-02-02T17:00:00.000Z",
+     "d3": "2023-03-03T03:30:05.000Z"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "name": "error-active-content-cid-cjk",
+ "description": "An image target of cid: and 1400 CJK characters is longer than 1024 units, so it is not a content-ID picture.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

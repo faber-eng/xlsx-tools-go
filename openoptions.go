@@ -3,6 +3,7 @@ package xlsx
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"sync/atomic"
 )
@@ -126,6 +127,13 @@ func (l openLimits) checkSourceSize(size int64) error {
 		return l.sourceExceeded()
 	}
 	return nil
+}
+
+func (l openLimits) sourceReadLimit() int64 {
+	if l.maxSource == math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return l.maxSource + 1
 }
 
 func (l openLimits) sourceExceeded() error {

@@ -243,9 +243,9 @@ func TestSheetFillMovesTheRowOfACellWithoutARowNumber(t *testing.T) {
 
 func TestSheetFillReplacesAMarkerCellAndMovesItsRow(t *testing.T) {
 	rows := `<row r="2">` + sheetFillInline("B2", "{{one}}") + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row><row r="6">` + sheetFillInline("C6", "{{two}}") + `</row>`
-	markers := map[int]markerCell{
-		2*16385 + 2: {row: 2, column: 2, key: "one"},
-		6*16385 + 3: {row: 6, column: 3, key: "two"},
+	markers := map[int64]markerCell{
+		markerKey(2, 2): {row: 2, column: 2, key: "one"},
+		markerKey(6, 3): {row: 6, column: 3, key: "two"},
 	}
 	output, _ := sheetFillRows(t, sheetFillSheet(rows, ""), []sheetFillArea{{row: 5, exists: true}}, []int{3}, func(options *sheetFillOptions) {
 		options.markers = markers
@@ -257,11 +257,27 @@ func TestSheetFillReplacesAMarkerCellAndMovesItsRow(t *testing.T) {
 	expectAbsent(t, output, "{{one}}", "{{two}}")
 }
 
+func TestSheetFillMarkerKeysOfFarRowsNeverCollide(t *testing.T) {
+	const farRow = 1 + 262128
+	if markerKey(1, 1) == markerKey(farRow, 17) {
+		t.Fatal("equal keys")
+	}
+	rows := `<row r="1">` + sheetFillInline("A1", "{{one}}") + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row><row r="262129"><c r="Q262129"><v>7</v></c></row>`
+	markers := map[int64]markerCell{markerKey(1, 1): {row: 1, column: 1, key: "one"}}
+	output, _ := sheetFillRows(t, sheetFillSheet(rows, ""), []sheetFillArea{{row: 5, exists: true}}, []int{1}, func(options *sheetFillOptions) {
+		options.markers = markers
+		options.markerXML = func(marker markerCell, row int) (string, error) {
+			return fmt.Sprintf(`<c r="%s%d" s="1"><v>%s</v></c>`, appendColumnName(nil, marker.column-1), row, marker.key), nil
+		}
+	})
+	expectContains(t, output, `<c r="A1" s="1"><v>one</v></c>`, `<c r="Q262129"><v>7</v></c>`)
+}
+
 func TestSheetFillMarkerErrorStopsTheRun(t *testing.T) {
 	rows := `<row r="2">` + sheetFillInline("B2", "{{one}}") + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
 	failure := errors.New("no picture")
 	run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}, tweak: func(options *sheetFillOptions) {
-		options.markers = map[int]markerCell{2*16385 + 2: {row: 2, column: 2, key: "one"}}
+		options.markers = map[int64]markerCell{2*16385 + 2: {row: 2, column: 2, key: "one"}}
 		options.markerXML = func(markerCell, int) (string, error) { return "", failure }
 	}}
 	if _, err := run.run(t); !errors.Is(err, failure) {

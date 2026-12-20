@@ -1,0 +1,22 @@
+{
+ "name": "cjk-hyperlink-target",
+ "description": "A hyperlink target of 1500 CJK characters (4500 bytes in UTF-8).",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "item": "item-1",
+     "qty": 1
+    },
+    {
+     "item": "item-2",
+     "qty": 2
+    }
+   ]
+  }
+ ]
+}

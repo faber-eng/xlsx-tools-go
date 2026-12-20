@@ -46,7 +46,7 @@ type sheetFillOptions struct {
 	hyperlinkCount     int
 	hyperlinkRanges    []int
 	hyperlinksLost     bool
-	markers            map[int]markerCell
+	markers            map[int64]markerCell
 	markerXML          func(marker markerCell, row int) (string, error)
 	mergeCount         int
 	templateMergeCount int
@@ -792,8 +792,8 @@ var errSheetStepClosed = fmt.Errorf("the writer of this area step is closed: the
 
 const markerRowStride = maxSheetColumns + 1
 
-func markerKey(row, column int) int {
-	return row*markerRowStride + column
+func markerKey(row, column int) int64 {
+	return int64(row)*markerRowStride + int64(column)
 }
 
 func badRowNumber(sheetName, given string) error {

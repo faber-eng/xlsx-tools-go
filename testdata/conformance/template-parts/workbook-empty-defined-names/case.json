@@ -1,0 +1,34 @@
+{
+ "name": "workbook-empty-defined-names",
+ "description": "An empty definedNames element before calcPr with a fullCalcOnLoad that is replaced.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [
+  "'Data'!$B$5:$B$5",
+  "'Data'!$B$10:$B$10",
+  "'Data'!$B$6"
+ ],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": "sales",
+   "count": 1,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "area": "costs",
+   "count": 1,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    }
+   ]
+  }
+ ]
+}

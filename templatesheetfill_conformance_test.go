@@ -140,7 +140,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 		writeAddedMerges: func(io.Writer) error { return nil },
 	}
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
-		options.markers = map[int]markerCell{}
+		options.markers = map[int64]markerCell{}
 		for _, marker := range markers {
 			options.markers[markerKey(marker.row, marker.column)] = marker
 		}
@@ -227,6 +227,8 @@ func (d *sheetConformanceDriver) runPlainSheet(sheetIndex int) string {
 	return output.String()
 }
 
+var sheetFillWriterOnlyCases = map[string]bool{"table-r1": true, "table-r3": true, "date-utc-r3": true}
+
 func TestTemplateSheetFillConformance(t *testing.T) {
 	root := filepath.Join("testdata", "conformance", "template")
 	folders, err := os.ReadDir(root)
@@ -240,6 +242,9 @@ func TestTemplateSheetFillConformance(t *testing.T) {
 			continue
 		}
 		t.Run(folder.Name(), func(t *testing.T) {
+			if sheetFillWriterOnlyCases[folder.Name()] {
+				t.Skip("TestTemplateConformance covers this case: it needs the table key match or a date style")
+			}
 			var info sheetConformanceCase
 			readTemplateJSON(t, filepath.Join(base, "case.json"), &info)
 			source, err := os.ReadFile(filepath.Join(base, "input.xlsx"))

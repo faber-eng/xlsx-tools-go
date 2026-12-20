@@ -38,7 +38,7 @@ func tplNoMarkers() []byte {
 func TestTemplateOpenNoAreaMessage(t *testing.T) {
 	data := tplOneSheet(`<row r="1">`+tplInline("A1", "Report")+`</row>`, tplSheetOptions{}).build(t)
 	_, err := tplOpen(t, data, TemplateOptions{})
-	tplExpectTemplateError(t, err, TemplateNoArea, "no area to fill", "{{key}}", "Fix:", "table", "cell")
+	tplExpectTemplateError(t, err, TemplateNoArea, "no area to fill", "{{key}}", "Fix:", "TableArea", "CellArea")
 }
 
 func TestTemplateKeyWithWhiteSpaceAtAnEndIsNotAMarker(t *testing.T) {
@@ -132,7 +132,7 @@ func TestTemplateAreaOptionErrors(t *testing.T) {
 	_, err = tplOpen(t, data, TemplateOptions{Area: CellArea("Data", "A5:B6")})
 	tplExpectTemplateError(t, err, TemplateNoArea, `"A5:B6"`)
 	_, err = tplOpen(t, data, TemplateOptions{Area: CellArea("Data", "")})
-	tplExpectTemplateError(t, err, TemplateNoArea, "needs a table or a cell")
+	tplExpectTemplateError(t, err, TemplateNoArea, `The area cell "" is not a cell reference such as A5.`)
 	_, err = tplOpen(t, data, TemplateOptions{Sheet: "Nope"})
 	tplExpectTemplateError(t, err, TemplateNoArea, `"Nope"`, "Data, Summary")
 }
@@ -283,7 +283,7 @@ func TestTemplateActiveContentNamesThePartAndTheOption(t *testing.T) {
 		extraParts:     map[string]string{"xl/externalLinks/externalLink1.xml": `<?xml version="1.0"?><externalLink xmlns="` + tplMainNS + `"><externalBook/></externalLink>`},
 		extraOverrides: map[string]string{"xl/externalLinks/externalLink1.xml": tplCT + ".spreadsheetml.externalLink+xml"},
 	})
-	tplExpectFullOpenError(t, source, TemplateActiveContent, "externalLink1", "active content", "allowActiveContent: true", "Fix:")
+	tplExpectFullOpenError(t, source, TemplateActiveContent, "externalLink1", "active content", "TemplateOptions.AllowActiveContent", "Fix:")
 	allowed := TemplateOptions{Area: CellArea("Data", "A5"), AllowActiveContent: true}
 	tplMustOpen(t, source.build(t), allowed)
 }
