@@ -120,15 +120,14 @@ function relativeRuleTemplate() {
     })
 }
 
-function oneSheetTemplate(rows) {
-    return buildPackage({
-        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
-        parts: {
-            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
-            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
-        }
-    })
+function oneSheetTemplate(rows, { sheetName = 'Data', tail = '', sheetRels = '' } = {}) {
+    const parts = {
+        'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+        'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"${sheetRels === '' ? '' : ` xmlns:r="${REL_NS}"`}><sheetData>${rows}</sheetData>${tail}</worksheet>`
+    }
+    if (sheetRels !== '') parts['xl/worksheets/_rels/sheet1.xml.rels'] = rels(sheetRels)
+    return buildPackage({ overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET }, parts })
 }
 
 function notValidUTF8Name() {
@@ -165,24 +164,38 @@ function whitespaceKeyTemplate() {
 
 const summaryRows = `<row r="1">${inline('A1', 'Report')}</row><row r="2">${inline('A2', 'Just text')}</row>`
 
-function rowFor(key, index) {
-    if (key === 'date') return 45000 + index
-    if (key === 'qty' || key === 'amount') return index
-    if (key === 'price') return 2.5
-    return `${key}-${index}`
+const dateRows = ['2024-03-05T00:00:00.000Z', '2024-03-06T06:30:00.000Z', '2024-03-07T00:00:00.000Z']
+
+function rowFor(key, index, dates) {
+    const lower = key.toLowerCase()
+    if (lower === 'date') return dates ? { $date: dateRows[(index - 1) % dateRows.length] } : 45000 + index
+    if (lower === 'qty' || lower === 'amount') return index
+    if (lower === 'price') return 2.5
+    return `${lower}-${index}`
 }
 
-function objectsFor(keys, count) {
+function objectsFor(keys, count, dates) {
     const objects = []
     for (let index = 1; index <= count; index++) {
         const object = {}
-        for (const key of keys) object[key] = rowFor(key, index)
+        for (const key of keys) object[key] = rowFor(key, index, dates)
         objects.push(object)
     }
     return objects
 }
 
-const fixtureNames = ['basic', 'table', 'chart', 'cfdv', 'names']
+function revive(value) {
+    if (Array.isArray(value)) return value.map(revive)
+    if (value !== null && typeof value === 'object') {
+        if (typeof value.$date === 'string') return new Date(value.$date)
+        const copy = {}
+        for (const [key, item] of Object.entries(value)) copy[key] = revive(item)
+        return copy
+    }
+    return value
+}
+
+const fixtureNames = ['basic', 'chart', 'cfdv', 'names']
 
 const scenarios = []
 
@@ -197,6 +210,10 @@ for (const name of fixtureNames) {
     }
 }
 for (const count of [0, 1, 3]) {
+    scenario(`table-r${count}`, readFileSync(join(fixtureFolder, 'table.xlsx')), { fixture: 'table', open: { area: { table: 'Sales' } }, values: { customer: 'Acme' }, rows: { default: count }, writeKeys: ['date', 'item', 'qty', 'price'], description: `The table fixture of the npm package, filled as the table Sales, with ${count} rows. The objects use lower case keys and leave out the formula column.` })
+}
+scenario('date-utc-r3', readFileSync(join(fixtureFolder, 'basic.xlsx')), { fixture: 'basic', open: {}, values: { customer: { $date: '2024-03-05T00:00:00.000Z' } }, rows: { default: 3 }, writeKeys: ['date', 'item', 'qty', 'price'], dates: true, writerOptions: { dateTimeZone: 'utc' }, description: 'Date values with dateTimeZone utc, in the objects and in a single value.' })
+for (const count of [0, 1, 3]) {
     scenario(`full-r${count}`, fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: { customer: 'PT Maju' }, rows: { default: count }, description: `A template with a table, a chart, merges, validations, names and a second sheet. Single values. ${count} rows.` })
 }
 for (const count of [0, 3]) {
@@ -205,6 +222,11 @@ for (const count of [0, 3]) {
 scenario('two-areas-r1000', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1000, costs: 3 }, description: 'Two areas, 1000 rows in the first.' })
 scenario('two-areas-wrong-order', twoAreaTemplate(), { open: {}, values: {}, rows: { costs: 1, sales: 1 }, description: 'The second area is written first.' })
 scenario('marker-whitespace', whitespaceKeyTemplate(), { open: {}, values: {}, rows: { default: 2 }, description: 'Keys with white space at an end are not markers, through shared strings, text results and inline strings.' })
+const keyRows = `<row r="5">${inline('A5', '{{item}}')}${inline('B5', '{{qty}}')}</row>`
+const cjk = '\u6f22'
+scenario('cjk-sheet-name', oneSheetTemplate(keyRows, { sheetName: cjk.repeat(400) }), { open: {}, values: {}, rows: { default: 2 }, description: 'A sheet name of 400 CJK characters (1200 bytes in UTF-8).' })
+scenario('cjk-hyperlink-target', oneSheetTemplate(keyRows, { tail: '<hyperlinks><hyperlink ref="A1" r:id="rId1"/></hyperlinks>', sheetRels: `<Relationship Id="rId1" Type="${REL_NS}/hyperlink" Target="${cjk.repeat(1500)}" TargetMode="External"/>` }), { open: {}, values: {}, rows: { default: 2 }, description: 'A hyperlink target of 1500 CJK characters (4500 bytes in UTF-8).' })
+scenario('error-active-content-cid-cjk', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/image" Target="cid:${cjk.repeat(1400)}" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'An image target of cid: and 1400 CJK characters is longer than 1024 units, so it is not a content-ID picture.' })
 scenario('error-no-area', oneSheetTemplate(summaryRows), { open: {}, values: {}, rows: {}, description: 'A sheet without a key cell.' })
 scenario('error-table-not-found', fullTemplate(), { open: { area: { table: 'Nope' } }, values: {}, rows: {}, description: 'The area names a table that does not exist.' })
 scenario('error-bad-area', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1 }, unnamedWrite: true, description: 'A template with two areas gets a write without an area name.' })
@@ -264,6 +286,7 @@ async function run(item) {
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'input.xlsx'), item.input)
     const caseInfo = { name: item.name, description: item.description, open: item.open, values: item.values, writes: [] }
+    if (item.writerOptions !== undefined) caseInfo.writerOptions = item.writerOptions
     let template
     let outcome
     try {
@@ -289,8 +312,8 @@ async function run(item) {
     }
     const names = Object.keys(item.rows)
     for (const name of names) {
-        const keys = keysByName.get(name) ?? keysByName.values().next().value ?? []
-        const objects = objectsFor(keys, item.rows[name])
+        const keys = item.writeKeys ?? keysByName.get(name) ?? keysByName.values().next().value ?? []
+        const objects = objectsFor(keys, item.rows[name], item.dates === true)
         if (item.extraKey !== undefined && objects.length > 0) objects[0] = { [item.extraKey]: 1 }
         const unnamed = name === 'default' && areas.length <= 1 || item.unnamedWrite === true
         caseInfo.writes.push({ area: unnamed ? null : name, count: item.rows[name], objects })
@@ -299,7 +322,7 @@ async function run(item) {
     const sink = collect()
     let writer
     try {
-        writer = template.createWriter(sink.stream, { values: item.values })
+        writer = template.createWriter(sink.stream, { values: revive(item.values), ...item.writerOptions })
     } catch (error) {
         writeJSON(join(folder, 'error.json'), describeError(error, 'createWriter'))
         writeJSON(join(folder, 'open.json'), { areas, markers })
@@ -308,8 +331,9 @@ async function run(item) {
     }
     try {
         for (const write of caseInfo.writes) {
-            if (write.area === null) await writer.writeObjects(write.objects)
-            else await writer.area(write.area).writeObjects(write.objects)
+            const objects = revive(write.objects)
+            if (write.area === null) await writer.writeObjects(objects)
+            else await writer.area(write.area).writeObjects(objects)
         }
         outcome = await writer.end()
     } catch (error) {

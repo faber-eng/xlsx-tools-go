@@ -2,6 +2,7 @@ package xlsx
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"sync/atomic"
 	"unicode/utf8"
@@ -321,6 +322,18 @@ func (s *stylesScan) close(name []byte) error {
 	return nil
 }
 
+func tableRowCount(attributes *xmlAttributes, name string, fallback int) (int, bool) {
+	value, found := attributes.get(name)
+	if !found {
+		return fallback, false
+	}
+	number, valid := jsToNumber(value)
+	if !valid || number != math.Floor(number) || number < 0 || number > maxSheetRows {
+		return fallback, true
+	}
+	return int(number), false
+}
+
 type tableScan struct {
 	elementsOnly
 	name           string
@@ -328,6 +341,7 @@ type tableScan struct {
 	ref            string
 	headerRowCount int
 	totalsRowCount int
+	badRowCounts   bool
 	tableType      string
 	columns        []string
 }
@@ -347,14 +361,10 @@ func (s *tableScan) open(name []byte, attributes *xmlAttributes) error {
 		}
 		ref, _ := attributes.get("ref")
 		s.ref = string(ref)
-		s.headerRowCount = 1
-		if header, valid := attributeInt(attributes, "headerRowCount"); valid {
-			s.headerRowCount = header
-		}
-		s.totalsRowCount = 0
-		if totals, valid := attributeInt(attributes, "totalsRowCount"); valid {
-			s.totalsRowCount = totals
-		}
+		var headerBad, totalsBad bool
+		s.headerRowCount, headerBad = tableRowCount(attributes, "headerRowCount", 1)
+		s.totalsRowCount, totalsBad = tableRowCount(attributes, "totalsRowCount", 0)
+		s.badRowCounts = headerBad || totalsBad
 		kind, _ := attributes.get("tableType")
 		s.tableType = string(kind)
 	case "tableColumn":

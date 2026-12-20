@@ -1,0 +1,28 @@
+{
+ "name": "workbook-template-type-calc-chain",
+ "description": "A template type main part, a calc chain with an override of another case, no calcPr and no names.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "a": 1,
+     "b": 1
+    },
+    {
+     "a": 2,
+     "b": 2
+    },
+    {
+     "a": 3,
+     "b": 3
+    }
+   ]
+  }
+ ]
+}

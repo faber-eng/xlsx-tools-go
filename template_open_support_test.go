@@ -44,10 +44,12 @@ func (p tplPackage) build(t testing.TB) []byte {
 	if rootType == "" {
 		rootType = tplRelNS + "/officeDocument"
 	}
-	overrides := `<Override PartName="/xl/workbook.xml" ContentType="` + mainType + `"/>`
+	var overrideText strings.Builder
+	overrideText.WriteString(`<Override PartName="/xl/workbook.xml" ContentType="` + mainType + `"/>`)
 	for _, key := range overrideKeys {
-		overrides += `<Override PartName="/` + key + `" ContentType="` + p.overrides[key] + `"/>`
+		overrideText.WriteString(`<Override PartName="/` + key + `" ContentType="` + p.overrides[key] + `"/>`)
 	}
+	overrides := overrideText.String()
 	files := map[string]string{
 		"[Content_Types].xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` + overrides + `</Types>`,
 		"_rels/.rels":         `<?xml version="1.0"?><Relationships xmlns="` + tplPackageNS + `"><Relationship Id="rId1" Type="` + rootType + `" Target="xl/workbook.xml"/>` + p.rootExtra + `</Relationships>`,

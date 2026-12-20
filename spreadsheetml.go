@@ -16,8 +16,8 @@ const (
 	maxSpreadsheetMLStyles  = 65536
 	maxStyleParentDepth     = 16
 	maxStyleIDBytes         = 64
-	maxSheetNameBytes       = 1024
-	maxRelationshipBytes    = 4096
+	maxSheetNameChars       = 1024
+	maxRelationshipChars    = 4096
 	spreadsheetMLPart       = "The file"
 	nulCharacterMessage     = "it has a NUL character."
 	maxVisibleTextBytes     = 32
@@ -143,8 +143,8 @@ func (h *smlIndexHandler) openWorksheet(attributes *xmlAttributes) error {
 	}
 	name := fmt.Sprintf("Sheet%d", count+1)
 	if value, found := attributes.get("Name"); found {
-		if len(value) > maxSheetNameBytes {
-			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameBytes))
+		if unitsExceed(value, maxSheetNameChars) {
+			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameChars))
 		}
 		name = string(value)
 	}

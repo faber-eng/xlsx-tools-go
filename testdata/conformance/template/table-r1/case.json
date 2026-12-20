@@ -1,0 +1,26 @@
+{
+ "name": "table-r1",
+ "description": "The table fixture of the npm package, filled as the table Sales, with 1 rows. The objects use lower case keys and leave out the formula column.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
+ "values": {
+  "customer": "Acme"
+ },
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1,
+     "price": 2.5
+    }
+   ]
+  }
+ ]
+}

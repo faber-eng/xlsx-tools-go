@@ -1,0 +1,23 @@
+{
+ "rows": 3,
+ "sheet": "Data",
+ "firstRow": 5,
+ "lastRow": 7,
+ "movedRows": 2,
+ "areas": [
+  {
+   "name": "sales",
+   "sheet": "Data",
+   "rows": 3,
+   "firstRow": 5,
+   "lastRow": 7
+  },
+  {
+   "name": "costs",
+   "sheet": "Data",
+   "rows": 2,
+   "firstRow": 12,
+   "lastRow": 13
+  }
+ ]
+}

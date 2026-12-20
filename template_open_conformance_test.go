@@ -95,11 +95,11 @@ func TestTemplateOpenConformance(t *testing.T) {
 				var templateFailure *TemplateError
 				switch {
 				case errors.As(openErr, &templateFailure):
-					if failure.Class != "TemplateError" || failure.Code != string(templateFailure.Code) || failure.Message != templateFailure.Message {
+					if failure.Class != "TemplateError" || failure.Code != string(templateFailure.Code) || goAPIWording(failure.Message) != templateFailure.Message {
 						t.Fatalf("got TemplateError %s %q, want %s %s %q", templateFailure.Code, templateFailure.Message, failure.Class, failure.Code, failure.Message)
 					}
 				case errors.As(openErr, &readFailure):
-					if failure.Class != "XlsxReadError" || failure.Code != string(readFailure.Code) || failure.Message != readFailure.Message {
+					if failure.Class != "XlsxReadError" || failure.Code != string(readFailure.Code) || goAPIWording(failure.Message) != readFailure.Message {
 						t.Fatalf("got ReadError %s %q, want %s %s %q", readFailure.Code, readFailure.Message, failure.Class, failure.Code, failure.Message)
 					}
 				default:
