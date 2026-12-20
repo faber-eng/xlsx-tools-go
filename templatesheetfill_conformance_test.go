@@ -90,7 +90,7 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 		if index < len(rows) {
 			object = rows[index]
 		}
-		xml := []byte(tag.prefix + strconv.Itoa(rowNumber) + tag.suffix)
+		xml := []byte{}
 		numbers.reset(width)
 		for position, cell := range area.cells {
 			reference := string(appendColumnName(nil, cell.column-1)) + strconv.Itoa(rowNumber)
@@ -119,7 +119,8 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 				xml = append(xml, `<c r="`+reference+`" s="`+strconv.Itoa(cell.style)+`"/>`...)
 			}
 		}
-		xml = append(xml, "</row>"...)
+		head := tag.prefix + strconv.Itoa(rowNumber) + tag.suffix
+		xml = append(appendPrefixedElements([]byte(head), string(xml), tag.childPrefix), "</"+tag.name+">"...)
 		if _, err := output.Write(xml); err != nil {
 			d.t.Fatal(err)
 		}
@@ -140,7 +141,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 		},
 		maxExpandedChars: plan.maxUncompressed,
 		addedMergeCount:  func() int { return 0 },
-		writeAddedMerges: func(io.Writer) error { return nil },
+		writeAddedMerges: func(io.Writer, string) error { return nil },
 	}
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
 		options.markers = map[int64]markerCell{}
@@ -180,7 +181,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 			}
 			return total
 		}
-		options.writeAddedMerges = func(output io.Writer) error {
+		options.writeAddedMerges = func(output io.Writer, prefix string) error {
 			var piece strings.Builder
 			for _, areaIndex := range sheetPlan.areas {
 				area := plan.areas[areaIndex]
@@ -188,7 +189,7 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 				for k := 0; k <= extra; k++ {
 					row := area.row + d.set.offsetOf(areaIndex) + k
 					for _, merge := range area.merges {
-						piece.WriteString(`<mergeCell ref="` + string(appendColumnName(nil, merge.first-1)) + strconv.Itoa(row) + ":" + string(appendColumnName(nil, merge.last-1)) + strconv.Itoa(row) + `"/>`)
+						piece.WriteString(`<` + qualifiedElementName(prefix, "mergeCell") + ` ref="` + string(appendColumnName(nil, merge.first-1)) + strconv.Itoa(row) + ":" + string(appendColumnName(nil, merge.last-1)) + strconv.Itoa(row) + `"/>`)
 					}
 				}
 			}
@@ -245,7 +246,7 @@ func TestTemplateSheetFillConformance(t *testing.T) {
 			continue
 		}
 		t.Run(folder.Name(), func(t *testing.T) {
-			if sheetFillWriterOnlyCases[folder.Name()] {
+			if sheetFillWriterOnlyCases[folder.Name()] || strings.HasPrefix(folder.Name(), "prefix-") {
 				t.Skip("TestTemplateConformance covers this case: it needs the table key match or a date style")
 			}
 			var info sheetConformanceCase

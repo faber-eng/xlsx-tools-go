@@ -110,6 +110,8 @@ type worksheetScan struct {
 	rowsSeen     int
 	lastSeen     int
 	inSheetData  bool
+	sheetDataEnd bool
+	scanner      *xmlScanner
 	inRow        bool
 	inInline     bool
 	phonetic     int
@@ -148,6 +150,25 @@ func newWorksheetScan(options sheetScanOptions) *worksheetScan {
 		scan.result.areas = make([]areaRowScan, len(options.areaRows))
 	}
 	return scan
+}
+
+func (s *worksheetScan) attach(scanner *xmlScanner) {
+	s.scanner = scanner
+}
+
+func (s *worksheetScan) checkPrefix() error {
+	if s.scanner == nil {
+		return nil
+	}
+	_, err := s.scanner.mainPrefix(s.scanner.tagName())
+	return err
+}
+
+func (s *worksheetScan) assertComplete() error {
+	if !s.sheetDataEnd {
+		return readError(CodeBadXML, s.options.partName+" ends before the end of the sheet data")
+	}
+	return nil
 }
 
 func (s *worksheetScan) wantsText() bool {
@@ -199,6 +220,7 @@ func (s *worksheetScan) close(name []byte) error {
 		switch string(name) {
 		case "sheetData":
 			s.inSheetData = false
+			s.sheetDataEnd = true
 			s.finishRows()
 		case "row":
 			s.inRow = false
@@ -249,8 +271,15 @@ func (s *worksheetScan) takeText(target int) (string, bool) {
 
 func (s *worksheetScan) openOutsideData(name string, attributes *xmlAttributes) error {
 	switch name {
+	case "worksheet", "mergeCells":
+		return s.checkPrefix()
 	case "sheetData":
 		s.inSheetData = true
+		return s.checkPrefix()
+	case "row":
+		if s.sheetDataEnd {
+			return readError(CodeBadXML, s.options.partName+" has a row after the end of the sheet data")
+		}
 	case "mergeCell":
 		ref, _ := attributes.get("ref")
 		return s.readMerge(string(ref))
@@ -400,6 +429,9 @@ func (s *worksheetScan) openRow(attributes *xmlAttributes) error {
 			data.seen = true
 			data.rowsBelow++
 			s.current = s.nextArea
+			if err := s.checkPrefix(); err != nil {
+				return err
+			}
 		}
 		s.nextArea++
 	}
@@ -555,6 +587,9 @@ func (s *worksheetScan) closeCell() error {
 	}
 	marker := s.markerOf()
 	if marker != "" {
+		if err := s.checkPrefix(); err != nil {
+			return err
+		}
 		if !s.inRow {
 			return readError(CodeBadXML, fmt.Sprintf("%s has a cell with a {{key}} text outside a row", options.partName))
 		}

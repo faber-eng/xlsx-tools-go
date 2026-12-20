@@ -35,10 +35,38 @@ func scanArchivePart(archive *zipArchive, closed *atomic.Bool, name string, hand
 		return false, err
 	}
 	defer reader.Close()
-	if err := newXMLScanner(handler, entry.name).scan(reader); err != nil {
+	if err := newStrictXMLScanner(handler, entry.name).scan(reader); err != nil {
 		return false, err
 	}
+	if complete, ok := handler.(interface{ assertComplete() error }); ok {
+		if err := complete.assertComplete(); err != nil {
+			return false, err
+		}
+	}
 	return true, nil
+}
+
+type wellFormedScan struct {
+	elementsOnly
+}
+
+func (wellFormedScan) open(_ []byte, _ *xmlAttributes) error { return nil }
+
+type mainNamespaceScan struct {
+	elementsOnly
+	scanner *xmlScanner
+	checked bool
+}
+
+func (s *mainNamespaceScan) attach(scanner *xmlScanner) { s.scanner = scanner }
+
+func (s *mainNamespaceScan) open(_ []byte, _ *xmlAttributes) error {
+	if s.checked {
+		return nil
+	}
+	s.checked = true
+	_, err := s.scanner.mainPrefix(s.scanner.tagName())
+	return err
 }
 
 func scanArchiveRelationships(archive *zipArchive, closed *atomic.Bool, part string) (relationshipList, error) {

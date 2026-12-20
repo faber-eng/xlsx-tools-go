@@ -20,11 +20,19 @@ var rangeAttributeElements = map[string]string{
 }
 
 type rowTagParts struct {
-	prefix string
-	suffix string
+	prefix      string
+	suffix      string
+	name        string
+	childPrefix string
 }
 
-var missingRowTag = rowTagParts{prefix: `<row r="`, suffix: `">`}
+func missingRowTag(childPrefix string) rowTagParts {
+	name := "row"
+	if childPrefix != "" {
+		name = childPrefix + ":row"
+	}
+	return rowTagParts{prefix: "<" + name + ` r="`, suffix: `">`, name: name, childPrefix: childPrefix}
+}
 
 type sheetFillArea struct {
 	row           int
@@ -51,7 +59,7 @@ type sheetFillOptions struct {
 	mergeCount         int
 	templateMergeCount int
 	addedMergeCount    func() int
-	writeAddedMerges   func(output io.Writer) error
+	writeAddedMerges   func(output io.Writer, prefix string) error
 }
 
 type reachedArea struct {
@@ -152,7 +160,7 @@ func (f *sheetFill) reachArea(edit *xmlTagEdit, tag rowTagParts) {
 func (f *sheetFill) reachMissingAreas(edit *xmlTagEdit, afterRow int) {
 	areas := f.options.areas
 	for f.nextArea < len(areas) && !areas[f.nextArea].exists && areas[f.nextArea].previousRow == afterRow {
-		f.reachArea(edit, missingRowTag)
+		f.reachArea(edit, missingRowTag(edit.insertPrefix()))
 	}
 }
 
@@ -291,7 +299,7 @@ func (f *sheetFill) openRow(attributes *xmlAttributes, edit *xmlTagEdit) error {
 					return err
 				}
 			}
-			f.reachArea(edit, rowTagParts{prefix: prefix, suffix: suffix})
+			f.reachArea(edit, rowTagParts{prefix: prefix, suffix: suffix, name: edit.rewriter.tagName(), childPrefix: edit.insertPrefix()})
 			f.reachMissingAreas(edit, row)
 			return nil
 		}
@@ -526,19 +534,28 @@ func (f *sheetFill) insertMergeCells(edit *xmlTagEdit) {
 	count := f.options.addedMergeCount()
 	write := f.options.writeAddedMerges
 	existing := f.options.mergeCount - f.options.templateMergeCount
+	prefix := edit.insertPrefix()
+	name := qualifiedElementName(prefix, "mergeCells")
 	edit.pauseBefore(func(output io.Writer) error {
 		if err := checkMergeLimit(int64(existing), int64(count)); err != nil {
 			return err
 		}
-		if _, err := io.WriteString(output, `<mergeCells count="`+strconv.Itoa(count)+`">`); err != nil {
+		if _, err := io.WriteString(output, "<"+name+` count="`+strconv.Itoa(count)+`">`); err != nil {
 			return err
 		}
-		if err := write(output); err != nil {
+		if err := write(output, prefix); err != nil {
 			return err
 		}
-		_, err := io.WriteString(output, "</mergeCells>")
+		_, err := io.WriteString(output, "</"+name+">")
 		return err
 	})
+}
+
+func qualifiedElementName(prefix, name string) string {
+	if prefix == "" {
+		return name
+	}
+	return prefix + ":" + name
 }
 
 func checkMergeLimit(existing, added int64) error {
@@ -576,7 +593,8 @@ func (f *sheetFill) openMergeCells(edit *xmlTagEdit) error {
 		return templateError(TemplateUnsupportedFeature, fmt.Sprintf("The sheet \"%s\" has an empty mergeCells element. The library cannot add merges to it.", options.sheetName))
 	}
 	if added > 0 {
-		edit.pauseAfterTag(options.writeAddedMerges)
+		prefix := edit.insertPrefix()
+		edit.pauseAfterTag(func(output io.Writer) error { return options.writeAddedMerges(output, prefix) })
 	}
 	return nil
 }
@@ -746,7 +764,7 @@ func newSheetRun(source io.Reader, fill *sheetFill, partName string, output io.W
 			}
 			return nil
 		}
-		rewriter := newXMLRewriter(fill.handler(), partName, output)
+		rewriter := newStrictXMLRewriter(fill.handler(), partName, output)
 		rewriter.scanner.minFill = fill.options.scanBlockBytes
 		if err := rewriter.run(source); err != nil && !stopped {
 			run.failure = err
