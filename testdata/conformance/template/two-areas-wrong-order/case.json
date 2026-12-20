@@ -1,0 +1,28 @@
+{
+ "name": "two-areas-wrong-order",
+ "description": "The second area is written first.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": "costs",
+   "count": 1,
+   "objects": [
+    {
+     "item": "item-1",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "area": "sales",
+   "count": 1,
+   "objects": [
+    {
+     "item": "item-1",
+     "amount": 1
+    }
+   ]
+  }
+ ]
+}

@@ -11,6 +11,7 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 )
 
 const (
@@ -255,7 +256,7 @@ func (a *zipArchive) readEntries(directory zipDirectory) error {
 			continue
 		}
 		entry.name = string(name)
-		key := jsToLower(entry.name)
+		key := zipEntryKey(entry.name)
 		if _, exists := entries[key]; exists {
 			if !a.hasDuplicate {
 				a.duplicate = entry.name
@@ -271,6 +272,13 @@ func (a *zipArchive) readEntries(directory zipDirectory) error {
 	return nil
 }
 
+func zipEntryKey(name string) string {
+	if !utf8.ValidString(name) {
+		name = replaceBadUTF8(name)
+	}
+	return jsToLower(name)
+}
+
 func growBytes(buffer []byte, length int) []byte {
 	if cap(buffer) < length {
 		return make([]byte, length)
@@ -279,7 +287,7 @@ func growBytes(buffer []byte, length int) []byte {
 }
 
 func (a *zipArchive) find(name string) (zipEntry, bool) {
-	entry, found := a.entries[jsToLower(name)]
+	entry, found := a.entries[zipEntryKey(name)]
 	return entry, found
 }
 

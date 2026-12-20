@@ -1,0 +1,1 @@
+<?xml version="1.0"?><table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Sales" displayName="Sales" ref="A4:C5"><autoFilter ref="A4:C5"/><tableColumns count="3"><tableColumn id="1" name="date"/><tableColumn id="2" name="item"/><tableColumn id="3" name="qty"/></tableColumns></table>

@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "NO_AREA",
+ "message": "The template has no table named \"Nope\". The tables are: Sales."
+}

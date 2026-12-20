@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "MACROS",
+ "message": "The template has macros (.xlsm or .xltm). The library does not write macros, and removing them without notice would break buttons. Fix: save the template as .xlsx or .xltx without macros."
+}

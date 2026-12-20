@@ -1,0 +1,35 @@
+{
+ "areas": [],
+ "markers": [
+  {
+   "key": "customer",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "D2"
+  },
+  {
+   "key": "date",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "A5"
+  },
+  {
+   "key": "item",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "B5"
+  },
+  {
+   "key": "qty",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "C5"
+  },
+  {
+   "key": "price",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "D5"
+  }
+ ]
+}

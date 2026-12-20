@@ -1,0 +1,6 @@
+{
+ "stage": "write",
+ "class": "TemplateError",
+ "code": "AREA_ORDER",
+ "message": "The area \"sales\" comes before the area \"costs\", and you already wrote to the later area. Fix: fill the areas in the order of the sheets (the tab order, then from the top to the bottom of each sheet)."
+}

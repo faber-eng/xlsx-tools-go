@@ -1,0 +1,24 @@
+{
+ "name": "error-missing-value",
+ "description": "A single value has no value in createWriter.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1
+    }
+   ]
+  }
+ ]
+}

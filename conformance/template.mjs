@@ -1,0 +1,300 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { Writable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
+import { strToU8, unzipSync, zipSync } from 'fflate'
+import { openTemplate } from '@faber-eng/xlsx-tools'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = join(here, '..', 'testdata', 'conformance', 'template')
+const fixtureFolder = process.env.XLSX_TOOLS_TEMPLATE_FIXTURES ?? join(here, '..', '..', 'xlsx-tools', 'test', 'fixtures', 'template')
+
+const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
+const CT = 'application/vnd.openxmlformats-officedocument'
+const WORKSHEET = `${CT}.spreadsheetml.worksheet+xml`
+
+function rels(extra) {
+    return `<?xml version="1.0"?><Relationships xmlns="${PKG_REL}">${extra}</Relationships>`
+}
+
+function inline(reference, text, style = 0) {
+    return `<c r="${reference}" s="${style}" t="inlineStr"><is><t>${text}</t></is></c>`
+}
+
+function buildPackage({ parts, overrides = {}, mainType }) {
+    let overrideXml = `<Override PartName="/xl/workbook.xml" ContentType="${mainType ?? `${CT}.spreadsheetml.sheet.main+xml`}"/>`
+    for (const [part, type] of Object.entries(overrides)) overrideXml += `<Override PartName="/${part}" ContentType="${type}"/>`
+    const files = {
+        '[Content_Types].xml': strToU8(`<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${overrideXml}</Types>`),
+        '_rels/.rels': strToU8(`<?xml version="1.0"?><Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
+    }
+    for (const [name, text] of Object.entries(parts)) files[name] = strToU8(text)
+    return Buffer.from(zipSync(files, { mtime: 315532800000 + 86400000 }))
+}
+
+const STYLES = `<?xml version="1.0"?><styleSheet xmlns="${MAIN_NS}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="center"/></xf></cellXfs></styleSheet>`
+
+function anchor(row, id) {
+    return `<xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row + 3}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="Chart ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`
+}
+
+function fullTemplate({ mainType, sheet1Rows, extraParts = {}, extraOverrides = {} } = {}) {
+    const rows = sheet1Rows ?? `<row r="1">${inline('A1', 'Report')}</row>`
+        + `<row r="2" ht="20" customHeight="1">${inline('A2', 'Customer: {{customer}}')}${inline('C2', '{{customer}}')}</row>`
+        + `<row r="4">${inline('A4', 'Date')}${inline('B4', 'Item')}${inline('C4', 'Qty')}${inline('D4', 'Double')}</row>`
+        + `<row r="5" ht="18" customHeight="1">${inline('A5', '{{date}}', 1)}${inline('B5', '{{item}}')}${inline('C5', '{{qty}}')}<c r="D5" s="2"><f>C5*2</f></c><c r="E5"><v>7</v></c></row>`
+        + `<row r="6">${inline('A6', 'Total')}<c r="C6"><f>SUM(C5:C5)</f></c><c r="D6"><f>$C$6+C6</f></c></row>`
+    const tail = `</sheetData><mergeCells count="2"><mergeCell ref="A1:C1"/><mergeCell ref="A6:B6"/></mergeCells>`
+        + `<conditionalFormatting sqref="A5:C5"><cfRule type="expression" dxfId="0" priority="1"><formula>$C5&gt;$C$6</formula></cfRule></conditionalFormatting>`
+        + `<dataValidations count="1"><dataValidation type="whole" sqref="C5"><formula1>0</formula1></dataValidation></dataValidations>`
+        + `<drawing r:id="rId1"/><tableParts count="1"><tablePart r:id="rId2"/></tableParts></worksheet>`
+    const sheet2 = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>Data!C6*2</f></c><c r="B1"><f>SUM(Data!C5:C5)</f></c><c r="C1"><f>Data!C3</f></c></row></sheetData></worksheet>`
+    const table = `<?xml version="1.0"?><table xmlns="${MAIN_NS}" id="1" name="Sales" displayName="Sales" ref="A4:C5"><autoFilter ref="A4:C5"/><tableColumns count="3"><tableColumn id="1" name="date"/><tableColumn id="2" name="item"/><tableColumn id="3" name="qty"/></tableColumns></table>`
+    const chart = `<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:ser><c:val><c:numRef><c:f>Data!$C$5:$C$5</c:f><c:numCache><c:ptCount val="1"/><c:pt idx="0"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:ser><c:val><c:numRef><c:f>Data!$C$1:$C$3</c:f><c:numCache><c:ptCount val="1"/></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`
+    const drawing = `<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL_NS}">${anchor(0, 2)}${anchor(7, 3)}</xdr:wsDr>`
+    return buildPackage({
+        mainType,
+        overrides: {
+            'xl/worksheets/sheet1.xml': WORKSHEET,
+            'xl/worksheets/sheet2.xml': WORKSHEET,
+            'xl/styles.xml': `${CT}.spreadsheetml.styles+xml`,
+            'xl/tables/table1.xml': `${CT}.spreadsheetml.table+xml`,
+            'xl/charts/chart1.xml': `${CT}.drawingml.chart+xml`,
+            'xl/drawings/drawing1.xml': `${CT}.drawing+xml`,
+            'xl/calcChain.xml': `${CT}.spreadsheetml.calcChain+xml`,
+            ...extraOverrides
+        },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/><sheet name="Summary" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="Total">Data!$C$6</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">Data!$A$1:$C$6</definedName><definedName name="Header">Data!$A$1:$D$4</definedName></definedNames><calcPr calcId="191029"/></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${REL_NS}/styles" Target="styles.xml"/><Relationship Id="rId4" Type="${REL_NS}/calcChain" Target="calcChain.xml"/>`),
+            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><dimension ref="A1:D6"/><sheetData>` + rows + tail,
+            'xl/worksheets/sheet2.xml': sheet2,
+            'xl/worksheets/_rels/sheet1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/drawing" Target="../drawings/drawing1.xml"/><Relationship Id="rId2" Type="${REL_NS}/table" Target="../tables/table1.xml"/>`),
+            'xl/styles.xml': STYLES,
+            'xl/tables/table1.xml': table,
+            'xl/charts/chart1.xml': chart,
+            'xl/drawings/drawing1.xml': drawing,
+            'xl/drawings/_rels/drawing1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/chart" Target="../charts/chart1.xml"/>`),
+            'xl/calcChain.xml': `<?xml version="1.0"?><calcChain xmlns="${MAIN_NS}"><c r="D5" i="1"/></calcChain>`,
+            'docProps/app.xml': '<?xml version="1.0"?><Properties/>',
+            ...extraParts
+        }
+    })
+}
+
+function twoAreaTemplate() {
+    const rows = `<row r="1"><c r="A1"><f>SUM(B5:B5)+SUM(B10:B10)</f></c></row>`
+        + `<row r="2"><c r="A2"><f>HiddenTotal*2</f></c></row>`
+        + `<row r="5">${inline('A5', '{{sales.item}}')}${inline('B5', '{{sales.amount}}')}<c r="C5"><f>B5/$B$6</f></c></row>`
+        + `<row r="6">${inline('A6', 'Sales total')}<c r="B6"><f>SUM(B5:B5)</f></c></row>`
+        + `<row r="10">${inline('A10', '{{costs.item}}')}${inline('B10', '{{costs.amount}}')}</row>`
+        + `<row r="11">${inline('A11', 'Costs total')}<c r="B11"><f>SUM(B10:B10)</f></c></row>`
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="HiddenTotal" hidden="1">Data!$A$1</definedName></definedNames><calcPr calcId="191029"/></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
+        }
+    })
+}
+
+function oneSheetTemplate(rows) {
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
+        }
+    })
+}
+
+function notValidUTF8Name() {
+    const placeholder = 'xl/aXY'
+    const source = Buffer.from(zipSync({
+        '[Content_Types].xml': strToU8('<Types/>'),
+        [placeholder]: strToU8('x')
+    }, { mtime: 315532800000 + 86400000 }))
+    const wanted = Buffer.from([0x78, 0x6c, 0x2f, 0x61, 0xe2, 0x82])
+    const marker = Buffer.from(placeholder)
+    let from = 0
+    for (;;) {
+        const at = source.indexOf(marker, from)
+        if (at < 0) break
+        wanted.copy(source, at)
+        from = at + marker.length
+    }
+    return source
+}
+
+const summaryRows = `<row r="1">${inline('A1', 'Report')}</row><row r="2">${inline('A2', 'Just text')}</row>`
+
+function rowFor(key, index) {
+    if (key === 'date') return 45000 + index
+    if (key === 'qty' || key === 'amount') return index
+    if (key === 'price') return 2.5
+    return `${key}-${index}`
+}
+
+function objectsFor(keys, count) {
+    const objects = []
+    for (let index = 1; index <= count; index++) {
+        const object = {}
+        for (const key of keys) object[key] = rowFor(key, index)
+        objects.push(object)
+    }
+    return objects
+}
+
+const fixtureNames = ['basic', 'table', 'chart', 'cfdv', 'names']
+
+const scenarios = []
+
+function scenario(name, input, options) {
+    scenarios.push({ name, input, ...options })
+}
+
+for (const name of fixtureNames) {
+    const counts = name === 'basic' ? [0, 1, 3, 1000] : [0, 3]
+    for (const count of counts) {
+        scenario(`${name}-r${count}`, readFileSync(join(fixtureFolder, `${name}.xlsx`)), { fixture: name, open: {}, values: { customer: 'Acme' }, rows: { default: count }, description: `The ${name} fixture of the npm package with ${count} rows.` })
+    }
+}
+for (const count of [0, 1, 3]) {
+    scenario(`full-r${count}`, fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: { customer: 'PT Maju' }, rows: { default: count }, description: `A template with a table, a chart, merges, validations, names and a second sheet. Single values. ${count} rows.` })
+}
+for (const count of [0, 3]) {
+    scenario(`two-areas-r${count}`, twoAreaTemplate(), { open: {}, values: {}, rows: { sales: count, costs: count }, description: `Two areas on one sheet and a hidden name for a total above them. ${count} rows in each.` })
+}
+scenario('two-areas-r1000', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1000, costs: 3 }, description: 'Two areas, 1000 rows in the first.' })
+scenario('two-areas-wrong-order', twoAreaTemplate(), { open: {}, values: {}, rows: { costs: 1, sales: 1 }, description: 'The second area is written first.' })
+scenario('error-no-area', oneSheetTemplate(summaryRows), { open: {}, values: {}, rows: {}, description: 'A sheet without a key cell.' })
+scenario('error-table-not-found', fullTemplate(), { open: { area: { table: 'Nope' } }, values: {}, rows: {}, description: 'The area names a table that does not exist.' })
+scenario('error-bad-area', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1 }, unnamedWrite: true, description: 'A template with two areas gets a write without an area name.' })
+scenario('error-missing-value', fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: { default: 1 }, description: 'A single value has no value in createWriter.' })
+scenario('error-unknown-keys', fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: { customer: 'x' }, rows: { default: 1 }, extraKey: 'bogus', description: 'An object has no key that the area has.' })
+scenario('error-active-content', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/oleObject" Target="https://example.com/a.xlsx" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'A chart with an external link.' })
+scenario('error-macros', fullTemplate({ mainType: `${CT}.spreadsheetml.sheet.macroEnabled.main+xml` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'A macro-enabled main part.' })
+scenario('error-value-before-formula', fullTemplate({ sheet1Rows: `<row r="4">${inline('A4', 'Date')}</row><row r="5">${inline('A5', '{{date}}')}<c r="D5"><v>1</v><f>C5*2</f></c></row>` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: { default: 1 }, description: 'A cell has a value before its formula.' })
+scenario('error-name-not-valid-utf8', notValidUTF8Name(), { open: {}, values: {}, rows: {}, description: 'A zip entry name that is not valid UTF-8.' })
+
+function collect() {
+    const chunks = []
+    const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(Buffer.from(chunk)); callback() } })
+    return { stream, buffer: () => Buffer.concat(chunks) }
+}
+
+function describeError(error, stage) {
+    return { stage, class: error?.constructor?.name ?? 'Error', code: error?.code ?? null, message: String(error?.message ?? error) }
+}
+
+function listEntries(buffer) {
+    let end = buffer.length - 22
+    while (end >= 0 && buffer.readUInt32LE(end) !== 0x06054b50) end--
+    const count = buffer.readUInt16LE(end + 10)
+    let offset = buffer.readUInt32LE(end + 16)
+    const entries = []
+    for (let index = 0; index < count; index++) {
+        const method = buffer.readUInt16LE(offset + 10)
+        const crc = buffer.readUInt32LE(offset + 16)
+        const compressedSize = buffer.readUInt32LE(offset + 20)
+        const size = buffer.readUInt32LE(offset + 24)
+        const nameLength = buffer.readUInt16LE(offset + 28)
+        const extraLength = buffer.readUInt16LE(offset + 30)
+        const commentLength = buffer.readUInt16LE(offset + 32)
+        const headerOffset = buffer.readUInt32LE(offset + 42)
+        const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength)
+        const dataStart = headerOffset + 30 + buffer.readUInt16LE(headerOffset + 26) + buffer.readUInt16LE(headerOffset + 28)
+        const sha256 = createHash('sha256').update(buffer.subarray(dataStart, dataStart + compressedSize)).digest('hex')
+        entries.push({ name, method, crc32: crc, compressedSize, size, compressedSha256: sha256 })
+        offset += 46 + nameLength + extraLength + commentLength
+    }
+    return entries
+}
+
+function writeJSON(path, value) {
+    writeFileSync(path, JSON.stringify(value, null, 1) + '\n')
+}
+
+async function run(item) {
+    const folder = join(root, item.name)
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'input.xlsx'), item.input)
+    const caseInfo = { name: item.name, description: item.description, open: item.open, values: item.values, writes: [] }
+    let template
+    let outcome
+    try {
+        template = await openTemplate(item.input, item.open)
+    } catch (error) {
+        writeJSON(join(folder, 'case.json'), caseInfo)
+        writeJSON(join(folder, 'error.json'), describeError(error, 'open'))
+        return
+    }
+    const areas = template.areas
+    const markers = template.markers
+    const keysByName = new Map()
+    for (const area of areas) keysByName.set(area.name, area.keys)
+    if (areas.length === 0) {
+        const byArea = new Map()
+        for (const marker of markers) {
+            if (marker.area === null) continue
+            const key = marker.key.slice(marker.area.length + 1)
+            if (!byArea.has(marker.area)) byArea.set(marker.area, [])
+            byArea.get(marker.area).push(key)
+        }
+        for (const [name, keys] of byArea) keysByName.set(name, keys)
+    }
+    const names = Object.keys(item.rows)
+    for (const name of names) {
+        const keys = keysByName.get(name) ?? keysByName.values().next().value ?? []
+        const objects = objectsFor(keys, item.rows[name])
+        if (item.extraKey !== undefined && objects.length > 0) objects[0] = { [item.extraKey]: 1 }
+        const unnamed = name === 'default' && areas.length <= 1 || item.unnamedWrite === true
+        caseInfo.writes.push({ area: unnamed ? null : name, count: item.rows[name], objects })
+    }
+    writeJSON(join(folder, 'case.json'), caseInfo)
+    const sink = collect()
+    let writer
+    try {
+        writer = template.createWriter(sink.stream, { values: item.values })
+    } catch (error) {
+        writeJSON(join(folder, 'error.json'), describeError(error, 'createWriter'))
+        writeJSON(join(folder, 'open.json'), { areas, markers })
+        await template.close()
+        return
+    }
+    try {
+        for (const write of caseInfo.writes) {
+            if (write.area === null) await writer.writeObjects(write.objects)
+            else await writer.area(write.area).writeObjects(write.objects)
+        }
+        outcome = await writer.end()
+    } catch (error) {
+        writeJSON(join(folder, 'error.json'), describeError(error, 'write'))
+        writeJSON(join(folder, 'open.json'), { areas, markers })
+        try { await writer.abort() } catch { }
+        await template.close()
+        return
+    }
+    await template.close()
+    const output = sink.buffer()
+    writeJSON(join(folder, 'open.json'), { areas, markers })
+    writeJSON(join(folder, 'result.json'), outcome)
+    writeJSON(join(folder, 'entries.json'), listEntries(output))
+    const parts = unzipSync(output)
+    for (const [name, bytes] of Object.entries(parts)) {
+        if (name.endsWith('/')) continue
+        const target = join(folder, 'parts', name)
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, bytes)
+    }
+}
+
+rmSync(root, { recursive: true, force: true })
+mkdirSync(root, { recursive: true })
+for (const item of scenarios) await run(item)
+console.log(`template: ${scenarios.length} cases`)

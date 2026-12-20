@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "Cell D5 on the sheet \"Data\" has its value before its formula. Excel writes the formula first. Save the template again in Excel."
+}

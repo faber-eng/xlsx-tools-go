@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_ZIP",
+ "message": "The zip entry name \"xl/a�\" is not valid UTF-8. Save the file again in Excel."
+}

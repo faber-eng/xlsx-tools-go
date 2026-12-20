@@ -11,10 +11,11 @@
     "generate:image-header": "node image-header.mjs",
     "generate:chart-range": "node chart-range.mjs",
     "generate:formulas": "node formulas.mjs",
-    "generate:decoders": "node decoders.mjs"
+    "generate:decoders": "node decoders.mjs",
+    "generate:template": "node template.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.27.0",
+    "@faber-eng/xlsx-tools": "0.28.0",
     "fflate": "^0.8.2"
   }
 }

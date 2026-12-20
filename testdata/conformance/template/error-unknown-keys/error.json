@@ -1,0 +1,6 @@
+{
+ "stage": "write",
+ "class": "TemplateError",
+ "code": "UNKNOWN_KEYS",
+ "message": "The object has the keys bogus, and none of them is a key of the area \"default\". The keys of the area are date, item, qty. Fix: use the key names of the area."
+}

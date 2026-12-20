@@ -1,0 +1,18 @@
+{
+ "name": "error-bad-area",
+ "description": "A template with two areas gets a write without an area name.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "item": "item-1",
+     "amount": 1
+    }
+   ]
+  }
+ ]
+}

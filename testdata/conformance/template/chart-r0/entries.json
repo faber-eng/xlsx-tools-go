@@ -1,0 +1,162 @@
+[
+ {
+  "name": "_rels/.rels",
+  "method": 8,
+  "crc32": 590370229,
+  "compressedSize": 244,
+  "size": 588,
+  "compressedSha256": "3e4f9cfb1e1af1f288d732cc14042a178543412934e2473256842dbde2ed6777"
+ },
+ {
+  "name": "xl/theme/theme1.xml",
+  "method": 8,
+  "crc32": 3188725697,
+  "compressedSize": 1870,
+  "size": 8390,
+  "compressedSha256": "a43872e1502ed0da58775819d0e50ec0433d001c72dd3e65c2acbe1879ac5eff"
+ },
+ {
+  "name": "xl/sharedStrings.xml",
+  "method": 8,
+  "crc32": 1976138454,
+  "compressedSize": 244,
+  "size": 488,
+  "compressedSha256": "9ed4e4283d3ba499a1e5b976cac2fa79fa5e8ab9dbd8328183604b910392be2a"
+ },
+ {
+  "name": "xl/drawings/drawing2.xml",
+  "method": 8,
+  "crc32": 3198236630,
+  "compressedSize": 551,
+  "size": 1232,
+  "compressedSha256": "a46c939b201b1f5c01690b3a9c67b38dc0fea6bdfc045f6576ce517ab631e683"
+ },
+ {
+  "name": "xl/worksheets/_rels/sheet1.xml.rels",
+  "method": 8,
+  "crc32": 1017818901,
+  "compressedSize": 189,
+  "size": 299,
+  "compressedSha256": "ac9dc34dd2bf4a209dfd6fb69c33162bdb1efdfba1d7748a8bec88ecb32c808a"
+ },
+ {
+  "name": "xl/worksheets/_rels/sheet2.xml.rels",
+  "method": 8,
+  "crc32": 1689519677,
+  "compressedSize": 189,
+  "size": 299,
+  "compressedSha256": "d23adf5f9ca8cdae0231612f5596d698bd1211f2826aca427ec2e9643b4f4ec1"
+ },
+ {
+  "name": "xl/drawings/_rels/drawing1.xml.rels",
+  "method": 8,
+  "crc32": 1067512193,
+  "compressedSize": 196,
+  "size": 429,
+  "compressedSha256": "a12c18ea0ce7d7b409120bbb4bb52566be2531e4afe8b68f019cb90d5bbc10de"
+ },
+ {
+  "name": "xl/drawings/_rels/drawing2.xml.rels",
+  "method": 8,
+  "crc32": 114264065,
+  "compressedSize": 187,
+  "size": 293,
+  "compressedSha256": "8533ac2320aa16ce688841f6d0d1973fdb97099f84c4aac05c363c558fb5db5d"
+ },
+ {
+  "name": "docProps/core.xml",
+  "method": 8,
+  "crc32": 480252951,
+  "compressedSize": 326,
+  "size": 627,
+  "compressedSha256": "2897562221ce019ed3123138dd32da4453031a1f1d6862921d8b8a83a27c7e70"
+ },
+ {
+  "name": "docProps/app.xml",
+  "method": 8,
+  "crc32": 768001548,
+  "compressedSize": 403,
+  "size": 817,
+  "compressedSha256": "f28e220421ad41690b7994d37ed9e577e8aa59b97cf48d3e141734a83e6f3019"
+ },
+ {
+  "name": "xl/worksheets/sheet1.xml",
+  "method": 8,
+  "crc32": 3380483685,
+  "compressedSize": 723,
+  "size": 1655,
+  "compressedSha256": "3242746d29b30270a33945567dbde40670a758559439d5fa5e0bca815cdd6fa6"
+ },
+ {
+  "name": "[Content_Types].xml",
+  "method": 8,
+  "crc32": 3781129205,
+  "compressedSize": 392,
+  "size": 1916,
+  "compressedSha256": "8db6d294d82f421456f44d7451334fb00fe5fadfc1e1fcd9ba20c588a2d5d2b4"
+ },
+ {
+  "name": "xl/_rels/workbook.xml.rels",
+  "method": 8,
+  "crc32": 1638312266,
+  "compressedSize": 248,
+  "size": 839,
+  "compressedSha256": "928ab71b71442dac1debd462c88fe23e0928de7be4680fc7ee6bca457b3027a8"
+ },
+ {
+  "name": "xl/workbook.xml",
+  "method": 8,
+  "crc32": 4154534410,
+  "compressedSize": 798,
+  "size": 1847,
+  "compressedSha256": "2ffb4d1cf8a99b0f0f86c0d05e7da6939d37b456db9d12f6ecb3df33be6ebfaa"
+ },
+ {
+  "name": "xl/styles.xml",
+  "method": 8,
+  "crc32": 4057379377,
+  "compressedSize": 841,
+  "size": 2381,
+  "compressedSha256": "14d7a44aeee3398295ffb61f9443a5bbd825078564a043bb4016cd20a2e3dbcb"
+ },
+ {
+  "name": "xl/worksheets/sheet2.xml",
+  "method": 8,
+  "crc32": 4026865768,
+  "compressedSize": 556,
+  "size": 1209,
+  "compressedSha256": "d3907eb5c308b6b4aff3a53b1a1a2a7609cacb011a2014510702b18659279cda"
+ },
+ {
+  "name": "xl/drawings/drawing1.xml",
+  "method": 8,
+  "crc32": 839801847,
+  "compressedSize": 625,
+  "size": 2235,
+  "compressedSha256": "52dddc0043f660c331776ea6b5c38b110bd212445bb6d9fa6c89b339ec133f01"
+ },
+ {
+  "name": "xl/charts/chart1.xml",
+  "method": 8,
+  "crc32": 3383341248,
+  "compressedSize": 1084,
+  "size": 2820,
+  "compressedSha256": "7af21f54ce2df5e40ee653a9b1eb6741afc79fdbb39e16ce9f74ab47f40256d8"
+ },
+ {
+  "name": "xl/charts/chart2.xml",
+  "method": 8,
+  "crc32": 2892349917,
+  "compressedSize": 1103,
+  "size": 2901,
+  "compressedSha256": "395778716e37cc646c88c1b77c6efdf3eb056c6078ce84dd653c224e79ee133e"
+ },
+ {
+  "name": "xl/charts/chart3.xml",
+  "method": 8,
+  "crc32": 3328220437,
+  "compressedSize": 1074,
+  "size": 2829,
+  "compressedSha256": "4fffa127ff3c81ded5974c38fc2cc2c350446cc579c5e8aa8002c93250b6442f"
+ }
+]

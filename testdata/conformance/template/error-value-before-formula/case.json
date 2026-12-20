@@ -1,0 +1,12 @@
+{
+ "name": "error-value-before-formula",
+ "description": "A cell has a value before its formula.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

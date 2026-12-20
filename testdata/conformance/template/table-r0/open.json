@@ -1,0 +1,22 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Sales Data",
+   "row": 2,
+   "firstColumn": 4,
+   "lastColumn": 4,
+   "keys": [
+    "customer"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "customer",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "D2"
+  }
+ ]
+}

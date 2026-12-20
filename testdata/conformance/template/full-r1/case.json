@@ -1,0 +1,26 @@
+{
+ "name": "full-r1",
+ "description": "A template with a table, a chart, merges, validations, names and a second sheet. Single values. 1 rows.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {
+  "customer": "PT Maju"
+ },
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1
+    }
+   ]
+  }
+ ]
+}

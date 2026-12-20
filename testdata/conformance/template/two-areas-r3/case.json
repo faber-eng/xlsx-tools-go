@@ -1,0 +1,44 @@
+{
+ "name": "two-areas-r3",
+ "description": "Two areas on one sheet and a hidden name for a total above them. 3 rows in each.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": "sales",
+   "count": 3,
+   "objects": [
+    {
+     "item": "item-1",
+     "amount": 1
+    },
+    {
+     "item": "item-2",
+     "amount": 2
+    },
+    {
+     "item": "item-3",
+     "amount": 3
+    }
+   ]
+  },
+  {
+   "area": "costs",
+   "count": 3,
+   "objects": [
+    {
+     "item": "item-1",
+     "amount": 1
+    },
+    {
+     "item": "item-2",
+     "amount": 2
+    },
+    {
+     "item": "item-3",
+     "amount": 3
+    }
+   ]
+  }
+ ]
+}

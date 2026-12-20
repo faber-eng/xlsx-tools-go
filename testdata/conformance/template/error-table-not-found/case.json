@@ -1,0 +1,11 @@
+{
+ "name": "error-table-not-found",
+ "description": "The area names a table that does not exist.",
+ "open": {
+  "area": {
+   "table": "Nope"
+  }
+ },
+ "values": {},
+ "writes": []
+}

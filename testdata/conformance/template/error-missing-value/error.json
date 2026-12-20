@@ -1,0 +1,6 @@
+{
+ "stage": "createWriter",
+ "class": "TemplateError",
+ "code": "MISSING_VALUE",
+ "message": "The template has a {{customer}} cell outside the area, and createWriter got no value for it. Fix: pass { values: { customer: ... } } to createWriter, or remove the cell from the template."
+}
