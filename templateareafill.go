@@ -150,7 +150,10 @@ func (f *areaFill) skipRows(count int) error {
 func (f *areaFill) addMerge(firstRow, firstColumn, lastRow, lastColumn int) error {
 	base := f.plan.row - 1 + f.rowOffset
 	columnBase := f.plan.firstColumn - 1
-	return f.merges.add(base+firstRow, columnBase+firstColumn, base+lastRow, columnBase+lastColumn)
+	if err := f.merges.add(base+firstRow, columnBase+firstColumn, base+lastRow, columnBase+lastColumn); err != nil {
+		return err
+	}
+	return f.owner.checkMerges(f.plan.sheetIndex)
 }
 
 func (f *areaFill) emit(index int, cells []gridCell) error {

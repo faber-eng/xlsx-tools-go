@@ -24,9 +24,18 @@ const (
 )
 
 var (
-	errMaxUnitsNotPositive = errors.New("transformContent needs maxUnits above 0")
-	errOnlyInsertOnEndTag  = errors.New("Only insertBefore and insertAfter work on an end tag")
-	errOneContentEdit      = errors.New("An element can have only one of replaceContent, transformContent and drop")
+	errPauseWithInsertBefore = errors.New("A pause cannot go with insertBefore on the same tag. A pause takes only attribute edits and drop")
+	errPauseWithInsertAfter  = errors.New("A pause cannot go with insertAfter on the same tag. A pause takes only attribute edits and drop")
+	errPauseWithContentEdit  = errors.New("A pause cannot go with replaceContent or transformContent on the same tag. A pause takes only attribute edits and drop")
+	errPauseWithHeldEdit     = errors.New("A pause cannot go with holdForChild, keepHeld, dropHeld or removeHeldAttribute on the same tag. A pause takes only attribute edits and drop")
+)
+
+var (
+	errMaxUnitsNotPositive  = errors.New("transformContent needs maxUnits above 0")
+	errOnlyInsertOnEndTag   = errors.New("Only insertBefore and insertAfter work on an end tag")
+	errOneContentEdit       = errors.New("An element can have only one of replaceContent, transformContent and drop")
+	errPauseAfterDeferred   = errors.New("pauseAfterTag cannot run after an attribute edit of a self-closing tag. Use pauseBefore, or put the pause on its end tag")
+	errPauseBeforeAtEndEdit = errors.New("pauseBefore cannot run on the end tag of an element with replaced or transformed content")
 )
 
 type xmlRewriteHandler struct {
@@ -106,6 +115,23 @@ func (e *xmlTagEdit) pauseBefore(callback func(output io.Writer) error) {
 	e.pause = callback
 }
 
+func (e *xmlTagEdit) pauseConflict() error {
+	if e.pause == nil && e.pauseAfter == nil {
+		return nil
+	}
+	switch {
+	case len(e.before) > 0:
+		return errPauseWithInsertBefore
+	case len(e.after) > 0:
+		return errPauseWithInsertAfter
+	case e.mode == rewriteModeReplace || e.mode == rewriteModeTransform:
+		return errPauseWithContentEdit
+	case e.holdChild || e.keepHolding || e.dropHeldText || len(e.heldRemovals) > 0:
+		return errPauseWithHeldEdit
+	}
+	return nil
+}
+
 func (e *xmlTagEdit) pauseAfterTag(callback func(output io.Writer) error) {
 	e.pauseAfter = callback
 }
@@ -137,6 +163,18 @@ func (e *xmlTagEdit) setAttribute(name, value string, prefixed bool) {
 	}
 	e.names = append(e.names, name)
 	e.values = append(e.values, value)
+	e.present = append(e.present, true)
+	e.prefixedFirst = append(e.prefixedFirst, prefixed)
+}
+
+func (e *xmlTagEdit) setAttributeBytes(name string, value []byte, prefixed bool) {
+	if !e.isOpen {
+		e.fail(errOnlyInsertOnEndTag)
+		return
+	}
+	text := string(value)
+	e.names = append(e.names, name)
+	e.values = append(e.values, text)
 	e.present = append(e.present, true)
 	e.prefixedFirst = append(e.prefixedFirst, prefixed)
 }
@@ -652,11 +690,18 @@ func (r *xmlRewriter) onOpen(name []byte, attributes *xmlAttributes) error {
 	if err := r.openCore(name, attributes); err != nil {
 		return err
 	}
-	if r.edit.pauseAfter != nil && !r.hasHeld {
-		r.copyTo(r.scanner.finish)
-		return r.runPauseFunc(r.edit.pauseAfter)
+	return r.afterTagPause()
+}
+
+func (r *xmlRewriter) afterTagPause() error {
+	if r.edit.pauseAfter == nil {
+		return nil
 	}
-	return nil
+	if r.hasDeferred {
+		return errPauseAfterDeferred
+	}
+	r.copyTo(r.scanner.finish)
+	return r.runPauseFunc(r.edit.pauseAfter)
 }
 
 func (r *xmlRewriter) openCore(name []byte, attributes *xmlAttributes) error {
@@ -679,6 +724,9 @@ func (r *xmlRewriter) openCore(name []byte, attributes *xmlAttributes) error {
 	if err := r.afterHandler(); err != nil {
 		return err
 	}
+	if err := edit.pauseConflict(); err != nil {
+		return err
+	}
 	if edit.dropHeldText && r.hasHeld {
 		r.skipTo(r.scanner.start)
 		r.heldUnits = 0
@@ -695,12 +743,6 @@ func (r *xmlRewriter) openCore(name []byte, attributes *xmlAttributes) error {
 		if err := r.runPause(edit); err != nil {
 			return err
 		}
-		if edit.mode == rewriteModeDrop {
-			r.skipTo(tokenEnd)
-			r.dropDepth = 1
-			r.mode = rewriteModeDrop
-		}
-		return r.err
 	}
 	tagStart := int(tokenStart - r.windowStart)
 	tagEnd := int(tokenEnd - r.windowStart)
@@ -811,11 +853,7 @@ func (r *xmlRewriter) onClose(name []byte) error {
 	if err := r.closeCore(name); err != nil {
 		return err
 	}
-	if r.edit.pauseAfter != nil && !r.hasHeld {
-		r.copyTo(r.scanner.finish)
-		return r.runPauseFunc(r.edit.pauseAfter)
-	}
-	return nil
+	return r.afterTagPause()
 }
 
 func (r *xmlRewriter) closeCore(name []byte) error {
@@ -839,6 +877,9 @@ func (r *xmlRewriter) closeCore(name []byte) error {
 		}
 	}
 	if err := r.afterHandler(); err != nil {
+		return err
+	}
+	if err := edit.pauseConflict(); err != nil {
 		return err
 	}
 	if err := r.flushHeld(); err != nil {
@@ -928,6 +969,12 @@ func (r *xmlRewriter) endDrop(name []byte) error {
 	}
 	if err := r.afterHandler(); err != nil {
 		return err
+	}
+	if err := edit.pauseConflict(); err != nil {
+		return err
+	}
+	if edit.pause != nil {
+		return errPauseBeforeAtEndEdit
 	}
 	if r.selfClosing {
 		r.emit(edit.before)

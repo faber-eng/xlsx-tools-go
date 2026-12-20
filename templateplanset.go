@@ -200,6 +200,7 @@ func (s *planSet) build() ([]sheetPlans, error) {
 type moveOptions struct {
 	owner           int
 	where           string
+	whereText       func() string
 	inside          int
 	template        bool
 	rule            bool
@@ -257,14 +258,21 @@ func (s *planSet) move(text string, options moveOptions) (string, error) {
 			return "", namerFailure
 		}
 		if threeD {
-			return "", refuseThreeD(options.where)
+			return "", refuseThreeD(options.at())
 		}
 		if tooLong {
-			return "", readError(CodeLimit, fmt.Sprintf("The formula in %s is longer than %d characters after the rows moved", options.where, maxFormulaChars))
+			return "", readError(CodeLimit, fmt.Sprintf("The formula in %s is longer than %d characters after the rows moved", options.at(), maxFormulaChars))
 		}
 		result = moved
 	}
 	return result, nil
+}
+
+func (o moveOptions) at() string {
+	if o.whereText != nil {
+		return o.whereText()
+	}
+	return o.where
 }
 
 func (s *planSet) namerFor(high *rowInsertPlan, options moveOptions, failure *error) *referenceNamer {
@@ -274,7 +282,6 @@ func (s *planSet) namerFor(high *rowInsertPlan, options moveOptions, failure *er
 	if hasOwner {
 		ownerText = quoteSheetName(s.sheets[options.owner].name)
 	}
-	where := options.where
 	return &referenceNamer{
 		high: high,
 		name: func(sheetText string, hasSheet bool, absolute string, rowRelative, anyRelative bool) string {
@@ -286,14 +293,14 @@ func (s *planSet) namerFor(high *rowInsertPlan, options moveOptions, failure *er
 					"The %s has a relative reference to an area on a later sheet (%s). "+
 						"Excel moves a relative reference of a rule or a validation for each cell of its range, but the library can write only one hidden name for it, because it writes the sheets in order and does not yet know the number of rows of that area. "+
 						"Fix: use an absolute reference, for example %s, or put the area on an earlier sheet than the rule.",
-					where, strings.ReplaceAll(absolute, "$", ""), absolute))
+					options.at(), strings.ReplaceAll(absolute, "$", ""), absolute))
 				return ""
 			}
 			if options.template && rowRelative {
 				*failure = templateError(TemplateUnsupportedFeature, fmt.Sprintf(
 					"The %s is in the area row and has a relative reference to a row below the area (%s). "+
 						"The library writes the new rows before it knows how many there are, so each new row would need its own hidden name. Fix: use an absolute reference, for example %s.",
-					where, strings.ReplaceAll(absolute, "$", ""), absolute))
+					options.at(), strings.ReplaceAll(absolute, "$", ""), absolute))
 				return ""
 			}
 			reference := absolute

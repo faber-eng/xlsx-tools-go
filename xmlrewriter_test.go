@@ -1131,3 +1131,258 @@ func TestRewriterPauseAfterTagWritesAfterTheTag(t *testing.T) {
 		t.Fatalf("got %s, want %s", output.String(), want)
 	}
 }
+
+var pauseSizes = []int{1, 2, 3, 7, 1 << 20}
+
+func pauseWriter(text string) func(output io.Writer) error {
+	return func(output io.Writer) error {
+		_, err := io.WriteString(output, text)
+		return err
+	}
+}
+
+func pauseHandler(onOpen, onClose func(name string, edit *xmlTagEdit)) *xmlRewriteHandler {
+	return &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if onOpen != nil {
+				onOpen(string(name), edit)
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if onClose != nil {
+				onClose(string(name), edit)
+			}
+			return nil
+		},
+	}
+}
+
+func TestPauseAfterTagGivesTheRightOutputOrANamedErrorForEveryCombination(t *testing.T) {
+	pause := pauseWriter("[x]")
+	atA := func(action func(edit *xmlTagEdit)) func(name string, edit *xmlTagEdit) {
+		return func(name string, edit *xmlTagEdit) {
+			if name == "a" {
+				action(edit)
+				edit.pauseAfterTag(pause)
+			}
+		}
+	}
+	atB := func(action func(edit *xmlTagEdit)) func(name string, edit *xmlTagEdit) {
+		return func(name string, edit *xmlTagEdit) {
+			if name == "b" {
+				action(edit)
+				edit.pauseAfterTag(pause)
+			}
+		}
+	}
+	nothing := func(*xmlTagEdit) {}
+	replaceInB := func(name string, edit *xmlTagEdit) {
+		if name == "b" {
+			edit.replaceContent("n")
+		}
+	}
+	dropB := func(name string, edit *xmlTagEdit) {
+		if name == "b" {
+			edit.drop()
+		}
+	}
+	cases := []struct {
+		name    string
+		xml     string
+		onOpen  func(name string, edit *xmlTagEdit)
+		onClose func(name string, edit *xmlTagEdit)
+		want    string
+		failure error
+	}{
+		{name: "self-closing plain", xml: `<r><a/></r>`, onOpen: atA(nothing), want: `<r><a/>[x]</r>`},
+		{name: "self-closing set", xml: `<r><a/></r>`, onOpen: atA(func(e *xmlTagEdit) { e.setAttribute("k", "1", false) }), failure: errPauseAfterDeferred},
+		{name: "self-closing before", xml: `<r><a/></r>`, onOpen: atA(func(e *xmlTagEdit) { e.insertBefore("<i/>") }), failure: errPauseWithInsertBefore},
+		{name: "self-closing after", xml: `<r><a/></r>`, onOpen: atA(func(e *xmlTagEdit) { e.insertAfter("<i/>") }), failure: errPauseWithInsertAfter},
+		{name: "open set", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.setAttribute("k", "1", false) }), want: `<r><a k="1">[x]t</a></r>`},
+		{name: "open before", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.insertBefore("<i/>") }), failure: errPauseWithInsertBefore},
+		{name: "open after", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.insertAfter("<i/>") }), failure: errPauseWithInsertAfter},
+		{name: "open drop", xml: `<r><a>t<c/></a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.drop() }), want: `<r>[x]</r>`},
+		{name: "self-closing drop", xml: `<r><a/></r>`, onOpen: atA(func(e *xmlTagEdit) { e.drop() }), want: `<r>[x]</r>`},
+		{name: "open replace", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.replaceContent("n") }), failure: errPauseWithContentEdit},
+		{name: "self-closing replace", xml: `<r><a/></r>`, onOpen: atA(func(e *xmlTagEdit) { e.replaceContent("n") }), failure: errPauseWithContentEdit},
+		{name: "open held", xml: `<r><a>t<b/></a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.holdForChild() }), failure: errPauseWithHeldEdit},
+		{name: "open drop held", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.dropHeld() }), failure: errPauseWithHeldEdit},
+		{name: "open remove held attribute", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.removeHeldAttribute("t") }), failure: errPauseWithHeldEdit},
+		{name: "open keep held", xml: `<r><a>t</a></r>`, onOpen: atA(func(e *xmlTagEdit) { e.keepHeld() }), failure: errPauseWithHeldEdit},
+		{
+			name: "child open while held and kept", xml: `<r><a><b/></a></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) {
+				if name == "a" {
+					edit.holdForChild()
+				}
+				if name == "b" {
+					edit.keepHeld()
+					edit.pauseAfterTag(pause)
+				}
+			},
+			failure: errPauseWithHeldEdit,
+		},
+		{
+			name: "child open while held and released", xml: `<r><a t="1"><b/></a></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) {
+				if name == "a" {
+					edit.holdForChild()
+				}
+				if name == "b" {
+					edit.removeHeldAttribute("t")
+					edit.pauseAfterTag(pause)
+				}
+			},
+			failure: errPauseWithHeldEdit,
+		},
+		{
+			name: "close while held and kept", xml: `<r><a><b></b></a></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) {
+				if name == "a" {
+					edit.holdForChild()
+				}
+				if name == "b" {
+					edit.keepHeld()
+				}
+			},
+			onClose: func(name string, edit *xmlTagEdit) {
+				if name == "b" {
+					edit.keepHeld()
+					edit.pauseAfterTag(pause)
+				}
+			},
+			failure: errPauseWithHeldEdit,
+		},
+		{name: "close plain", xml: `<r><b>t</b></r>`, onClose: atB(nothing), want: `<r><b>t</b>[x]</r>`},
+		{name: "close self-closing", xml: `<r><b/></r>`, onClose: atB(nothing), want: `<r><b/>[x]</r>`},
+		{name: "close self-closing edited at open", xml: `<r><b/></r>`, onOpen: atB(func(e *xmlTagEdit) { e.setAttribute("k", "1", false) }), failure: errPauseAfterDeferred},
+		{
+			name: "close self-closing edited at open and paused at close", xml: `<r><b/></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) {
+				if name == "b" {
+					edit.setAttribute("k", "1", false)
+				}
+			},
+			onClose: atB(nothing),
+			want:    `<r><b k="1"/>[x]</r>`,
+		},
+		{name: "close insert before", xml: `<r><b>t</b></r>`, onClose: atB(func(e *xmlTagEdit) { e.insertBefore("<i/>") }), failure: errPauseWithInsertBefore},
+		{name: "close insert after", xml: `<r><b>t</b></r>`, onClose: atB(func(e *xmlTagEdit) { e.insertAfter("<i/>") }), failure: errPauseWithInsertAfter},
+		{
+			name: "self-closing set and pause at open, insertBefore at close", xml: `<r><b/></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) {
+				if name == "b" {
+					edit.setAttribute("k", "1", false)
+					edit.pauseBefore(pause)
+				}
+			},
+			onClose: func(name string, edit *xmlTagEdit) {
+				if name == "b" {
+					edit.insertBefore("<i/>")
+				}
+			},
+			want: `<r>[x]<b k="1"><i/></b></r>`,
+		},
+		{
+			name: "close of replaced content", xml: `<r><b>t</b></r>`,
+			onOpen:  func(name string, edit *xmlTagEdit) { replaceInB(name, edit) },
+			onClose: atB(nothing),
+			want:    `<r><b>n</b>[x]</r>`,
+		},
+		{
+			name: "close of replaced self-closing", xml: `<r><b/></r>`,
+			onOpen:  func(name string, edit *xmlTagEdit) { replaceInB(name, edit) },
+			onClose: atB(nothing),
+			want:    `<r><b>n</b>[x]</r>`,
+		},
+		{
+			name: "close of dropped element", xml: `<r><b>t</b></r>`,
+			onOpen:  func(name string, edit *xmlTagEdit) { dropB(name, edit) },
+			onClose: atB(nothing),
+			want:    `<r></r>`,
+		},
+		{
+			name: "pauseBefore at the close of replaced content", xml: `<r><b>t</b></r>`,
+			onOpen: func(name string, edit *xmlTagEdit) { replaceInB(name, edit) },
+			onClose: func(name string, edit *xmlTagEdit) {
+				edit.pauseBefore(pause)
+			},
+			failure: errPauseBeforeAtEndEdit,
+		},
+	}
+	for _, test := range cases {
+		for _, size := range pauseSizes {
+			var output bytes.Buffer
+			handler := pauseHandler(test.onOpen, test.onClose)
+			err := runRewriteWith(test.xml, handler, size, &output)
+			if test.failure != nil {
+				if !errors.Is(err, test.failure) {
+					t.Fatalf("%s size %d: got %v, want %v", test.name, size, err, test.failure)
+				}
+				continue
+			}
+			if err != nil || output.String() != test.want {
+				t.Fatalf("%s size %d: got %q (%v), want %q", test.name, size, output.String(), err, test.want)
+			}
+		}
+	}
+}
+
+func TestPauseBeforeKeepsTheOtherEditsOfTheSameTagAndRefusesContentEdits(t *testing.T) {
+	pause := pauseWriter("[x]")
+	cases := []struct {
+		name    string
+		xml     string
+		edit    func(edit *xmlTagEdit)
+		want    string
+		failure error
+	}{
+		{name: "set", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.setAttribute("k", "1", false) }, want: `<r>[x]<a k="1">t</a></r>`},
+		{name: "set on self-closing", xml: `<r><a/></r>`, edit: func(e *xmlTagEdit) { e.setAttribute("k", "1", false) }, want: `<r>[x]<a k="1"/></r>`},
+		{name: "before", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.insertBefore("<i/>") }, failure: errPauseWithInsertBefore},
+		{name: "after", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.insertAfter("<i/>") }, failure: errPauseWithInsertAfter},
+		{name: "hold", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.holdForChild() }, failure: errPauseWithHeldEdit},
+		{name: "keep held", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.keepHeld() }, failure: errPauseWithHeldEdit},
+		{name: "drop held", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.dropHeld() }, failure: errPauseWithHeldEdit},
+		{name: "remove held attribute", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.removeHeldAttribute("t") }, failure: errPauseWithHeldEdit},
+		{name: "remove", xml: `<r><a k="1">t</a></r>`, edit: func(e *xmlTagEdit) { e.removeAttribute("k", false) }, want: `<r>[x]<a>t</a></r>`},
+		{name: "drop", xml: `<r><a k="1">t</a></r>`, edit: func(e *xmlTagEdit) { e.drop() }, want: `<r>[x]</r>`},
+		{name: "replace", xml: `<r><a>t</a></r>`, edit: func(e *xmlTagEdit) { e.replaceContent("n") }, failure: errPauseWithContentEdit},
+		{
+			name: "transform", xml: `<r><a>t</a></r>`,
+			edit:    func(e *xmlTagEdit) { e.transformContent(func(text string) (string, error) { return text, nil }, 10) },
+			failure: errPauseWithContentEdit,
+		},
+	}
+	for _, test := range cases {
+		handler := pauseHandler(func(name string, edit *xmlTagEdit) {
+			if name == "a" {
+				test.edit(edit)
+				edit.pauseBefore(pause)
+			}
+		}, nil)
+		for _, size := range pauseSizes {
+			var output bytes.Buffer
+			err := runRewriteWith(test.xml, handler, size, &output)
+			if test.failure != nil {
+				if !errors.Is(err, test.failure) {
+					t.Fatalf("%s size %d: %v", test.name, size, err)
+				}
+				continue
+			}
+			if err != nil || output.String() != test.want {
+				t.Fatalf("%s size %d: got %q (%v), want %q", test.name, size, output.String(), err, test.want)
+			}
+		}
+	}
+	handler := pauseHandler(nil, func(name string, edit *xmlTagEdit) {
+		if name == "a" {
+			edit.insertBefore("<i/>")
+			edit.pauseBefore(pause)
+		}
+	})
+	if err := rewriteFailure(`<r><a>t</a></r>`, handler); !errors.Is(err, errPauseWithInsertBefore) {
+		t.Fatal(err)
+	}
+}

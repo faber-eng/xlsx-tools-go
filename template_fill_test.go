@@ -566,3 +566,50 @@ func TestTemplateFillDetectNumbersTurnsNumericTextIntoNumbers(t *testing.T) {
 		t.Fatal(detected.files["xl/worksheets/sheet1.xml"])
 	}
 }
+
+func TestTemplateFillEmptyTextKeepsTheTemplateCellOnlyWithoutFormulaAndLink(t *testing.T) {
+	source := tplFullTemplate(tplFullOptions{}).build(t)
+	fill := func(write func(*TemplateWriter) error) string {
+		template := tplMustOpen(t, source, tplFullOpen)
+		var output bytes.Buffer
+		writer, err := template.NewWriter(&output, TemplateWriterOptions{Values: map[string]any{"customer": "x"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := write(writer); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return tplFileTexts(t, output.Bytes())["xl/worksheets/sheet1.xml"]
+	}
+	keptRows := fill(func(w *TemplateWriter) error {
+		return w.WriteRows([]Row{{Cells: []Cell{{Value: Int(1)}, {Value: Text("")}, {Value: Int(2)}, {Value: Text("")}, {Value: Text("")}}}})
+	})
+	keptObjects := fill(func(w *TemplateWriter) error {
+		return w.WriteObjects([]map[string]any{{"date": 1, "item": "", "qty": 2}})
+	})
+	for name, sheet := range map[string]string{"rows": keptRows, "objects": keptObjects} {
+		for _, text := range []string{`<c r="D5" s="2"><f>C5*2</f></c>`} {
+			if !strings.Contains(sheet, text) {
+				t.Fatalf("%s: no %s in %s", name, text, sheet)
+			}
+		}
+	}
+	if !strings.Contains(keptRows, `<c r="E5" s="0"><v>7</v></c>`) {
+		t.Fatal(keptRows)
+	}
+	formula := fill(func(w *TemplateWriter) error {
+		return w.WriteRows([]Row{{Cells: []Cell{{}, {}, {}, {Value: Text(""), Formula: "1+1"}}}})
+	})
+	if !strings.Contains(formula, `<f>1+1</f>`) || strings.Contains(formula, `<f>C5*2</f>`) {
+		t.Fatal(formula)
+	}
+	link := fill(func(w *TemplateWriter) error {
+		return w.WriteRows([]Row{{Cells: []Cell{{}, {}, {}, {Value: Text(""), Link: "https://example.com/a"}}}})
+	})
+	if !strings.Contains(link, "HYPERLINK") || strings.Contains(link, `<f>C5*2</f>`) {
+		t.Fatal(link)
+	}
+}

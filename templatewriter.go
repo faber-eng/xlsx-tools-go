@@ -360,16 +360,6 @@ func (w *TemplateWriter) countRow() {
 	}
 }
 
-func (w *TemplateWriter) mergeTotal(sheet *areaSheetPlan) int {
-	total := sheet.mergeCount
-	for _, index := range sheet.areas {
-		if fill := w.fillOf(index); fill != nil {
-			total += fill.extraRows()*len(w.plan.areas[index].merges) + fill.merges.length()
-		}
-	}
-	return total
-}
-
 func (w *TemplateWriter) addedMerges(sheet *areaSheetPlan) int {
 	total := 0
 	for _, index := range sheet.areas {
@@ -381,10 +371,12 @@ func (w *TemplateWriter) addedMerges(sheet *areaSheetPlan) int {
 }
 
 func (w *TemplateWriter) checkMerges(sheetIndex int) error {
-	if total := w.mergeTotal(w.areaSheetOf(sheetIndex)); total > maxMergesPerSheet {
-		return mergeLimitError(total)
+	sheet := w.areaSheetOf(sheetIndex)
+	existing := sheet.mergeCount
+	for _, index := range sheet.areas {
+		existing -= len(w.plan.areas[index].merges)
 	}
-	return nil
+	return checkMergeLimit(int64(existing), int64(w.addedMerges(sheet)))
 }
 
 func (w *TemplateWriter) requireSingleArea() (int, error) {
@@ -788,9 +780,10 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 	areaSheet := w.areaSheetOf(sheetIndex)
 	options := sheetFillOptions{
 		sheetName: plan.sheets[sheetIndex].name,
+		partName:  plan.sheets[sheetIndex].part,
 		getPlan:   func() (*rowInsertPlan, error) { return w.planSet.planOf(sheetIndex) },
-		moveFormula: func(text, where string, rule bool) (string, error) {
-			return w.planSet.move(text, moveOptions{owner: sheetIndex, where: where, inside: -1, rule: rule})
+		moveFormula: func(text string, where func() string, rule bool) (string, error) {
+			return w.planSet.move(text, moveOptions{owner: sheetIndex, whereText: where, inside: -1, rule: rule})
 		},
 		maxExpandedChars: plan.maxUncompressed,
 		addedMergeCount:  func() int { return 0 },
