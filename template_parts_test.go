@@ -31,6 +31,7 @@ var templatePartsHiddenReferences = map[string][]string{
 	"basic-r1":        {"'Sales Data'!$E$5:$E$5"},
 	"basic-r3":        {"'Sales Data'!$E$5:$E$5"},
 	"basic-r1000":     {"'Sales Data'!$E$5:$E$5"},
+	"date-utc-r3":     {"'Sales Data'!$E$5:$E$5"},
 }
 
 func rewriteTemplatePart(t *testing.T, plan *templatePlan, name string, handler *xmlRewriteHandler) []byte {

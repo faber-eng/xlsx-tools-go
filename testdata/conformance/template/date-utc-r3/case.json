@@ -1,0 +1,45 @@
+{
+ "name": "date-utc-r3",
+ "description": "Date values with dateTimeZone utc, in the objects and in a single value.",
+ "open": {},
+ "values": {
+  "customer": {
+   "$date": "2024-03-05T00:00:00.000Z"
+  }
+ },
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "date": {
+      "$date": "2024-03-05T00:00:00.000Z"
+     },
+     "item": "item-1",
+     "qty": 1,
+     "price": 2.5
+    },
+    {
+     "date": {
+      "$date": "2024-03-06T06:30:00.000Z"
+     },
+     "item": "item-2",
+     "qty": 2,
+     "price": 2.5
+    },
+    {
+     "date": {
+      "$date": "2024-03-07T00:00:00.000Z"
+     },
+     "item": "item-3",
+     "qty": 3,
+     "price": 2.5
+    }
+   ]
+  }
+ ],
+ "writerOptions": {
+  "dateTimeZone": "utc"
+ }
+}

@@ -184,6 +184,7 @@ type templatePlan struct {
 	markerSheets    map[int][]markerCell
 	markerKeys      map[string]struct{}
 	candidateParts  map[string]string
+	candidateOrder  []string
 	partOwners      map[string]int
 	otherSheetParts map[int]string
 }
@@ -918,6 +919,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	scanResults := map[int]*sheetScanResult{}
 	affectedSheets := map[int]string{}
+	var affectedOrder []int
 	for index := range sheets {
 		part := sheets[index].part
 		if part == "" {
@@ -955,6 +957,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		scanResults[index] = &scan.result
 		if !hasAreas && scan.result.affected {
 			affectedSheets[index] = part
+			affectedOrder = append(affectedOrder, index)
 		}
 	}
 	singles := singleMarkers(base, choices)
@@ -997,17 +1000,28 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		markerKeys[marker.key] = struct{}{}
 	}
 	candidateParts := map[string]string{}
+	var candidateOrder []string
+	setCandidate := func(key, kind string) {
+		if _, known := candidateParts[key]; !known {
+			candidateOrder = append(candidateOrder, key)
+		}
+		candidateParts[key] = kind
+	}
 	partOwners := map[string]int{}
 	otherSheetParts := map[int]string{}
 	for index := range sheets {
 		if _, formula := base.formulaSheets[index]; formula && sheets[index].part != "" {
 			if _, hasAreas := areasOfSheet[index]; !hasAreas {
+				if _, known := affectedSheets[index]; !known {
+					affectedOrder = append(affectedOrder, index)
+				}
 				affectedSheets[index] = sheets[index].part
 			}
 		}
 	}
-	for index, part := range affectedSheets {
-		candidateParts[jsToLower(part)] = "sheet"
+	for _, index := range affectedOrder {
+		part := affectedSheets[index]
+		setCandidate(jsToLower(part), "sheet")
 		otherSheetParts[index] = part
 	}
 	areaSheets := make([]areaSheetPlan, 0, len(sheetOrder))
@@ -1054,7 +1068,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			}
 		}
 		if drawing != "" {
-			candidateParts[jsToLower(drawing)] = "drawing"
+			setCandidate(jsToLower(drawing), "drawing")
 			partOwners[jsToLower(drawing)] = sheetIndex
 		}
 		for _, table := range tables {
@@ -1070,7 +1084,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 				return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
 					"The table %s is a query table (it comes from outside data). The library cannot move it. Fix: convert the table to a normal table.", scan.displayName))
 			}
-			candidateParts[jsToLower(entry.name)] = "table"
+			setCandidate(jsToLower(entry.name), "table")
 			partOwners[jsToLower(entry.name)] = sheetIndex
 		}
 		maxRow := result.lastRow
@@ -1109,7 +1123,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 				return nil, err
 			}
 			if scan.affected {
-				candidateParts[jsToLower(entry.name)] = "table"
+				setCandidate(jsToLower(entry.name), "table")
 			}
 		case chartType, chartExType:
 			entry, exists := archive.find(part)
@@ -1125,7 +1139,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 					"The chart %s is a newer chart type (waterfall, histogram, funnel, map and others) that reads the sheet of an area. The library cannot move its ranges or drop its cached values. Fix: remove the chart or use a column, bar, line or pie chart.", entry.name))
 			}
 			if scan.affected || scan.mentions {
-				candidateParts[jsToLower(entry.name)] = "chart"
+				setCandidate(jsToLower(entry.name), "chart")
 			}
 		case pivotCacheType:
 			entry, exists := archive.find(part)
@@ -1169,7 +1183,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	return &templatePlan{
 		templateBase: base, areas: areas, areaSheets: areaSheets, styles: styles, markerSheets: markerSheets,
-		markerKeys: markerKeys, candidateParts: candidateParts, partOwners: partOwners, otherSheetParts: otherSheetParts,
+		markerKeys: markerKeys, candidateParts: candidateParts, candidateOrder: candidateOrder, partOwners: partOwners, otherSheetParts: otherSheetParts,
 	}, nil
 }
 
@@ -1200,6 +1214,11 @@ type Template struct {
 	closeErr  error
 	areas     []TemplateAreaInfo
 	markers   []TemplateMarkerInfo
+
+	writersMu sync.Mutex
+	writers   map[*TemplateWriter]struct{}
+	plansMu   sync.Mutex
+	plans     []cachedPlan
 }
 
 func OpenTemplate(path string, options TemplateOptions, open ...OpenOption) (*Template, error) {
@@ -1326,7 +1345,7 @@ func (t *Template) prepare() error {
 	if hasPlainAreaNextToNamedAreas(choices) {
 		return nil
 	}
-	plan, err := analyzeAreas(t.base, choices)
+	plan, err := t.planFor(choices)
 	if err != nil {
 		return err
 	}
@@ -1364,6 +1383,7 @@ func (t *Template) Markers() []TemplateMarkerInfo {
 func (t *Template) Close() error {
 	t.closeOnce.Do(func() {
 		t.closed.Store(true)
+		t.abortWriters()
 		if t.file == nil {
 			return
 		}

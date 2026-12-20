@@ -9,7 +9,7 @@ import (
 
 const templateMainContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
 
-var errTemplateStyleLimit = fmt.Errorf("xlsx: The workbook has more than %d different cell styles. Excel cannot open it. Use fewer different date columns in the template.", maxTemplateCellXfs)
+var errTemplateStyleLimit = readError(CodeLimit, fmt.Sprintf("The workbook has more than %d different cell styles. Excel cannot open it. Use fewer different date columns in the template.", maxTemplateCellXfs))
 
 func isCalcPrFollower(name []byte) bool {
 	switch string(name) {
