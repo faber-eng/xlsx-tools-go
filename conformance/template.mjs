@@ -311,6 +311,115 @@ for (const [label, header, totals] of [['huge-header', '9223372036854774784', '0
 scenario('table-row-counts-inside-sheet', editedPackage(fullTemplate(), { 'xl/tables/table1.xml': [['ref="A4:C5"', 'ref="A2000:C2003" headerRowCount="2" totalsRowCount="1"']] }), { open: { area: { table: 'Sales' } }, values: { customer: 'x', date: 'x', item: 'x', qty: 'x' }, rows: {}, description: 'Row counts inside the sheet keep the table area.' })
 scenario('bad-table-not-the-area-opens', editedPackage(fullTemplate(), { 'xl/tables/table1.xml': [['ref="A4:C5"', 'ref="A4:C5" headerRowCount="x"']] }), { open: dataArea, values: { customer: 'x' }, rows: { default: 1 }, description: 'A bad table that is not the area does not stop the open.' })
 
+function rawSheetPackage(sheetXml) {
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+            'xl/worksheets/sheet1.xml': sheetXml
+        }
+    })
+}
+
+const SHEET_OPEN = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>`
+const MARKER_ROW = `<row r="1">${inline('A1', '{{m}}')}</row>`
+const FUZZ_SHEET = '<0><sheetData></><row><c t="inlineStr"><is><t>{{m}}</t></></c></sheetData></>'
+const mutatedSheet = readFileSync(join(here, '..', 'testdata', 'template-xml', 'fuzz-mutated-sheet1.xml'), 'utf8')
+
+const malformedScenarios = [
+    ['fuzz-77-bytes', 'The 77-byte sheet of the first fuzz finding.', rawSheetPackage(FUZZ_SHEET)],
+    ['fuzz-mutated-real-sheet', 'The mutated real worksheet of the second fuzz finding, in the full template.', fullTemplate({ extraParts: { 'xl/worksheets/sheet1.xml': mutatedSheet } })],
+    ['empty-end-tag', 'An end tag with no name.', rawSheetPackage(`${SHEET_OPEN}<row r="1"><c t="inlineStr"><is><t>{{m}}</t></is></c></></row></sheetData></worksheet>`)],
+    ['wrong-end-tag', 'An end tag that names another element.', rawSheetPackage(`${SHEET_OPEN}<row r="1"></c></row></sheetData></worksheet>`)],
+    ['end-tag-wrong-case', 'An end tag with the wrong case.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetdata></worksheet>`)],
+    ['element-name-digit', 'An element name that starts with a digit.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData><0/></worksheet>`)],
+    ['attribute-name-digit', 'An attribute name that starts with a digit.', rawSheetPackage(`${SHEET_OPEN}<row 1r="1">${inline('A1', '{{m}}')}</row></sheetData></worksheet>`)],
+    ['row-after-sheet-data', 'A row after the end of the sheet data.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData><row r="9"/></worksheet>`)],
+    ['sheet-data-not-closed', 'The part ends inside the sheet data.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}`)],
+    ['no-sheet-data-end', 'A worksheet without sheetData.', rawSheetPackage(`<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><dimension ref="A1"/></worksheet>`)],
+    ['second-root', 'A second root element.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet><worksheet/>`)],
+    ['text-after-root', 'Text after the root element.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>text`)],
+    ['text-before-root', 'Text before the root element.', rawSheetPackage(`text<worksheet xmlns="${MAIN_NS}"><sheetData>${MARKER_ROW}</sheetData></worksheet>`)],
+    ['no-root', 'A part with a declaration and no root element.', rawSheetPackage('<?xml version="1.0"?>')]
+]
+for (const [label, description, input] of malformedScenarios) {
+    scenario(`error-malformed-${label}`, input, { open: label === 'fuzz-mutated-real-sheet' ? fullArea : {}, values: {}, rows: {}, description })
+}
+const twiceRow = (rowAttributes, cellAttributes) => rawSheetPackage(`${SHEET_OPEN}<row ${rowAttributes}><c ${cellAttributes} t="inlineStr"><is><t>{{m}}</t></is></c></row></sheetData></worksheet>`)
+const nineAttributes = Array.from({ length: 9 }, (_, index) => `a${index}="1"`).join(' ')
+for (const [label, input] of [
+    ['row-and-cell', twiceRow('r="2" r="2"', 'r="A2" r="A2"')],
+    ['different-value', twiceRow('r="2" r="3"', 'r="A2"')],
+    ['prefixed', twiceRow('r="2" x:y="1" x:y="2" xmlns:x="urn:x"', 'r="A2"')],
+    ['after-nine-attributes', twiceRow(`${nineAttributes} a3="2"`, 'r="A2"')]
+]) {
+    scenario(`error-duplicate-attribute-${label}`, input, { open: {}, values: {}, rows: {}, description: 'An element has the same attribute twice.' })
+}
+
+function nestedNamespacePackage(depth, declarations) {
+    let declared = ''
+    for (let index = 0; index < declarations; index++) declared += ` xmlns:p${index}="urn:z"`
+    return rawSheetPackage(`<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${MARKER_ROW}</sheetData>${`<extLst${declared}>`.repeat(depth)}${'</extLst>'.repeat(depth)}</worksheet>`)
+}
+scenario('error-namespace-limit-one-element', nestedNamespacePackage(1, 1025), { open: {}, values: {}, rows: {}, description: 'One element has 1,025 namespace declarations.' })
+scenario('error-namespace-limit-in-scope', nestedNamespacePackage(11, 100), { open: {}, values: {}, rows: {}, description: 'Eleven nested elements have 100 namespace declarations each, 1,100 in scope.' })
+scenario('namespace-limit-edge-one-element', nestedNamespacePackage(1, 1023), { open: {}, values: {}, rows: { default: 1 }, description: 'One element has 1,023 namespace declarations. With the default namespace of the root it is 1,024 in scope.' })
+scenario('namespace-limit-edge-in-scope', nestedNamespacePackage(10, 102), { open: {}, values: {}, rows: { default: 1 }, description: 'Ten nested elements have 102 namespace declarations each.' })
+
+const PREFIX_ROWS = `<row r="1"><c r="A1"><f>SUM(B5:B5)</f></c></row>`
+    + `<row r="2">${inline('A2', 'Report')}</row>`
+    + `<row r="5">${inline('A5', '{{date}}', 1)}${inline('B5', '{{amount}}')}<c r="E5"><f>B5*2</f></c></row>`
+    + `<row r="6">${inline('A6', 'Total')}<c r="B6"><f>SUM(B5:B5)</f></c></row>`
+const PREFIX_TAIL = `<mergeCells count="1"><mergeCell ref="C5:D5"/></mergeCells>`
+    + `<conditionalFormatting sqref="B5:B6"><cfRule type="expression" dxfId="0" priority="1"><formula>$B5&gt;$B$6</formula></cfRule></conditionalFormatting>`
+    + `<hyperlinks><hyperlink ref="A2" location="Data!A6"/></hyperlinks>`
+const PREFIX_WORKBOOK = `<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029"/></workbook>`
+const XML_DECLARATION = '<?xml version="1.0"?>'
+
+function prefixedPart(text, prefix = 'x') {
+    return XML_DECLARATION + text.substring(XML_DECLARATION.length).replace(/<(\/?)([A-Za-z_])/g, `<$1${prefix}:$2`).replace(`xmlns="${MAIN_NS}"`, `xmlns:${prefix}="${MAIN_NS}"`)
+}
+
+function prefixTemplate(editSheet = text => text, tail = PREFIX_TAIL) {
+    const plainSheet = `${XML_DECLARATION}<worksheet xmlns="${MAIN_NS}"><sheetData>${PREFIX_ROWS}</sheetData>${tail}</worksheet>`
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET, 'xl/styles.xml': `${CT}.spreadsheetml.styles+xml` },
+        parts: {
+            'xl/workbook.xml': prefixedPart(XML_DECLARATION + PREFIX_WORKBOOK),
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/styles" Target="styles.xml"/>`),
+            'xl/worksheets/sheet1.xml': editSheet(prefixedPart(plainSheet)),
+            'xl/styles.xml': prefixedPart(STYLES)
+        }
+    })
+}
+
+const prefixWrites = { open: {}, values: {}, rows: { default: 3 }, writeKeys: ['date', 'amount'], dates: true, writerOptions: { dateTimeZone: 'utc' } }
+const spanned = [[{ value: 'spanned', colspan: 2 }], [{ value: 'b', link: 'https://example.com' }, { value: 'c' }]]
+const prefixedCases = [
+    ['a-root-prefix', 'A template that uses the prefix x for all elements.', text => text],
+    ['b-default-and-prefix', 'A root that binds the main namespace as the default and with the prefix x.', text => text.replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet xmlns:x="${MAIN_NS}" xmlns="${MAIN_NS}">`)],
+    ['c-sheet-data-rebinds', 'A sheetData element that binds the prefix y to the main namespace for its rows.', text => {
+        const start = text.indexOf('<x:sheetData>')
+        const end = text.indexOf('</x:sheetData>') + '</x:sheetData>'.length
+        const inner = text.substring(start, end).replace(/<(\/?)x:/g, '<$1y:').replace('<y:sheetData>', `<y:sheetData xmlns:y="${MAIN_NS}">`)
+        return text.substring(0, start) + inner + text.substring(end)
+    }],
+    ['d-two-prefixes', 'A root that binds the main namespace to the prefixes x and w, with w in the sheet data.', text => {
+        const bound = text.replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet xmlns:x="${MAIN_NS}" xmlns:w="${MAIN_NS}">`)
+        const start = bound.indexOf('<x:sheetData>')
+        const end = bound.indexOf('</x:sheetData>') + '</x:sheetData>'.length
+        return bound.substring(0, start) + bound.substring(start, end).replace(/<(\/?)x:/g, '<$1w:') + bound.substring(end)
+    }]
+]
+for (const [label, description, edit] of prefixedCases) {
+    scenario(`prefix-${label}-objects`, prefixTemplate(edit), { ...prefixWrites, description: `${description} Objects.` })
+    scenario(`prefix-${label}-merges`, prefixTemplate(edit), { open: {}, values: {}, writes: [{ area: null, kind: 'rows', rows: spanned }], description: `${description} Rows with a colspan and a link.` })
+}
+scenario('prefix-a-root-prefix-no-merge-cells', prefixTemplate(text => text, '<hyperlinks><hyperlink ref="A2" location="Data!A6"/></hyperlinks>'), { open: {}, values: {}, writes: [{ area: null, kind: 'rows', rows: spanned }], description: 'A prefixed template without mergeCells gets a mergeCells element with the prefix.' })
+scenario('error-prefix-unbound-area-row', prefixTemplate(text => text.replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet xmlns:x="${MAIN_NS}" xmlns:z="urn:other">`).replace('<x:row r="5">', '<x:row r="5" xmlns:x="urn:other">')), { open: {}, values: {}, rows: {}, description: 'The area row binds its prefix to another namespace, and no other prefix is bound to the main namespace.' })
+scenario('error-prefix-unbound-worksheet', prefixTemplate(text => text.replace(`xmlns:x="${MAIN_NS}"`, 'xmlns:x="urn:other"')), { open: {}, values: {}, rows: {}, description: 'The worksheet prefix is not bound to the main namespace.' })
+
 function collect() {
     const chunks = []
     const stream = new Writable({ write(chunk, _encoding, callback) { chunks.push(Buffer.from(chunk)); callback() } })
