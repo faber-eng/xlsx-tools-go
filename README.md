@@ -1809,7 +1809,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Single values | A key that is in `Values` is a single value, also when its value is `nil`. | A key with the value `undefined` is an area key. |
 | Shared formula index in a template | The library refuses an index above 2,147,483,647. | The library accepts the index. |
 | Limits of a template scan | An area row has 16,384 cells at most. A sheet keeps 1,048,576 far merged cells and 1,048,576 far data validations at most. Past a limit, the error is `CodeLimit`. | No such limit. A hostile file can use much memory. |
-| A style attribute of a template that is not a whole number (`s` of a cell, `numFmtId` of a format) | The library treats it as absent. | The value becomes a fraction. |
+| A style attribute of a template that is not a whole number (`s` of a cell, `numFmtId` of a format) | The library treats it as absent. | The value becomes a fraction, or `NaN` for a `numFmtId` that is text. |
 | Reader limits for a template | `WithMaxCells`, `WithMaxTextBytes` and `WithMaxTextChars` do nothing. | The options do not exist. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
