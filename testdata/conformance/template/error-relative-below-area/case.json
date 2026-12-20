@@ -1,0 +1,12 @@
+{
+ "name": "error-relative-below-area",
+ "description": "A formula in the area row has a relative reference to a row below the area.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

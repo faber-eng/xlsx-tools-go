@@ -178,13 +178,14 @@ type templateStylesPlan struct {
 
 type templatePlan struct {
 	*templateBase
-	areas          []templateAreaPlan
-	areaSheets     []areaSheetPlan
-	styles         *templateStylesPlan
-	markerSheets   map[int][]markerCell
-	markerKeys     map[string]struct{}
-	candidateParts map[string]string
-	partOwners     map[string]int
+	areas           []templateAreaPlan
+	areaSheets      []areaSheetPlan
+	styles          *templateStylesPlan
+	markerSheets    map[int][]markerCell
+	markerKeys      map[string]struct{}
+	candidateParts  map[string]string
+	partOwners      map[string]int
+	otherSheetParts map[int]string
 }
 
 func newInflateBudget(limit int64) *inflateBudget {
@@ -892,25 +893,69 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		}
 		areasOfSheet[choice.sheetIndex] = append(areasOfSheet[choice.sheetIndex], index)
 	}
+	references := make([]planArea, len(choices))
+	for index, choice := range choices {
+		references[index] = planArea{sheetIndex: choice.sheetIndex, row: choice.row}
+	}
+	hypothetical := newPlanSet(references, sheets, newHiddenNames(1))
+	for index := range choices {
+		hypothetical.setExtra(index, 1)
+	}
+	dry := newPlanSet(references, sheets, newHiddenNames(1))
+	partialSets := map[int]*planSet{}
+	partialSetOf := func(sheetIndex int) *planSet {
+		set, exists := partialSets[sheetIndex]
+		if !exists {
+			set = newPlanSet(references, sheets, newHiddenNames(1))
+			for index := range choices {
+				if choices[index].sheetIndex <= sheetIndex {
+					set.setExtra(index, 1)
+				}
+			}
+			partialSets[sheetIndex] = set
+		}
+		return set
+	}
 	scanResults := map[int]*sheetScanResult{}
+	affectedSheets := map[int]string{}
 	for index := range sheets {
 		part := sheets[index].part
-		areaIndexes, hasAreas := areasOfSheet[index]
-		if part == "" || !hasAreas {
+		if part == "" {
 			continue
 		}
-		rows := make([]int, len(areaIndexes))
-		for position, area := range areaIndexes {
-			rows[position] = choices[area].row
+		areaIndexes, hasAreas := areasOfSheet[index]
+		if _, crossSheet := base.crossSheet[index]; !hasAreas && !crossSheet {
+			continue
 		}
-		scan := newWorksheetScan(sheetScanOptions{
+		sheetIndex := index
+		options := sheetScanOptions{
 			partName: part, sheetName: sheets[index].name, sheetIndex: index, placeholders: base.placeholders, markerBudget: new(int),
-			maxExpandedChars: base.maxUncompressed, areaRows: rows, detail: true,
-		})
+			maxExpandedChars: base.maxUncompressed,
+			check: func(text, where string, rule bool) (bool, error) {
+				set := hypothetical
+				if rule && hasAreas {
+					set = partialSetOf(sheetIndex)
+				}
+				moved, err := set.move(text, moveOptions{owner: sheetIndex, where: where, inside: -1, rule: rule})
+				return moved != text, err
+			},
+		}
+		if hasAreas {
+			rows := make([]int, len(areaIndexes))
+			for position, area := range areaIndexes {
+				rows[position] = choices[area].row
+			}
+			options.areaRows = rows
+			options.detail = true
+		}
+		scan := newWorksheetScan(options)
 		if _, err := scanArchivePart(archive, closed, part, scan, true); err != nil {
 			return nil, err
 		}
 		scanResults[index] = &scan.result
+		if !hasAreas && scan.result.affected {
+			affectedSheets[index] = part
+		}
 	}
 	singles := singleMarkers(base, choices)
 	areas := make([]templateAreaPlan, 0, len(choices))
@@ -928,6 +973,23 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		}
 		areas = append(areas, area)
 	}
+	for index := range areas {
+		area := &areas[index]
+		if index > 0 {
+			dry.setExtra(index-1, 0)
+		}
+		for _, cell := range area.cells {
+			if cell.kind != cellFormula {
+				continue
+			}
+			_, err := dry.move(cell.formula.text, moveOptions{
+				owner: area.sheetIndex, where: describeCell(area.sheetName, area.row, cell.column), inside: index, template: true,
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	markerSheets := map[int][]markerCell{}
 	markerKeys := map[string]struct{}{}
 	for _, marker := range singles {
@@ -936,6 +998,18 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	candidateParts := map[string]string{}
 	partOwners := map[string]int{}
+	otherSheetParts := map[int]string{}
+	for index := range sheets {
+		if _, formula := base.formulaSheets[index]; formula && sheets[index].part != "" {
+			if _, hasAreas := areasOfSheet[index]; !hasAreas {
+				affectedSheets[index] = sheets[index].part
+			}
+		}
+	}
+	for index, part := range affectedSheets {
+		candidateParts[jsToLower(part)] = "sheet"
+		otherSheetParts[index] = part
+	}
 	areaSheets := make([]areaSheetPlan, 0, len(sheetOrder))
 	for _, sheetIndex := range sheetOrder {
 		sheet := sheets[sheetIndex]
@@ -1011,7 +1085,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	sort.SliceStable(areaSheets, func(left, right int) bool { return areaSheets[left].sheetIndex < areaSheets[right].sheetIndex })
 
-	nameScan := &formulaTextScan{names: map[string]struct{}{"definedName": {}}, owner: -1, where: base.workbookPart}
+	nameScan := &formulaTextScan{names: map[string]struct{}{"definedName": {}}, mover: planMover{hypothetical}, owner: -1, where: base.workbookPart}
 	if _, err := scanArchivePart(archive, closed, base.workbookPart, nameScan, true); err != nil {
 		return nil, err
 	}
@@ -1030,16 +1104,19 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			if !exists {
 				continue
 			}
-			scan := &formulaTextScan{names: map[string]struct{}{"calculatedColumnFormula": {}, "totalsRowFormula": {}}, owner: -1, where: entry.name}
+			scan := &formulaTextScan{names: map[string]struct{}{"calculatedColumnFormula": {}, "totalsRowFormula": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name}
 			if _, err := scanArchivePart(archive, closed, entry.name, scan, true); err != nil {
 				return nil, err
+			}
+			if scan.affected {
+				candidateParts[jsToLower(entry.name)] = "table"
 			}
 		case chartType, chartExType:
 			entry, exists := archive.find(part)
 			if !exists {
 				continue
 			}
-			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys}
+			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys}
 			if _, err := scanArchivePart(archive, closed, entry.name, scan, true); err != nil {
 				return nil, err
 			}
@@ -1092,7 +1169,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	return &templatePlan{
 		templateBase: base, areas: areas, areaSheets: areaSheets, styles: styles, markerSheets: markerSheets,
-		markerKeys: markerKeys, candidateParts: candidateParts, partOwners: partOwners,
+		markerKeys: markerKeys, candidateParts: candidateParts, partOwners: partOwners, otherSheetParts: otherSheetParts,
 	}, nil
 }
 

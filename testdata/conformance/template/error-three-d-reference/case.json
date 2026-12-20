@@ -1,0 +1,12 @@
+{
+ "name": "error-three-d-reference",
+ "description": "A formula of another sheet has a 3-D reference that includes the sheet of the area.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

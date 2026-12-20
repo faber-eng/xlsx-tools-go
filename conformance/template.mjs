@@ -41,7 +41,7 @@ function anchor(row, id) {
     return `<xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row + 3}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="Chart ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`
 }
 
-function fullTemplate({ mainType, sheet1Rows, extraParts = {}, extraOverrides = {} } = {}) {
+function fullTemplate({ mainType, sheet1Rows, sheet2: sheet2Text, extraParts = {}, extraOverrides = {} } = {}) {
     const rows = sheet1Rows ?? `<row r="1">${inline('A1', 'Report')}</row>`
         + `<row r="2" ht="20" customHeight="1">${inline('A2', 'Customer: {{customer}}')}${inline('C2', '{{customer}}')}</row>`
         + `<row r="4">${inline('A4', 'Date')}${inline('B4', 'Item')}${inline('C4', 'Qty')}${inline('D4', 'Double')}</row>`
@@ -51,7 +51,7 @@ function fullTemplate({ mainType, sheet1Rows, extraParts = {}, extraOverrides = 
         + `<conditionalFormatting sqref="A5:C5"><cfRule type="expression" dxfId="0" priority="1"><formula>$C5&gt;$C$6</formula></cfRule></conditionalFormatting>`
         + `<dataValidations count="1"><dataValidation type="whole" sqref="C5"><formula1>0</formula1></dataValidation></dataValidations>`
         + `<drawing r:id="rId1"/><tableParts count="1"><tablePart r:id="rId2"/></tableParts></worksheet>`
-    const sheet2 = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>Data!C6*2</f></c><c r="B1"><f>SUM(Data!C5:C5)</f></c><c r="C1"><f>Data!C3</f></c></row></sheetData></worksheet>`
+    const sheet2 = sheet2Text ?? `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>Data!C6*2</f></c><c r="B1"><f>SUM(Data!C5:C5)</f></c><c r="C1"><f>Data!C3</f></c></row></sheetData></worksheet>`
     const table = `<?xml version="1.0"?><table xmlns="${MAIN_NS}" id="1" name="Sales" displayName="Sales" ref="A4:C5"><autoFilter ref="A4:C5"/><tableColumns count="3"><tableColumn id="1" name="date"/><tableColumn id="2" name="item"/><tableColumn id="3" name="qty"/></tableColumns></table>`
     const chart = `<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:ser><c:val><c:numRef><c:f>Data!$C$5:$C$5</c:f><c:numCache><c:ptCount val="1"/><c:pt idx="0"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:ser><c:val><c:numRef><c:f>Data!$C$1:$C$3</c:f><c:numCache><c:ptCount val="1"/></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`
     const drawing = `<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL_NS}">${anchor(0, 2)}${anchor(7, 3)}</xdr:wsDr>`
@@ -98,6 +98,24 @@ function twoAreaTemplate() {
             'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="HiddenTotal" hidden="1">Data!$A$1</definedName></definedNames><calcPr calcId="191029"/></workbook>`,
             'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
             'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
+        }
+    })
+}
+
+function formulaSheet(formula) {
+    return `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>${formula}</f></c></row></sheetData></worksheet>`
+}
+
+function relativeRuleTemplate() {
+    const first = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="5">${inline('A5', '{{a.x}}')}</row></sheetData><conditionalFormatting sqref="A1:A3"><cfRule type="expression" priority="1"><formula>Second!B6&gt;1</formula></cfRule></conditionalFormatting></worksheet>`
+    const second = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="5">${inline('A5', '{{b.y}}')}</row><row r="6"><c r="B6"><v>1</v></c></row></sheetData></worksheet>`
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET, 'xl/worksheets/sheet2.xml': WORKSHEET },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="First" sheetId="1" r:id="rId1"/><sheet name="Second" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/worksheet" Target="worksheets/sheet2.xml"/>`),
+            'xl/worksheets/sheet1.xml': first,
+            'xl/worksheets/sheet2.xml': second
         }
     })
 }
@@ -196,6 +214,11 @@ scenario('error-active-content', fullTemplate({ extraParts: { 'xl/charts/_rels/c
 scenario('error-active-content-cut-in-pair', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/oleLink" Target="https://example.com/${'a'.repeat(59)}\u{1F600}tail" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'An external link target whose 80-unit cut falls inside a surrogate pair.' })
 scenario('error-macros', fullTemplate({ mainType: `${CT}.spreadsheetml.sheet.macroEnabled.main+xml` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'A macro-enabled main part.' })
 scenario('error-value-before-formula', fullTemplate({ sheet1Rows: `<row r="4">${inline('A4', 'Date')}</row><row r="5">${inline('A5', '{{date}}')}<c r="D5"><v>1</v><f>C5*2</f></c></row>` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: { default: 1 }, description: 'A cell has a value before its formula.' })
+const fullArea = { area: { sheet: 'Data', cell: 'A5' } }
+scenario('error-three-d-reference', fullTemplate({ sheet2: formulaSheet('SUM(Data:Summary!A1:A9)') }), { open: fullArea, values: {}, rows: {}, description: 'A formula of another sheet has a 3-D reference that includes the sheet of the area.' })
+scenario('error-relative-rule-later-sheet', relativeRuleTemplate(), { open: {}, values: {}, rows: {}, description: 'A conditional format has a relative reference to an area on a later sheet.' })
+scenario('error-relative-below-area', fullTemplate({ sheet1Rows: `<row r="4">${inline('A4', 'Date')}</row><row r="5">${inline('A5', '{{date}}')}<c r="D5"><f>B9</f></c></row><row r="9"><c r="B9"><v>1</v></c></row>` }), { open: fullArea, values: {}, rows: {}, description: 'A formula in the area row has a relative reference to a row below the area.' })
+scenario('error-formula-too-long-after-move', fullTemplate({ sheet2: formulaSheet(`${'Data!A9+'.repeat(1023)}Data!A9`) }), { open: fullArea, values: {}, rows: {}, description: 'A formula of 8191 characters is longer than 8192 after the references move.' })
 scenario('error-name-not-valid-utf8', notValidUTF8Name(), { open: {}, values: {}, rows: {}, description: 'A zip entry name that is not valid UTF-8.' })
 
 function collect() {
