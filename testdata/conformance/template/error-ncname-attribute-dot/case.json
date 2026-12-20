@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-attribute-dot",
+ "description": "The local name of an attribute starts with a dot after the colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

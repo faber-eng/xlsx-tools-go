@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-after-70kb",
+ "description": "The bad name comes after 70 KB of content.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

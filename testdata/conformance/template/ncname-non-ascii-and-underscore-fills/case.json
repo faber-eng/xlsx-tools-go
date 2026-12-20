@@ -1,0 +1,20 @@
+{
+ "name": "ncname-non-ascii-and-underscore-fills",
+ "description": "A local name that starts with a non-ASCII letter or an underscore passes.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-end-tag-digit",
+ "description": "An end tag with a digit after the colon: the end tag text applies.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

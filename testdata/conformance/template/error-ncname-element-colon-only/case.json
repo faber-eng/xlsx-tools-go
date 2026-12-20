@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-element-colon-only",
+ "description": "An element name with nothing after the colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

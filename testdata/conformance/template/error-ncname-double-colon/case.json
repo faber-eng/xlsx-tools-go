@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-double-colon",
+ "description": "An attribute name with a double colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

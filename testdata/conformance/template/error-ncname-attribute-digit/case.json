@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-attribute-digit",
+ "description": "The local name of an attribute starts with a digit after the colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}
