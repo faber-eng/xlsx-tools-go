@@ -19,3 +19,5 @@
 **Tests:** `template_security_test.go` has one test for each security check, and each test fails when you remove its check. `template_scanlimits_test.go` has one test for each scan limit that had no test.
 
 **Planned (both libraries):** One expansion budget for each open. Today each scan has its own budget for expanded text. One shared budget gives one clear limit for the whole open.
+
+- Cost of the UTF-16 rule for the token limit: a token is now refused at 1,048,576 UTF-16 units, not bytes. A token of 1,000,000 CJK characters holds about 3 MB of buffer before the check refuses it. Before, the limit refused it at 1 MiB. The check is linear: 20 tokens of 1,000,000 CJK characters scan in 43 ms.

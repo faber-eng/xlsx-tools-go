@@ -105,6 +105,7 @@ func templateFuzzIterations(t *testing.T) int {
 }
 
 func TestTemplateMutants(t *testing.T) {
+	skipUnderRace(t)
 	iterations := templateFuzzIterations(t)
 	seeds := buildTemplateSeeds(t)
 	for _, seed := range seeds {
