@@ -16,3 +16,5 @@
 **Fix:** A cell with a `{{key}}` text outside a `row` element now gives `BAD_XML` at open. Before, the cell had row 0 (or the row before it). The area got an insert point of row 0. Then `NewWriter` returned a plain error: "The insert points need rows from 1 to 1,048,576 in strict ascending order". npm has the same plain error. Go differs from npm here until npm has the same fix.
 
 **Consequences:** `go test -short` skips the memory tests. Run `go test -run '^$' -fuzz FuzzTemplateOpen -fuzztime 60s .` for each target before a release.
+
+**Saved mutant:** `testdata/template-fuzz/mutant-2953-full-template-type-xml-hostile.xlsx` comes from the `xml-hostile` mutator. It puts a `{{key}}` cell outside a `row` element. Before the `BAD_XML` check in the sheet scan, the open passed and the plan returned the plain error "The insert points need rows from 1 to 1,048,576 in strict ascending order".
