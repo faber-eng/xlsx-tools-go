@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A template with a `{{key}}` cell outside a `row` element is a `*ReadError` with code `BAD_XML` at open. Before, `NewWriter` returned a plain error about the insert points.
 - The reader now uses the plain attribute when an element has the same attribute with and without a prefix, for example `r` and `x:r`. For relationship ids it uses the `r:id` attribute. Before, a `sheet` element with `id="rId2" r:id="rId1"` read the relationship `rId2`.
 
 ## 0.17.0 (2026-12-19)
