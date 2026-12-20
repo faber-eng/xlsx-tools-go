@@ -206,6 +206,9 @@ func strictOutputProblem(source, output []byte) error {
 		if err := outputCharacterProblem(content); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		if err := outputNameProblem(scrubCharacters(content)); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
 		if err := strictXMLProblem(scrubCharacters(content)); err != nil {
 			return fmt.Errorf("%s is not well formed: %w", name, err)
 		}

@@ -409,6 +409,35 @@ for (const [label, description, input, part, bytes] of xmlCharCases) {
 scenario('utf8-four-byte-character-fills', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW.replace('</row>', `${inline('B1', '\u{1F600} \u00e9 \u65e5\u672c')}</row>`)}</sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A text node with a 4-byte character, an accent and CJK characters opens and fills.' })
 scenario('xml-white-space-and-c1-characters-fill', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW.replace('</row>', `${inline('B1', 'a\tb\u0085c\u007fd')}</row>`)}</sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A tab, U+0085 and U+007F are allowed.' })
 
+const nameRow = inside => rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}${inside}</sheetData></worksheet>`)
+const nameCases = [
+    ['element-two-colons', 'An element name with two colons.', nameRow('<x:a:b/>')],
+    ['element-colon-first', 'An element name that starts with a colon.', nameRow('<:row/>')],
+    ['element-colon-last', 'An element name that ends with a colon.', nameRow('<row:/>')],
+    ['element-double-colon', 'An element name with a double colon.', nameRow('<a::b/>')],
+    ['attribute-colon-last', 'An attribute name that ends with a colon.', nameRow('<row r="2" a:="1"/>')],
+    ['attribute-colon-first', 'An attribute name that starts with a colon.', nameRow('<row r="2" :a="1"/>')],
+    ['attribute-two-colons', 'An attribute name with two colons.', nameRow('<row r="2" xmlns:r="urn:r" r:id:="1"/>')],
+    ['declaration-empty-prefix', 'A namespace declaration with an empty prefix name.', nameRow('<row r="2" xmlns:="u"/>')],
+    ['end-tag-colon-last', 'An end tag name that ends with a colon.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</x:sheetData:></worksheet>`)],
+    ['workbook-attribute-r-id-colon', 'The fuzz finding: the attribute r:id: in workbook.xml.', editedPackage(rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>`), { 'xl/workbook.xml': [['r:id="rId1"', 'r:id:="rId1"']] })]
+]
+for (const [label, description, input] of nameCases) {
+    scenario(`error-qname-${label}`, input, { open: {}, values: {}, rows: {}, description })
+}
+const unboundCases = [
+    ['element', 'An element with a prefix that has no binding.', nameRow('<q:foo/>')],
+    ['attribute', 'An attribute with a prefix that has no binding.', nameRow('<row r="2" q:attr="1"/>')],
+    ['closed-sibling', 'The binding is on a sibling that is closed.', nameRow('<row r="2" xmlns:q="urn:q"/><row r="3"><q:c/></row>')],
+    ['other-prefix', 'Another prefix has a binding.', nameRow('<row r="2" xmlns:p="urn:p"><q:c/></row>')],
+    ['root-no-binding', 'The worksheet root has a prefix and no binding at all.', rawSheetPackage(`<?xml version="1.0"?><x:worksheet><x:sheetData>${MARKER_ROW}</x:sheetData></x:worksheet>`)],
+    ['workbook-attribute', 'An attribute of workbook.xml has a prefix that has no binding.', editedPackage(rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>`), { 'xl/workbook.xml': [['sheetId="1"', 'q:sheetId="1"']] })]
+]
+for (const [label, description, input] of unboundCases) {
+    scenario(`error-unbound-prefix-${label}`, input, { open: {}, values: {}, rows: {}, description })
+}
+scenario('qname-and-prefix-controls-fill', rawSheetPackage(`<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:mc="urn:mc" mc:Ignorable="x"><sheetData>${MARKER_ROW}<row r="2" xmlns:\u00e9="urn:e" \u00e9:\u00e9="1"><c r="A2" t="inlineStr"><is><t xml:space="preserve">a</t></is></c></row><row r="3" q:z="1" xmlns:q="urn:q"/></sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'Names with one colon, the xml prefix, mc:Ignorable, characters above 0x7F on both sides of a colon and a declaration after its use pass.' })
+
 function nestedNamespacePackage(depth, declarations) {
     let declared = ''
     for (let index = 0; index < declarations; index++) declared += ` xmlns:p${index}="urn:z"`

@@ -6,6 +6,7 @@ import (
 )
 
 const (
+	unboundPrefixText        = " has an element or attribute with a prefix that is not bound"
 	maxNamespaceBindings     = 1024
 	linearAttributeNames     = 8
 	invalidNameMessage       = "an element or attribute name is not valid"
@@ -35,6 +36,7 @@ type strictXMLState struct {
 	seenSet      map[string]struct{}
 	seenSetUsed  bool
 	tag          []byte
+	attrPrefixes [][]byte
 	decodeBuffer []byte
 }
 
@@ -47,7 +49,7 @@ func newStrictXMLScanner(handler xmlHandler, part string) *xmlScanner {
 }
 
 func isNameStart(code byte) bool {
-	return code >= 'a' && code <= 'z' || code >= 'A' && code <= 'Z' || code == '_' || code == ':' || code >= 128
+	return code >= 'a' && code <= 'z' || code >= 'A' && code <= 'Z' || code == '_' || code >= 128
 }
 
 func isNameChar(code byte) bool {
@@ -58,8 +60,17 @@ func isXMLName(name []byte) bool {
 	if len(name) == 0 || !isNameStart(name[0]) {
 		return false
 	}
+	colons := 0
 	for index := 1; index < len(name); index++ {
-		if !isNameChar(name[index]) {
+		code := name[index]
+		if code == ':' {
+			colons++
+			if colons > 1 || index+1 == len(name) || !isNameStart(name[index+1]) {
+				return false
+			}
+			continue
+		}
+		if !isNameChar(code) {
 			return false
 		}
 	}
@@ -79,6 +90,7 @@ func (s *xmlScanner) beginStrictTag(qualified []byte) error {
 	}
 	s.declared = s.declared[:0]
 	s.seenNames = s.seenNames[:0]
+	s.attrPrefixes = s.attrPrefixes[:0]
 	if s.seenSetUsed {
 		clear(s.seenSet)
 		s.seenSetUsed = false
@@ -109,6 +121,9 @@ func (s *xmlScanner) checkEndTag(name []byte) error {
 	}
 	expected := s.nameArena[start:s.nameEnds[last]]
 	s.tag = expected
+	if len(name) > 0 && !isXMLName(name) {
+		return s.fail(invalidNameMessage)
+	}
 	if !bytes.Equal(expected, name) {
 		return s.fail("an end tag does not name the open element")
 	}
@@ -258,4 +273,20 @@ func (s *xmlScanner) mainPrefix(qualified []byte) (string, error) {
 		return first, nil
 	}
 	return "", readError(CodeBadXML, s.part+" has an element with a prefix that is not bound to the main namespace")
+}
+
+func (s *xmlScanner) prefixBound(prefix []byte) bool {
+	return string(prefix) == "xml" || len(s.bound[string(prefix)]) > 0
+}
+
+func (s *xmlScanner) checkPrefixesBound(qualified []byte) error {
+	if colon := bytes.IndexByte(qualified, ':'); colon > 0 && !s.prefixBound(qualified[:colon]) {
+		return readError(CodeBadXML, s.part+unboundPrefixText)
+	}
+	for _, prefix := range s.attrPrefixes {
+		if !s.prefixBound(prefix) {
+			return readError(CodeBadXML, s.part+unboundPrefixText)
+		}
+	}
+	return nil
 }

@@ -480,6 +480,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 				if err := s.commitBindings(s.depth); err != nil {
 					return -1, err
 				}
+				if err := s.checkPrefixesBound(qualified); err != nil {
+					return -1, err
+				}
 			}
 			s.finish = s.origin + int64(index) + 1
 			return index + 1, s.handler.open(name, attributes)
@@ -498,6 +501,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			s.rootSeen = true
 			if s.strict {
 				if err := s.commitBindings(s.depth + 1); err != nil {
+					return -1, err
+				}
+				if err := s.checkPrefixesBound(qualified); err != nil {
 					return -1, err
 				}
 			}
@@ -559,6 +565,8 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 				if err := s.declare(attributeName, buffer[index+1:closing]); err != nil {
 					return -1, err
 				}
+			} else if colon := bytes.IndexByte(attributeName, ':'); colon > 0 {
+				s.attrPrefixes = append(s.attrPrefixes, attributeName[:colon])
 			}
 		}
 		if !bytes.HasPrefix(attributeName, []byte("xmlns")) {
