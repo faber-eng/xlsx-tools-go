@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader and the conversions with the npm package 0.27.0. Tests compare the CSV writer with the npm package 0.26.0. This document is for Go version v0.18.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.28.3. This document is for Go version v0.18.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -112,7 +112,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
-| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU: 0.45 s, peak memory 10 MB. | [Fill a template](#fill-a-template) |
+| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.45 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
 | Objects | `WriteObjects`, `WriteObjectSeq` | `ReadObjects` | The keys come from the header row. | [Write objects](#write-objects) |
 | Rows without HTML | `WriteRows`, `WriteSeq` | `ReadRows` | `WriteSeq` takes an `iter.Seq[Row]`. | [Write rows without HTML](#write-rows-without-html) |
 | Outputs | A file (`CreateFile`), any `io.Writer`, a `*io.PipeWriter` with `CloseWithError` | | | [Write a large table](#write-a-large-table) |
