@@ -73,12 +73,12 @@ func outputNameProblem(data []byte) error {
 }
 
 func TestOutputNameCheckerRefusesTheClasses(t *testing.T) {
-	for _, text := range []string{"<q:a/>", "<a q:b=\"1\"/>", "<a><b xmlns:q=\"u\"/><q:c/></a>", "<a:/>"} {
+	for _, text := range []string{"<a xmlnsfoo:bar=\"1\"/>", "<a xmlnsx:y=\"1\"/>", "<q:a/>", "<a q:b=\"1\"/>", "<a><b xmlns:q=\"u\"/><q:c/></a>", "<a:/>"} {
 		if outputNameProblem([]byte(text)) == nil {
 			t.Errorf("%q must not pass", text)
 		}
 	}
-	for _, text := range []string{"<a xml:space=\"preserve\"/>", "<x:a xmlns:x=\"u\"><x:b x:c=\"1\"/></x:a>", "<q:a q:b=\"1\" xmlns:q=\"u\"/>", "<a xmlns=\"u\"/>"} {
+	for _, text := range []string{"<a xml:space=\"preserve\"/>", "<x:a xmlns:x=\"u\"><x:b x:c=\"1\"/></x:a>", "<q:a q:b=\"1\" xmlns:q=\"u\"/>", "<a xmlns=\"u\"/>", "<a xmlns:xmlnsfoo=\"u\" xmlnsfoo:bar=\"1\"/>"} {
 		if err := outputNameProblem([]byte(text)); err != nil {
 			t.Errorf("%q: %v", text, err)
 		}
@@ -115,6 +115,8 @@ func TestStrictNameRules(t *testing.T) {
 		"binding of another prefix":         "<a xmlns:p=\"u\"><q:foo/></a>",
 		"prefix xmlns on an element":        "<xmlns:a/>",
 		"prefix xmlns on an attribute name": "<a xmlns:p=\"u\" xmlnsx:b=\"1\"/>",
+		"xmlnsfoo:bar without a binding":    "<a xmlnsfoo:bar=\"1\"/>",
+		"xmlnsx:y without a binding":        "<a xmlnsx:y=\"1\"/>",
 	}
 	for label, text := range unbound {
 		expectScanText(t, label, []byte(text), unboundTail)
@@ -133,6 +135,7 @@ func TestStrictNameRules(t *testing.T) {
 		"binding of a parent":            "<a xmlns:q=\"u\"><b><q:c q:d=\"1\"/></b></a>",
 		"rebound in a child":             "<a xmlns:q=\"u\"><b xmlns:q=\"v\"><q:c/></b><q:d/></a>",
 		"r:id with xmlns:r":              "<a xmlns:r=\"u\" r:id=\"1\"/>",
+		"xmlnsfoo with its binding":      "<a xmlns:xmlnsfoo=\"u\" xmlnsfoo:bar=\"1\"/>",
 	}
 	for label, text := range good {
 		for index, err := range scanOutcomes([]byte(text)) {
