@@ -86,6 +86,7 @@ type areaFill struct {
 	shifted     []byte
 	cells       []Cell
 	numbers     rowNumbers
+	mergeBase   int
 }
 
 func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag rowTagParts, output io.Writer) (*areaFill, error) {
@@ -94,8 +95,8 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 		width: plan.lastColumn - plan.firstColumn + 1, rowOffset: owner.planSet.offsetOf(index),
 	}
 	fill.columnKeys = make([]string, fill.width)
-	for key, slots := range plan.keySlots {
-		for _, slot := range slots {
+	for _, key := range plan.keys {
+		for _, slot := range plan.keySlots[key] {
 			cell := plan.cells[slot]
 			if cell.column >= plan.firstColumn && cell.column <= plan.lastColumn {
 				fill.columnKeys[cell.column-plan.firstColumn] = key
@@ -124,7 +125,23 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 		}
 	}
 	fill.layout = newTableLayout(fill, owner.typing, 0)
+	sheet := owner.areaSheetOf(plan.sheetIndex)
+	fill.mergeBase = sheet.mergeCount
+	for _, earlier := range sheet.areas {
+		if earlier >= index {
+			break
+		}
+		if before := owner.fillOf(earlier); before != nil {
+			fill.mergeBase += before.extraRows()*len(owner.plan.areas[earlier].merges) + before.merges.length()
+		}
+	}
+	owner.tailRows.Store(int64(sheet.lastRow - plan.row))
+	fill.publishRows()
 	return fill, nil
+}
+
+func (f *areaFill) publishRows() {
+	f.owner.rowCount.Store(int64(f.plan.row - 1 + f.rowOffset + f.layout.nextRow))
 }
 
 func (f *areaFill) extraRows() int {
@@ -139,6 +156,9 @@ func (f *areaFill) writeRow(cells []gridCell) error {
 	index := f.layout.nextRow
 	if err := f.owner.assertCanWrite(f.index, index+1); err != nil {
 		return err
+	}
+	if total := f.mergeBase + index*len(f.plan.merges) + f.merges.length(); total > maxMergesPerSheet {
+		return mergeLimitError(int64(total))
 	}
 	return f.emit(index, cells)
 }
@@ -245,7 +265,9 @@ func (f *areaFill) addRow(row Row) error {
 	if err := checkTemplateRow(&row); err != nil {
 		return err
 	}
-	return f.layout.addRow(row)
+	err := f.layout.addRow(row)
+	f.publishRows()
+	return err
 }
 
 func (f *areaFill) addRows(rows []Row) error {
@@ -268,6 +290,7 @@ func (f *areaFill) addValues(rows [][]Value) error {
 			cells[index] = Cell{Value: values[index]}
 		}
 		err := f.layout.addRow(Row{Cells: cells})
+		f.publishRows()
 		clear(cells)
 		if err != nil {
 			return err
@@ -366,5 +389,6 @@ func (f *areaFill) finish() error {
 		f.emitted++
 	}
 	f.finished = true
+	f.publishRows()
 	return nil
 }

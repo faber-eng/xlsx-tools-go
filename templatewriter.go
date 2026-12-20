@@ -159,21 +159,22 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 		writer.handles = append(writer.handles, &TemplateAreaWriter{owner: writer, index: index})
 	}
 	if path != nil {
-		file, err := os.Create(*path)
-		if err != nil {
-			return nil, fmt.Errorf("xlsx: create file: %w", err)
-		}
-		writer.file = file
-		writer.target = file
+		writer.path = *path
 	} else {
+		writer.output = output
 		writer.target = output
 	}
+	first := &plan.areas[0]
+	writer.rowCount.Store(int64(first.row - 1))
+	writer.tailRows.Store(int64(writer.areaSheetOf(first.sheetIndex).lastRow - first.row))
 	if err := t.register(writer); err != nil {
-		writer.removeFile()
 		return nil, err
 	}
 	return writer, nil
 }
+
+var errWriterBusy = errors.New("xlsx: the template writer is busy. A Write call, Close or a callback of the writer is running. " +
+	"Fix: call the Write methods and Close one at a time, and not from the iterator or the Logger of the writer. Abort is safe at any time")
 
 type writerState int
 
@@ -183,8 +184,25 @@ const (
 	writerAborted
 )
 
+// TemplateWriter fills one template into one output. Call the Write methods and
+// Close from one goroutine, one at a time. A Write call, Close or Abort from a
+// callback of the writer (the iterator of WriteObjectSeq or the Logger), or
+// from another goroutine while a Write call runs, returns errWriterBusy for
+// the Write methods and Close. The writer has no lock that can block.
+// RowCount and RemainingRows read atomic values and are safe at any time and
+// from any callback. The Logger runs with no lock held. Abort is safe from any
+// goroutine and from any callback: it closes an output that has CloseWithError
+// (such as an io.PipeWriter), so a Write that blocks on the output returns, and
+// it never waits. If a Write call runs, that call aborts the writer, removes the
+// file and returns an error before it returns. CreateFile makes the file at the
+// first Write call, so a writer that stops before it leaves an old file as it is.
 type TemplateWriter struct {
-	mu          sync.Mutex
+	busy        atomic.Bool
+	done        atomic.Bool
+	output      io.Writer
+	path        string
+	rowCount    atomic.Int64
+	tailRows    atomic.Int64
 	template    *Template
 	plan        *templatePlan
 	options     TemplateWriterOptions
@@ -270,9 +288,17 @@ func (w *TemplateWriter) checkStop() error {
 	return nil
 }
 
-func (w *TemplateWriter) guard(operation func() error) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+func (w *TemplateWriter) guard(operation func() error) (result error) {
+	if !w.busy.CompareAndSwap(false, true) {
+		return errWriterBusy
+	}
+	defer w.busy.Store(false)
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			w.abortLocked(fmt.Errorf("xlsx: the template writer stopped on a panic: %v", recovered))
+			panic(recovered)
+		}
+	}()
 	if w.state != writerOpen {
 		return w.closedError()
 	}
@@ -288,6 +314,11 @@ func (w *TemplateWriter) guard(operation func() error) error {
 		if abortErr := w.abortLocked(err); abortErr != nil {
 			return errors.Join(err, abortErr)
 		}
+		return err
+	}
+	if w.state == writerOpen && w.stopping.Load() {
+		err := w.stoppedError()
+		w.abortLocked(err)
 		return err
 	}
 	return nil
@@ -307,27 +338,11 @@ func (w *TemplateWriter) Area(name string) (*TemplateAreaWriter, error) {
 }
 
 func (w *TemplateWriter) RowCount() int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.rowCountLocked()
-}
-
-func (w *TemplateWriter) rowCountLocked() int {
-	index := max(w.current, 0)
-	rows := w.plan.areas[index].row - 1
-	if fill := w.fillOf(index); fill != nil {
-		rows += fill.rowOffset + fill.layout.nextRow
-	}
-	return rows
+	return int(w.rowCount.Load())
 }
 
 func (w *TemplateWriter) RemainingRows() int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	index := max(w.current, 0)
-	area := &w.plan.areas[index]
-	sheet := w.areaSheetOf(area.sheetIndex)
-	return w.maxRows - w.rowCountLocked() - (sheet.lastRow - area.row)
+	return w.maxRows - int(w.rowCount.Load()) - int(w.tailRows.Load())
 }
 
 func (w *TemplateWriter) areaSheetOf(sheetIndex int) *areaSheetPlan {
@@ -372,11 +387,13 @@ func (w *TemplateWriter) addedMerges(sheet *areaSheetPlan) int {
 
 func (w *TemplateWriter) checkMerges(sheetIndex int) error {
 	sheet := w.areaSheetOf(sheetIndex)
-	existing := sheet.mergeCount
+	added := 0
 	for _, index := range sheet.areas {
-		existing -= len(w.plan.areas[index].merges)
+		if fill := w.fillOf(index); fill != nil {
+			added += fill.extraRows()*len(w.plan.areas[index].merges) + fill.merges.length()
+		}
 	}
-	return checkMergeLimit(int64(existing), int64(w.addedMerges(sheet)))
+	return checkMergeLimit(int64(sheet.mergeCount), int64(added))
 }
 
 func (w *TemplateWriter) requireSingleArea() (int, error) {
@@ -390,11 +407,11 @@ func (w *TemplateWriter) requireSingleArea() (int, error) {
 
 func (w *TemplateWriter) writeSingle(operation func(fill *areaFill) error) error {
 	return w.guard(func() error {
-		if err := w.ensureStarted(); err != nil {
-			return err
-		}
 		index, err := w.requireSingleArea()
 		if err != nil {
+			return err
+		}
+		if err := w.ensureStarted(); err != nil {
 			return err
 		}
 		if err := w.activate(index); err != nil {
@@ -486,6 +503,7 @@ func (w *TemplateWriter) Close() (TemplateResult, error) {
 			return err
 		}
 		w.state = writerEnded
+		w.done.Store(true)
 		w.template.release(w)
 		result = w.result()
 		w.log(fmt.Sprintf("Template filled: %d rows", result.Rows))
@@ -499,8 +517,18 @@ func (w *TemplateWriter) Close() (TemplateResult, error) {
 
 func (w *TemplateWriter) Abort(cause error) error {
 	w.requestStop(cause)
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	if w.output != nil && !w.done.Load() {
+		if closer, closable := w.output.(errorCloser); closable {
+			if cause == nil {
+				cause = ErrExportStopped
+			}
+			closer.CloseWithError(cause)
+		}
+	}
+	if !w.busy.CompareAndSwap(false, true) {
+		return nil
+	}
+	defer w.busy.Store(false)
 	return w.abortLocked(cause)
 }
 
@@ -509,6 +537,7 @@ func (w *TemplateWriter) abortLocked(cause error) error {
 		return nil
 	}
 	w.state = writerAborted
+	w.done.Store(true)
 	w.closeReason = cause
 	if cause != nil {
 		w.log("Fill stopped: " + cause.Error())
@@ -525,7 +554,7 @@ func (w *TemplateWriter) abortLocked(cause error) error {
 	var failures []error
 	if w.out != nil {
 		failures = append(failures, w.out.abort(cause))
-	} else if closer, closable := w.target.(errorCloser); closable {
+	} else if closer, closable := w.output.(errorCloser); closable {
 		if cause == nil {
 			cause = ErrExportStopped
 		}
@@ -629,6 +658,14 @@ func (w *TemplateWriter) ensureStarted() error {
 	}
 	w.started = true
 	plan := w.plan
+	if w.output == nil {
+		file, err := os.Create(w.path)
+		if err != nil {
+			return fmt.Errorf("xlsx: create file: %w", err)
+		}
+		w.file = file
+		w.target = file
+	}
 	w.out = newTemplateOutput(w.target, w.options.Async)
 	w.deriver = newStyleDeriver(plan.styles)
 	w.archive = plan.archive.withBudget(plan.maxUncompressed)

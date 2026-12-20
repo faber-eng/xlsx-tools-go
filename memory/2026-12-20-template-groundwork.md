@@ -78,3 +78,16 @@
 - A bad shared index gives `BAD_VALUE` with the npm text `The sheet "<name>" has a shared formula with the index "<si>".` A shared formula without `si`, or with `si="-1"`, stays legal.
 - Difference: npm accepts a whole number index above 2,147,483,647. Go refuses it, because the index is an `int` on 32-bit builds too.
 - Difference: take a self-closing tag with an attribute edit and a pause, and an insert before its end in the close event. Go writes the tag and the insert in the right order. npm 0.28.2 refuses this case with an error. The fill does not use it.
+
+## Writer rules after review of U6
+
+- The template writer has no lock. A flag `busy` shows that a Write call, `Close` or `Abort` runs. A Write call or `Close` while a call runs returns `errWriterBusy`. This also applies to a call from the iterator of `WriteObjectSeq` or from the `Logger`.
+- `RowCount` and `RemainingRows` read atomic values. They are safe at any time and from any callback. The fill updates the values after each row.
+- The `Logger` runs with no lock held. It can call `RowCount`, `RemainingRows` and `Abort`.
+- `Abort` is safe from any goroutine and from any callback. It sets the stop flag first. Then it closes an output that has `CloseWithError` (an `io.PipeWriter`), so a Write call that blocks on the output returns. It never waits.
+- If a Write call runs, that call aborts the writer, removes the file and returns an error. `Template.Close` uses `Abort`, so it does not wait for a blocked write.
+- A panic in the iterator of the caller aborts the writer. The file handle closes and the new file goes away. Then the panic goes on.
+- `CreateFile` makes the file at the first Write call, in `ensureStarted`. An `Abort`, a `Template.Close` or a refused call before the start leaves an old file as it is. An error after the start removes the file that this writer made. npm also opens the file at the first write.
+- The key of a column comes from `plan.keys` in the order of insertion. A cell with a marker key and a table column name takes the last one, as npm does. A Go map is never the source of an order in the template files.
+- The merge limit follows npm `checkMerges`. The total is the merge count of the sheet. For each filled area it adds the extra rows times the merges of the area row, plus the merges of the fill.
+- The check of the area row also runs at each row, so one `WriteObjectSeq` stops at the limit row. The message gives the total at that row. npm gives the total at the end of the call.

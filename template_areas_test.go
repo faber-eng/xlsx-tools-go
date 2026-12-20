@@ -721,6 +721,38 @@ func TestTemplateWriterStopsEveryRunOnEveryPath(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		broken, err := template.NewWriter(tplFailingOutput{}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := broken.WriteObjects(tplItems(2)); err == nil {
+			if _, err := broken.Close(); err == nil {
+				t.Fatal("a failing output works")
+			}
+		}
+
+		pipeReader, pipeWriter := io.Pipe()
+		piped, err := template.NewWriter(pipeWriter, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pipeDone := make(chan struct{})
+		go func() {
+			defer close(pipeDone)
+			io.Copy(io.Discard, pipeReader)
+		}()
+		if err := piped.WriteObjects(tplItems(2)); err != nil {
+			t.Fatal(err)
+		}
+		piped.Abort(errors.New("stop"))
+		<-pipeDone
+
+		early, err := template.NewWriter(io.Discard, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		early.Abort(errors.New("stop"))
+
 		other := tplMustOpen(t, source, tplFullOpen)
 		stopped, err := other.NewWriter(io.Discard, options)
 		if err != nil {
