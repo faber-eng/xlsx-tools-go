@@ -269,6 +269,10 @@ func appendFormulaReference(dst []byte, kind, column, row, flags int) []byte {
 	return strconv.AppendInt(dst, int64(row), 10)
 }
 
+func unitsExceed(text []byte, limit int) bool {
+	return len(text) > limit && utf16UnitsOfBytes(text) > limit
+}
+
 func utf16UnitsOfBytes(text []byte) int {
 	units := 0
 	for len(text) > 0 {

@@ -132,7 +132,7 @@ func TestTemplateAreaOptionErrors(t *testing.T) {
 	_, err = tplOpen(t, data, TemplateOptions{Area: CellArea("Data", "A5:B6")})
 	tplExpectTemplateError(t, err, TemplateNoArea, `"A5:B6"`)
 	_, err = tplOpen(t, data, TemplateOptions{Area: CellArea("Data", "")})
-	tplExpectTemplateError(t, err, TemplateNoArea, "needs a table or a cell")
+	tplExpectTemplateError(t, err, TemplateNoArea, `The area cell "" is not a cell reference such as A5.`)
 	_, err = tplOpen(t, data, TemplateOptions{Sheet: "Nope"})
 	tplExpectTemplateError(t, err, TemplateNoArea, `"Nope"`, "Data, Summary")
 }

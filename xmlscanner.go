@@ -166,8 +166,8 @@ func (s *xmlScanner) scan(source io.Reader) error {
 		}
 		filled = copy(buffer, buffer[position:filled])
 		s.origin += int64(position)
-		if filled > maxXMLTokenBytes {
-			return s.fail(fmt.Sprintf("a token is longer than %d bytes", maxXMLTokenBytes))
+		if unitsExceed(buffer[:filled], maxXMLTokenBytes) {
+			return s.fail(fmt.Sprintf("a token is longer than %d characters", maxXMLTokenBytes))
 		}
 		if atEnd {
 			break
