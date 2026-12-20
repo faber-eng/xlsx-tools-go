@@ -2381,7 +2381,28 @@ Other agents can read the same file. It is a Markdown file.
 
 ## Roadmap
 
-Done: the writer, the reader for `.xlsx`, `.xls` and the HTML, XML and text files with an `.xls` name, the conversions, pictures, charts and formula reading. Done in 0.14: column width rules and more input encodings. Done in 0.15: `Collect`, UTC date and time for text with `Z` or an offset, and the state of a sheet. Done in 0.18: templates. Next: `.ods` files, and more sheet features, with the same flat memory, then a speed pass and 1.0.0.
+### Done
+
+- [x] Streaming `.xlsx` writer: styles, sheets, types
+- [x] Step 1: formulas, links, dropdown lists and objects
+- [x] Step 2: streaming `.xlsx` reader
+- [x] Step 3: CSV and JSON conversion, and the command line tool
+- [x] Step 4: `.xls` reader
+- [x] Step 4b: HTML, XML and text files with an `.xls` name
+- [x] Step 5: pictures
+- [x] Step 6: charts
+- [x] Step 6b: read formulas
+- [x] Step 6c: column width rules and input encodings
+- [x] Step 7: fill templates
+
+### Next
+
+- [ ] Step 8: read `.ods` files
+- [ ] Step 9: protection, comments, conditional formats and rich text
+- [ ] Speed pass and API review
+- [ ] 1.0.0
+
+Each step keeps the same flat memory.
 
 ```mermaid
 flowchart TB
