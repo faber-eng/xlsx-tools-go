@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-attribute-name-digit",
+ "description": "An attribute name that starts with a digit.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

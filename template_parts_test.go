@@ -24,14 +24,23 @@ type templatePartsCase struct {
 }
 
 var templatePartsHiddenReferences = map[string][]string{
-	"two-areas-r0":    {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
-	"two-areas-r3":    {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
-	"two-areas-r1000": {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
-	"basic-r0":        {"'Sales Data'!$E$5:$E$5"},
-	"basic-r1":        {"'Sales Data'!$E$5:$E$5"},
-	"basic-r3":        {"'Sales Data'!$E$5:$E$5"},
-	"basic-r1000":     {"'Sales Data'!$E$5:$E$5"},
-	"date-utc-r3":     {"'Sales Data'!$E$5:$E$5"},
+	"two-areas-r0":                        {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
+	"two-areas-r3":                        {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
+	"two-areas-r1000":                     {"'Data'!$B$5:$B$5", "'Data'!$B$10:$B$10", "'Data'!$B$6"},
+	"basic-r0":                            {"'Sales Data'!$E$5:$E$5"},
+	"basic-r1":                            {"'Sales Data'!$E$5:$E$5"},
+	"basic-r3":                            {"'Sales Data'!$E$5:$E$5"},
+	"basic-r1000":                         {"'Sales Data'!$E$5:$E$5"},
+	"date-utc-r3":                         {"'Sales Data'!$E$5:$E$5"},
+	"prefix-a-root-prefix-merges":         {"'Data'!$B$5:$B$5"},
+	"prefix-a-root-prefix-no-merge-cells": {"'Data'!$B$5:$B$5"},
+	"prefix-a-root-prefix-objects":        {"'Data'!$B$5:$B$5"},
+	"prefix-b-default-and-prefix-merges":  {"'Data'!$B$5:$B$5"},
+	"prefix-b-default-and-prefix-objects": {"'Data'!$B$5:$B$5"},
+	"prefix-c-sheet-data-rebinds-merges":  {"'Data'!$B$5:$B$5"},
+	"prefix-c-sheet-data-rebinds-objects": {"'Data'!$B$5:$B$5"},
+	"prefix-d-two-prefixes-merges":        {"'Data'!$B$5:$B$5"},
+	"prefix-d-two-prefixes-objects":       {"'Data'!$B$5:$B$5"},
 }
 
 func rewriteTemplatePart(t *testing.T, plan *templatePlan, name string, handler *xmlRewriteHandler) []byte {
@@ -47,7 +56,7 @@ func rewriteTemplatePart(t *testing.T, plan *templatePlan, name string, handler 
 	}
 	defer reader.Close()
 	var output bytes.Buffer
-	if err := rewriteXML(reader, handler, entry.name, &output); err != nil {
+	if err := rewriteXMLStrict(reader, handler, entry.name, &output); err != nil {
 		t.Fatalf("%s: %v", entry.name, err)
 	}
 	return output.Bytes()

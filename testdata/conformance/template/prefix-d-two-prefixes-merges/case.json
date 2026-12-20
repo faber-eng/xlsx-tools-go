@@ -1,0 +1,30 @@
+{
+ "name": "prefix-d-two-prefixes-merges",
+ "description": "A root that binds the main namespace to the prefixes x and w, with w in the sheet data. Rows with a colspan and a link.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "spanned",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "b",
+      "link": "https://example.com"
+     },
+     {
+      "value": "c"
+     }
+    ]
+   ],
+   "count": 2
+  }
+ ]
+}

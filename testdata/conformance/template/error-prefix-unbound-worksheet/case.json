@@ -1,0 +1,7 @@
+{
+ "name": "error-prefix-unbound-worksheet",
+ "description": "The worksheet prefix is not bound to the main namespace.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

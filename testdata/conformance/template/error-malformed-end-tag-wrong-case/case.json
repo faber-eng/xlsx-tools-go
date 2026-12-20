@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-end-tag-wrong-case",
+ "description": "An end tag with the wrong case.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

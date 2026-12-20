@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "LIMIT",
+ "message": "xl/worksheets/sheet1.xml has more than 1024 namespace declarations in scope"
+}

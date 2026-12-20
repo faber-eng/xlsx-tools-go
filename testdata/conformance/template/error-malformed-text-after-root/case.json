@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-text-after-root",
+ "description": "Text after the root element.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

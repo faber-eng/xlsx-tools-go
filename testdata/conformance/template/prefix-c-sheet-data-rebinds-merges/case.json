@@ -1,0 +1,30 @@
+{
+ "name": "prefix-c-sheet-data-rebinds-merges",
+ "description": "A sheetData element that binds the prefix y to the main namespace for its rows. Rows with a colspan and a link.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "spanned",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "b",
+      "link": "https://example.com"
+     },
+     {
+      "value": "c"
+     }
+    ]
+   ],
+   "count": 2
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-no-root",
+ "description": "A part with a declaration and no root element.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

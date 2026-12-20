@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-fuzz-77-bytes",
+ "description": "The 77-byte sheet of the first fuzz finding.",
+ "open": {},
+ "values": {},
+ "writes": []
+}
