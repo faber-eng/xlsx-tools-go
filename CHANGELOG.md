@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.0 (unreleased)
+## 0.18.0 (2026-12-20)
 
 This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.3. The conformance tests use this npm version.
 
@@ -30,6 +30,7 @@ This version adds templates. It follows the template feature of `@faber-eng/xlsx
 - The reader counts a relationship attribute (limit 4,096) and a sheet name (limit 1,024) in UTF-16 units, as the npm package does. Before, it counted bytes. A sheet name of 400 CJK characters gave `CodeLimit`. A hyperlink target of 1,500 CJK characters gave `CodeLimit` too.
 - The message for a token that is too long says "characters" and counts UTF-16 units: "a token is longer than 1048576 characters". Before, it said "bytes" and counted bytes.
 - The reader now uses the plain attribute when an element has the same attribute with and without a prefix, for example `r` and `x:r`. For relationship ids it uses the `r:id` attribute. Before, a `sheet` element with `id="rId2" r:id="rId1"` read the relationship `rId2`.
+- `xlsx-tools --version` now gives 0.18.0 when you build the command from a clone of the repository. Before, it gave 0.13.1.
 
 ## 0.17.0 (2026-12-19)
 

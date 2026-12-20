@@ -145,4 +145,4 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 
 ## Releases
 
-A release is a git tag `vX.Y.Z`. Do not move or remove a tag after you push it: the Go module proxy keeps each version permanently. Write the changes in `CHANGELOG.md` before you make the tag.
+A release is a git tag `vX.Y.Z`. Do not move or remove a tag after you push it: the Go module proxy keeps each version permanently. Write the changes in `CHANGELOG.md` before you make the tag. Set `fallbackVersion` in `cmd/xlsx-tools/main.go` to the new version in the same commit.
