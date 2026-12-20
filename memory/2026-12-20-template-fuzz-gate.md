@@ -1,0 +1,17 @@
+# Template fuzz gate
+
+**Date:** 2026-12-20 · **Version:** 0.18.1
+
+**Context:** A template part that was not well formed opened and filled, and the output did not read. The fuzz run found it. The run did not stop on that class of input, because it checked only the zip and the rows.
+
+**Decision:**
+- Run the three template targets with `-fuzzminimizetime=0`: `FuzzTemplateOpen`, `FuzzTemplateSheetXML` and `FuzzTemplateParts`. Set `TEMPLATE_FUZZ_DUMP` to a new empty folder and `TEMPLATE_FUZZ_OUTCOME_FILE` to a new file for each run.
+- The gate fails when one of these is true:
+  - The exit code is not zero.
+  - The output has a line `Failing input written`.
+  - The outcome tally has the key `""`.
+  - The dump folder has a new file.
+- Each run reports the number of worker process IDs (`pid`) in the tally. A run with fewer workers than expected does not count.
+- Each fill output goes through `strictOutputProblem` (`encoding/xml` with `Strict` on) beside the read-back check. The check covers each XML part that the output changed. It needs one root, no text outside the root, and no attribute twice.
+- The check does not cover problems of single characters. Examples: bytes that are not UTF-8, characters that XML does not allow, a bad reference, a `<` in an attribute value and a bad XML declaration. The scanner accepts these as the npm package does. `scrubCharacters` replaces them before the check.
+- `TestTemplateSavedFuzzFailures` reads the packages in `testdata/template-fuzz`. A name that starts with `badxml-` must give `CodeBadXML` at open.

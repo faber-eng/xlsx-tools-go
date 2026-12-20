@@ -22,6 +22,9 @@ go test -run '^$' -fuzz FuzzChartRange -fuzztime 3m
 go test -run '^$' -fuzz FuzzFormula -fuzztime 10m
 go test -run '^$' -fuzz FuzzInsertRows -fuzztime 3m
 go test -run '^$' -fuzz FuzzWriterFormulaRoundTrip -fuzztime 5m
+go test -run '^$' -fuzz FuzzTemplateOpen -fuzztime 10m -fuzzminimizetime=0
+go test -run '^$' -fuzz FuzzTemplateSheetXML -fuzztime 10m -fuzzminimizetime=0
+go test -run '^$' -fuzz FuzzTemplateParts -fuzztime 10m -fuzzminimizetime=0
 go run ./bench/images
 go run ./bench/charts
 ```
@@ -145,4 +148,4 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 
 ## Releases
 
-A release is a git tag `vX.Y.Z`. Do not move or remove a tag after you push it: the Go module proxy keeps each version permanently. Write the changes in `CHANGELOG.md` before you make the tag. Set `fallbackVersion` in `cmd/xlsx-tools/main.go` to the new version in the same commit.
+A release is a git tag `vX.Y.Z`. Do not move or remove a tag after you push it: the Go module proxy keeps each version permanently. Write the changes in `CHANGELOG.md` before you make the tag. Run the template fuzz gate of `memory/2026-12-20-template-fuzz-gate.md` before a release that changes the template code. Set `fallbackVersion` in `cmd/xlsx-tools/main.go` to the new version in the same commit.

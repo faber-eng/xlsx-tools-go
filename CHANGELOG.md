@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.1 (unreleased)
+
+This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.4 for templates.
+
+### Fixed
+
+- A template with a part that is not well formed XML opened and filled, and the output did not read. Now the open gives a `*ReadError` with the code `CodeBadXML`. An end tag must name the open element (`</>` fails). A name must be valid (`<0>` fails). A part has one root element. Text cannot be outside the root element. A worksheet needs the end of its `sheetData`. A `row` after it also gives `CodeBadXML`. The check covers these parts of the template: worksheets, workbook, relationships, content types, styles, shared strings, tables, drawings and charts. The readers of `OpenWorkbook` do not change.
+- A template that used a prefix for its elements (for example `<x:row>`) filled into a file with elements of mixed form. Now the elements that the fill writes use the prefix of the main namespace that is in scope. This covers the rows, the cells, the added merges, the hidden names and the new styles. A template with a prefix that the main namespace does not use gives a `*ReadError` with the code `CodeBadXML` when you open it.
+- An element with the same attribute twice (for example `<row r="2" r="2">`) opened and filled into a file that was not well formed. Now the open gives a `*ReadError` with the code `CodeBadXML`.
+- A template part can have 1,024 namespace declarations in one element, and 1,024 in scope together. A part with more gives a `*ReadError` with the code `CodeLimit` when you open it. Before, deeply nested declarations used much time and memory.
+
 ## 0.18.0 (2026-12-20)
 
 This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.3. The conformance tests use this npm version.

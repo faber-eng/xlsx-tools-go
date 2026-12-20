@@ -874,7 +874,11 @@ Other refusals: a file with macros (`.xlsm`, `.xltm`) fails with `TemplateMacros
 
 The library compares the relationship types without regard to the letter case. Such a file can read other files or call other computers when a person opens the output. Set `TemplateOptions.AllowActiveContent` to `true` when you trust the template. The library then copies these parts as they are.
 
-A cell that has its `<v>` value before its `<f>` formula fails with `CodeBadXML` when you open the template. The message names the cell and the sheet. Excel writes the formula first. Save the template again in Excel. The template can also fail with a `*ReadError` for other reasons. Two examples are a file with a password and a file that is not an `.xlsx` file.
+A cell that has its `<v>` value before its `<f>` formula fails with `CodeBadXML` when you open the template. The message names the cell and the sheet. Excel writes the formula first. Save the template again in Excel.
+
+A template with a part that is not well formed XML fails with `CodeBadXML` when you open the template. The message names the part. An end tag must name the open element. A name must be valid. A part has one root element. Text cannot be outside the root element. An element cannot have the same attribute twice. A worksheet also needs the end of its `sheetData`, and it cannot have a `row` after it. A template can use a prefix for its elements (`<x:row>`). The library writes its elements with the prefix of the main namespace. If no prefix in scope is bound to the main namespace, the open fails with `CodeBadXML`. Save the template again in Excel.
+
+The template can also fail with a `*ReadError` for other reasons. Two examples are a file with a password and a file that is not an `.xlsx` file.
 
 #### Call the writer in the right way
 
@@ -1977,6 +1981,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Custom number formats of the template | 65,536 | fixed | `CodeLimit` |
 | Columns of a table | 16,384 | fixed | `CodeLimit` |
 | One XML token of a template part (for example the text of a formula) | 1,048,576 characters | fixed | `CodeLimit` |
+| Namespace declarations of a template part | 1,024 in one element, 1,024 in scope together | fixed | `CodeLimit` |
 | Text, comments and processing instructions between a cell tag and its formula, when the cell has a cached value type | 4,194,304 characters | fixed | `CodeLimit` |
 | Hidden names for formulas that depend on the rows | 65,536 | fixed | `CodeLimit` |
 | Formula text, also after the rows move. This includes defined names, charts and tables, and the check is at `OpenTemplate`. | 8,192 characters | fixed | `CodeLimit` |
