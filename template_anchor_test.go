@@ -21,8 +21,8 @@ func anchorPackage(tail string, macro bool) tplPackage {
 func TestAnAnchorRowAfterTheSheetDataIsNotASheetRow(t *testing.T) {
 	tplExpectFullOpenError(t, anchorPackage(controlsTail, true), TemplateActiveContent)
 	tplExpectFullOpenError(t, anchorPackage(oleTail, true), TemplateActiveContent)
-	tplExpectFullOpenError(t, anchorPackage(controlsTail, false), TemplateUnsupportedFeature, "(controls)", "form control")
-	tplExpectFullOpenError(t, anchorPackage(oleTail, false), TemplateUnsupportedFeature, "oleObjects", "OLE object")
+	tplExpectFullOpenError(t, anchorPackage(controlsTail, false), TemplateUnsupportedFeature, "an object (controls) such as an OLE object or a form control")
+	tplExpectFullOpenError(t, anchorPackage(oleTail, false), TemplateUnsupportedFeature, "an object (oleObjects) such as an OLE object or a form control")
 }
 
 func TestARowOfTheMainNamespaceAfterTheSheetDataIsRefused(t *testing.T) {
