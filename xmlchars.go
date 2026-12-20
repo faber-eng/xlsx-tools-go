@@ -1,8 +1,13 @@
 package xlsx
 
-import "unicode/utf8"
+import (
+	"encoding/binary"
+	"unicode/utf8"
+)
 
 const (
+	highBits            = 0x8080808080808080
+	lowLimits           = 0x2020202020202020
 	notUTF8Message      = "the part has bytes that are not UTF-8"
 	badCharacterMessage = "the part has a character that XML does not allow"
 )
@@ -36,6 +41,16 @@ func (c *xmlCharChecker) feed(chunk []byte) (string, int) {
 	}
 	length := len(chunk)
 	for index < length {
+		for index+8 <= length {
+			word := binary.LittleEndian.Uint64(chunk[index:])
+			if word&highBits != 0 || (word-lowLimits)&^word&highBits != 0 {
+				break
+			}
+			index += 8
+		}
+		if index >= length {
+			break
+		}
 		code := chunk[index]
 		if code < 0x80 {
 			if code < 0x20 && code != '\t' && code != '\n' && code != '\r' {

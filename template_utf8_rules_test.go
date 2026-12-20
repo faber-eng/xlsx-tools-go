@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func expectScanText(t *testing.T, label string, data []byte, tail string, cuts ...int) {
@@ -303,4 +304,49 @@ func TestSavedMutatedSheetGivesTheBytesText(t *testing.T) {
 	}
 	_, err = OpenTemplateReader(bytes.NewReader(data), int64(len(data)), TemplateOptions{})
 	expectBadXML(t, err, malformedPart+utf8Tail)
+}
+
+func referenceCharacterProblem(data []byte) string {
+	for position := 0; position < len(data); {
+		code, size := utf8.DecodeRune(data[position:])
+		if code == utf8.RuneError && size <= 1 {
+			return notUTF8Message
+		}
+		if code < 0x20 && code != '\t' && code != '\n' && code != '\r' || code == 0xfffe || code == 0xffff {
+			return badCharacterMessage
+		}
+		position += size
+	}
+	return ""
+}
+
+func TestCharacterCheckerMatchesTheReference(t *testing.T) {
+	state := uint64(0x9e3779b97f4a7c15)
+	next := func() uint64 {
+		state ^= state << 13
+		state ^= state >> 7
+		state ^= state << 17
+		return state
+	}
+	alphabet := []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabc xyz<>\t\n\r\x00\x01\x1f\x7f\x80\xbf\xc2\xe6\x97\xa5\xef\xbf\xbe\xed\xa0\xf0\x9f\x98\x80\xf4\x90")
+	for round := 0; round < 20000; round++ {
+		data := make([]byte, int(next()%150))
+		for index := range data {
+			data[index] = alphabet[next()%uint64(len(alphabet))]
+		}
+		want := referenceCharacterProblem(data)
+		var checker xmlCharChecker
+		got := ""
+		for rest := data; len(rest) > 0 && got == ""; {
+			cut := 1 + int(next()%uint64(len(rest)))
+			got, _ = checker.feed(rest[:cut])
+			rest = rest[cut:]
+		}
+		if got == "" {
+			got = checker.finish()
+		}
+		if got != want {
+			t.Fatalf("%q: got %q, want %q", data, got, want)
+		}
+	}
 }
