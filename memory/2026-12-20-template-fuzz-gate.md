@@ -15,3 +15,6 @@
 - Each fill output goes through `strictOutputProblem` (`encoding/xml` with `Strict` on) beside the read-back check. The check covers each XML part that the output changed. It needs one root, no text outside the root, and no attribute twice.
 - The check does not cover problems of single characters. Examples: bytes that are not UTF-8, characters that XML does not allow, a bad reference, a `<` in an attribute value and a bad XML declaration. The scanner accepts these as the npm package does. `scrubCharacters` replaces them before the check.
 - `TestTemplateSavedFuzzFailures` reads the packages in `testdata/template-fuzz`. A name that starts with `badxml-` must give `CodeBadXML` at open.
+- In the 0.18.0 gate run, `FuzzTemplateOpen` got only about 0.02% of its inputs past the zip layer. That is 1,618 of at least 9,371,500 inputs.
+- A mutator that knows the structure of a template is an item for 1.0. It must keep the zip valid and change the XML inside the parts.
+- Keep the fuzz corpus of the bench box between runs.
