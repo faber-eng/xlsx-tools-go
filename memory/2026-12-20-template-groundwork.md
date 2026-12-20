@@ -91,3 +91,24 @@
 - The key of a column comes from `plan.keys` in the order of insertion. A cell with a marker key and a table column name takes the last one, as npm does. A Go map is never the source of an order in the template files.
 - The merge limit follows npm `checkMerges`. The total is the merge count of the sheet. For each filled area it adds the extra rows times the merges of the area row, plus the merges of the fill.
 - The check of the area row also runs at each row, so one `WriteObjectSeq` stops at the limit row. The message gives the total at that row. npm gives the total at the end of the call.
+
+## Caller rules of TemplateWriter (U6 round 2, README text in U8)
+
+TemplateWriter fills one template into one output. Call the Write methods and
+Close from one goroutine, one at a time. The writer has no lock that can block.
+
+A Write call or Close while another call of the writer runs returns
+errWriterBusy. This is also true from a callback of the writer: the iterator
+of WriteObjectSeq and the Logger. The Logger runs with no lock held.
+
+RowCount and RemainingRows are safe at any time, also from a callback.
+
+Abort is safe from any goroutine and from any callback, and it never waits.
+It closes an output that has CloseWithError, such as an io.PipeWriter. Then a
+Write call that waits on that output returns. A Write call that runs at that
+time stops the writer, removes the file and returns an error. Go cannot stop
+a Write that waits on an output with no CloseWithError. To stop it, close
+that output yourself.
+
+CreateFile makes the file at the first Write call. A writer that stops before
+that call leaves an old file as it is.

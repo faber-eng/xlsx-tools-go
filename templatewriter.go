@@ -184,24 +184,6 @@ const (
 	writerAborted
 )
 
-// TemplateWriter fills one template into one output. Call the Write methods and
-// Close from one goroutine, one at a time. The writer has no lock that can block.
-//
-// A Write call or Close while another call of the writer runs returns
-// errWriterBusy. This is also true from a callback of the writer: the iterator
-// of WriteObjectSeq and the Logger. The Logger runs with no lock held.
-//
-// RowCount and RemainingRows are safe at any time, also from a callback.
-//
-// Abort is safe from any goroutine and from any callback, and it never waits.
-// It closes an output that has CloseWithError, such as an io.PipeWriter. Then a
-// Write call that waits on that output returns. A Write call that runs at that
-// time stops the writer, removes the file and returns an error. Go cannot stop
-// a Write that waits on an output with no CloseWithError. To stop it, close
-// that output yourself.
-//
-// CreateFile makes the file at the first Write call. A writer that stops before
-// that call leaves an old file as it is.
 type TemplateWriter struct {
 	busy        atomic.Bool
 	done        atomic.Bool
