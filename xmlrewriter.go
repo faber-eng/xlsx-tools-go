@@ -49,6 +49,7 @@ type xmlTagEdit struct {
 	maxUnits      int
 	isOpen        bool
 	pause         func(output io.Writer) error
+	pauseAfter    func(output io.Writer) error
 	holdChild     bool
 	keepHolding   bool
 	dropHeldText  bool
@@ -70,6 +71,7 @@ func (e *xmlTagEdit) reset(isOpen bool) {
 	e.maxUnits = maxXMLTransformUnits
 	e.isOpen = isOpen
 	e.pause = nil
+	e.pauseAfter = nil
 	e.holdChild = false
 	e.keepHolding = false
 	e.dropHeldText = false
@@ -102,6 +104,10 @@ func (e *xmlTagEdit) tagAround(name string) (string, string) {
 
 func (e *xmlTagEdit) pauseBefore(callback func(output io.Writer) error) {
 	e.pause = callback
+}
+
+func (e *xmlTagEdit) pauseAfterTag(callback func(output io.Writer) error) {
+	e.pauseAfter = callback
 }
 
 func (e *xmlTagEdit) holdForChild() {
@@ -642,6 +648,18 @@ func (r *xmlRewriter) onText(text []byte) error {
 }
 
 func (r *xmlRewriter) onOpen(name []byte, attributes *xmlAttributes) error {
+	r.edit.pauseAfter = nil
+	if err := r.openCore(name, attributes); err != nil {
+		return err
+	}
+	if r.edit.pauseAfter != nil && !r.hasHeld {
+		r.copyTo(r.scanner.finish)
+		return r.runPauseFunc(r.edit.pauseAfter)
+	}
+	return nil
+}
+
+func (r *xmlRewriter) openCore(name []byte, attributes *xmlAttributes) error {
 	if r.dropDepth > 0 {
 		r.dropDepth++
 		return nil
@@ -751,10 +769,14 @@ func (r *xmlRewriter) onOpen(name []byte, attributes *xmlAttributes) error {
 }
 
 func (r *xmlRewriter) runPause(edit *xmlTagEdit) error {
+	return r.runPauseFunc(edit.pause)
+}
+
+func (r *xmlRewriter) runPauseFunc(pause func(output io.Writer) error) error {
 	if r.err != nil {
 		return r.err
 	}
-	if err := edit.pause(r); err != nil {
+	if err := pause(r); err != nil {
 		return err
 	}
 	return r.err
@@ -785,6 +807,18 @@ func (r *xmlRewriter) flushHeld() error {
 }
 
 func (r *xmlRewriter) onClose(name []byte) error {
+	r.edit.pauseAfter = nil
+	if err := r.closeCore(name); err != nil {
+		return err
+	}
+	if r.edit.pauseAfter != nil && !r.hasHeld {
+		r.copyTo(r.scanner.finish)
+		return r.runPauseFunc(r.edit.pauseAfter)
+	}
+	return nil
+}
+
+func (r *xmlRewriter) closeCore(name []byte) error {
 	if r.dropDepth > 0 {
 		r.dropDepth--
 		if r.dropDepth == 0 {

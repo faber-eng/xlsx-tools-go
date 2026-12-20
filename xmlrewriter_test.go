@@ -1101,3 +1101,33 @@ func TestTransformContentRefusesAMaxUnitsBelowOne(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriterPauseAfterTagWritesAfterTheTag(t *testing.T) {
+	handler := &xmlRewriteHandler{
+		open: func(name []byte, _ *xmlAttributes, edit *xmlTagEdit) error {
+			if string(name) == "a" {
+				edit.pauseAfterTag(func(output io.Writer) error {
+					_, err := io.WriteString(output, "[open]")
+					return err
+				})
+			}
+			return nil
+		},
+		close: func(name []byte, edit *xmlTagEdit) error {
+			if string(name) == "b" {
+				edit.pauseAfterTag(func(output io.Writer) error {
+					_, err := io.WriteString(output, "[close]")
+					return err
+				})
+			}
+			return nil
+		},
+	}
+	var output strings.Builder
+	if err := rewriteXML(strings.NewReader(`<r><a x="1"> <b/> </a><b></b></r>`), handler, "part.xml", &output); err != nil {
+		t.Fatal(err)
+	}
+	if want := `<r><a x="1">[open] <b/>[close] </a><b></b>[close]</r>`; output.String() != want {
+		t.Fatalf("got %s, want %s", output.String(), want)
+	}
+}
