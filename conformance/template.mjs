@@ -438,6 +438,22 @@ for (const [label, description, input] of unboundCases) {
 }
 scenario('qname-and-prefix-controls-fill', rawSheetPackage(`<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:mc="urn:mc" mc:Ignorable="x"><sheetData>${MARKER_ROW}<row r="2" xmlns:\u00e9="urn:e" \u00e9:\u00e9="1"><c r="A2" t="inlineStr"><is><t xml:space="preserve">a</t></is></c></row><row r="3" q:z="1" xmlns:q="urn:q"/></sheetData></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'Names with one colon, the xml prefix, mc:Ignorable, characters above 0x7F on both sides of a colon and a declaration after its use pass.' })
 
+const XDR_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing'
+const controlAnchor = '<anchor moveWithCells="1"><from><xdr:col>1</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></from><to><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></to></anchor>'
+const controlSheet = tail => `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}" xmlns:xdr="${XDR_NS}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><sheetData><row r="5">${inline('A5', '{{date}}')}${inline('B5', '{{item}}')}</row>${tail}</worksheet>`
+for (const [label, description, tail, active] of [
+    ['control-anchor-active-content', 'A form control with an xdr:row in its anchor, in a package with an ActiveX part: the active content error, not a row after the sheet data.', `</sheetData><controls><mc:AlternateContent><mc:Choice Requires="x14"><control shapeId="1025" r:id="rId3" name="Button 1"><controlPr defaultSize="0" print="0">${controlAnchor}</controlPr></control></mc:Choice></mc:AlternateContent></controls>`, true],
+    ['ole-anchor-active-content', 'An OLE object with an xdr:row in its anchor, in a package with an ActiveX part.', `</sheetData><oleObjects><mc:AlternateContent><mc:Choice Requires="x14"><oleObject progId="x" shapeId="1"><objectPr>${controlAnchor}</objectPr></oleObject></mc:Choice></mc:AlternateContent></oleObjects>`, true],
+    ['control-anchor-unsupported', 'A form control with an xdr:row in its anchor on the area sheet.', `</sheetData><controls><mc:AlternateContent><mc:Choice Requires="x14"><control shapeId="1025" name="Button 1"><controlPr defaultSize="0">${controlAnchor}</controlPr></control></mc:Choice></mc:AlternateContent></controls>`, false],
+    ['main-row-after-sheet-data', 'A row of the main namespace after the sheet data.', '</sheetData><row r="9"/>', false],
+    ['prefixed-main-row-after-sheet-data', 'A prefixed row of the main namespace after the sheet data.', `</sheetData><x:row xmlns:x="${MAIN_NS}" r="9"/>`, false]
+]) {
+    const parts = { 'xl/worksheets/sheet1.xml': controlSheet(tail) }
+    if (active) parts['xl/activeX/activeX1.xml'] = '<?xml version="1.0"?><ocx/>'
+    scenario(`error-${label}`, fullTemplate({ extraParts: parts }), { open: fullArea, values: {}, rows: {}, description })
+}
+scenario('other-namespace-row-after-sheet-data-opens', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData><row xmlns="urn:other" r="9"/></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A row of another namespace after the sheet data is not a sheet row.' })
+
 function nestedNamespacePackage(depth, declarations) {
     let declared = ''
     for (let index = 0; index < declarations; index++) declared += ` xmlns:p${index}="urn:z"`

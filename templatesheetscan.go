@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"bytes"
 	"fmt"
 	"sort"
 	"strings"
@@ -164,6 +165,18 @@ func (s *worksheetScan) checkPrefix() error {
 	return err
 }
 
+func (s *worksheetScan) inMainNamespace() bool {
+	if s.scanner == nil {
+		return true
+	}
+	qualified := s.scanner.tagName()
+	colon := bytes.IndexByte(qualified, ':')
+	if colon < 0 {
+		return s.scanner.isMainBound("")
+	}
+	return s.scanner.isMainBound(string(qualified[:colon]))
+}
+
 func (s *worksheetScan) assertComplete() error {
 	if !s.sheetDataEnd {
 		return readError(CodeBadXML, s.options.partName+" ends before the end of the sheet data")
@@ -277,7 +290,7 @@ func (s *worksheetScan) openOutsideData(name string, attributes *xmlAttributes) 
 		s.inSheetData = true
 		return s.checkPrefix()
 	case "row":
-		if s.sheetDataEnd {
+		if s.sheetDataEnd && s.inMainNamespace() {
 			return readError(CodeBadXML, s.options.partName+" has a row after the end of the sheet data")
 		}
 	case "mergeCell":
