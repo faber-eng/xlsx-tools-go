@@ -28,9 +28,11 @@ func TestAnAnchorRowAfterTheSheetDataIsNotASheetRow(t *testing.T) {
 func TestARowOfTheMainNamespaceAfterTheSheetDataIsRefused(t *testing.T) {
 	rowText := malformedPart + " has a row after the end of the sheet data"
 	for label, tail := range map[string]string{
-		"main row":                  `</sheetData><row r="9"/></worksheet>`,
-		"prefixed row":              `</sheetData><x:row xmlns:x="` + tplMainNS + `" r="9"/></worksheet>`,
-		"row with the main default": `</sheetData><row xmlns="` + tplMainNS + `" r="9"/></worksheet>`,
+		"main row":                        `</sheetData><row r="9"/></worksheet>`,
+		"prefixed row":                    `</sheetData><x:row xmlns:x="` + tplMainNS + `" r="9"/></worksheet>`,
+		"row with the main default":       `</sheetData><row xmlns="` + tplMainNS + `" r="9"/></worksheet>`,
+		"xdr bound to the main namespace": `</sheetData><xdr:row xmlns:xdr="` + tplMainNS + `">3</xdr:row></worksheet>`,
+		"anchor row then a main row":      `</sheetData><extLst><anchor><xdr:row>3</xdr:row></anchor></extLst><row r="9"/></worksheet>`,
 	} {
 		t.Run(label, func(t *testing.T) {
 			_, err := tplOpen(t, anchorPackage(tail, false).build(t), tplFullOpen)
@@ -41,6 +43,7 @@ func TestARowOfTheMainNamespaceAfterTheSheetDataIsRefused(t *testing.T) {
 		"row of another namespace": `</sheetData><row xmlns="urn:other" r="9"/></worksheet>`,
 		"xdr row":                  `</sheetData><xdr:row>3</xdr:row></worksheet>`,
 		"prefixed other row":       `</sheetData><o:row xmlns:o="urn:other"/></worksheet>`,
+		"row inside an element of another namespace": `</sheetData><foo xmlns="urn:o"><row/></foo></worksheet>`,
 	} {
 		t.Run("opens "+label, func(t *testing.T) {
 			if _, err := tplOpen(t, anchorPackage(tail, false).build(t), tplFullOpen); err != nil {
