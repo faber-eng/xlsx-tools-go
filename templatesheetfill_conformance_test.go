@@ -98,6 +98,9 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 			if cell.column >= area.firstColumn && cell.column <= area.lastColumn && columnKeys[cell.column-area.firstColumn] != "" {
 				given = object[columnKeys[cell.column-area.firstColumn]]
 			}
+			if given == "" {
+				given = nil
+			}
 			if given != nil {
 				xml = d.appendCell(xml, cell.column, rowNumber, cell.style, d.cellOf(given), &numbers)
 				continue
@@ -227,7 +230,7 @@ func (d *sheetConformanceDriver) runPlainSheet(sheetIndex int) string {
 	return output.String()
 }
 
-var sheetFillWriterOnlyCases = map[string]bool{"table-r1": true, "table-r3": true, "date-utc-r3": true}
+var sheetFillWriterOnlyCases = map[string]bool{"table-r1": true, "table-r3": true, "date-utc-r3": true, "empty-string-keeps-write-rows": true, "empty-string-with-formula-or-link": true, "tail-after-added-merges": true, "tail-without-merges": true}
 
 func TestTemplateSheetFillConformance(t *testing.T) {
 	root := filepath.Join("testdata", "conformance", "template")
@@ -251,7 +254,7 @@ func TestTemplateSheetFillConformance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			template, err := OpenTemplateReader(bytes.NewReader(source), int64(len(source)), templateOptionsOfCase(info.templateCaseFile))
+			template, err := OpenTemplateReader(bytes.NewReader(source), int64(len(source)), templateOptionsOfCase(info.templateCaseFile), templateOpenOptionsOfCase(info.templateCaseFile)...)
 			if err != nil {
 				t.Fatal(err)
 			}

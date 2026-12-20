@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "LIMIT",
+ "message": "The shared formulas of the sheets expand to more than 2,000,000 characters. The count passed the limit in the sheet \"S2\". This is the maxUncompressedBytes limit for the text that the library adds when it gives each cell its own formula."
+}

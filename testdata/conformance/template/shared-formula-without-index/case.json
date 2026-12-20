@@ -1,0 +1,17 @@
+{
+ "name": "shared-formula-without-index",
+ "description": "A shared formula without an index stays legal.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "a": "a-1"
+    }
+   ]
+  }
+ ]
+}

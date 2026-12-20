@@ -17,9 +17,37 @@ import (
 )
 
 type templateWriteFile struct {
-	Area    *string          `json:"area"`
-	Count   int              `json:"count"`
-	Objects []map[string]any `json:"objects"`
+	Area    *string              `json:"area"`
+	Count   int                  `json:"count"`
+	Kind    string               `json:"kind"`
+	Objects []map[string]any     `json:"objects"`
+	Rows    [][]templateCellFile `json:"rows"`
+}
+
+type templateCellFile struct {
+	Value   any    `json:"value"`
+	Formula string `json:"formula"`
+	Link    string `json:"link"`
+	Colspan int    `json:"colspan"`
+}
+
+func templateRowsOf(source [][]templateCellFile) []Row {
+	rows := make([]Row, len(source))
+	for index, cells := range source {
+		row := Row{Cells: make([]Cell, len(cells))}
+		for position, given := range cells {
+			cell := Cell{Formula: given.Formula, Link: given.Link, Colspan: given.Colspan}
+			switch typed := given.Value.(type) {
+			case string:
+				cell.Value = Text(typed)
+			case float64:
+				cell.Value = Number(typed)
+			}
+			row.Cells[position] = cell
+		}
+		rows[index] = row
+	}
+	return rows
 }
 
 type templateWriterCaseFile struct {
@@ -195,7 +223,7 @@ func runTemplateCase(t *testing.T, base string, async bool) []byte {
 	if hasFailure && failure.Stage == "open" {
 		return nil
 	}
-	template, err := OpenTemplateReader(bytes.NewReader(input), int64(len(input)), templateOptionsOfCase(info.templateCaseFile))
+	template, err := OpenTemplateReader(bytes.NewReader(input), int64(len(input)), templateOptionsOfCase(info.templateCaseFile), templateOpenOptionsOfCase(info.templateCaseFile)...)
 	if err != nil {
 		t.Fatalf("open failed: %v", err)
 	}
@@ -215,6 +243,21 @@ func runTemplateCase(t *testing.T, base string, async bool) []byte {
 		return nil
 	}
 	for _, write := range info.Writes {
+		if write.Kind == "rows" {
+			rows := templateRowsOf(write.Rows)
+			if write.Area == nil {
+				err = writer.WriteRows(rows)
+			} else {
+				var area *TemplateAreaWriter
+				if area, err = writer.Area(*write.Area); err == nil {
+					err = area.WriteRows(rows)
+				}
+			}
+			if err != nil {
+				break
+			}
+			continue
+		}
 		list := make([]map[string]any, len(write.Objects))
 		for index, object := range write.Objects {
 			list[index] = reviveTemplateValue(object).(map[string]any)

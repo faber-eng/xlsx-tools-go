@@ -31,5 +31,6 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [Performance design](memory/2026-12-06-performance-design.md) — Reused buffers, a compression goroutine, hand-written scanners. A `Row` from the parser is valid only during the call.
 - [Typed cell values](memory/2026-12-06-typed-value.md) — `Cell.Value` is a `Value`, not `any`.
 - [No comments in the Go code](memory/2026-12-06-no-comments-in-go.md) — The README documents the API. Reasons go into this folder.
+- [Template: pin to npm 0.28.3](memory/2026-12-20-template-npm-0-28-3.md) — one budget of shared formula text for all sheets; new conformance cases.
 
 The decisions of the npm package also apply. See [its MEMORY.md](https://github.com/faber-eng/xlsx-tools/blob/main/MEMORY.md). Examples: HTML first, and the header declares the cell types.

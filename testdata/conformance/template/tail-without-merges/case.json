@@ -1,0 +1,44 @@
+{
+ "name": "tail-without-merges",
+ "description": "The same template and tail with rows that add no merges.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "x"
+     },
+     {
+      "value": "x2"
+     }
+    ],
+    [
+     {
+      "value": "y"
+     },
+     {
+      "value": "y2"
+     }
+    ],
+    [
+     {
+      "value": "z"
+     },
+     {
+      "value": "z2"
+     }
+    ]
+   ],
+   "count": 3
+  }
+ ]
+}

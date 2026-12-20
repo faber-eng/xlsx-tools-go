@@ -1,0 +1,7 @@
+{
+ "name": "error-marker-outside-row",
+ "description": "A cell with a marker before any row.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

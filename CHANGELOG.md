@@ -2,7 +2,7 @@
 
 ## 0.18.0 (unreleased)
 
-This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.
+This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.3. The conformance tests use this npm version.
 
 ### Added
 

@@ -1,0 +1,6 @@
+{
+ "stage": "write",
+ "class": "XlsxReadError",
+ "code": "BAD_VALUE",
+ "message": "The sheet \"S2\" has a row with the number \"1048577\"."
+}

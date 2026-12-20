@@ -1,0 +1,9 @@
+{
+ "name": "error-shared-formula-budget-three-sheets",
+ "description": "Three sheets share one budget of expanded shared formula text.",
+ "open": {
+  "maxUncompressedBytes": 2000000
+ },
+ "values": {},
+ "writes": []
+}

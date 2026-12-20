@@ -1981,7 +1981,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Hidden names for formulas that depend on the rows | 65,536 | fixed | `CodeLimit` |
 | Formula text, also after the rows move. This includes defined names, charts and tables, and the check is at `OpenTemplate`. | 8,192 characters | fixed | `CodeLimit` |
 | Shared formula masters that are open at one time in a sheet with an area | 65,536, 32 MiB | fixed | `CodeLimit` |
-| Characters that the library adds to one sheet when it gives each cell of a shared formula its own formula | `WithMaxUncompressedBytes` (256 MiB) | `WithMaxUncompressedBytes` | `CodeLimit` |
+| Characters that the library adds when it gives each cell of a shared formula its own formula. A read counts one sheet. A template counts all sheets of one pass together. | `WithMaxUncompressedBytes` (256 MiB) | `WithMaxUncompressedBytes` | `CodeLimit` |
 | Hyperlink ranges that the library tracks for the rows that leave the sheet | 100,000 | fixed | Past it, the `hyperlinks` element stays. |
 | Far merged cells and far data validations of a sheet that the scan keeps | 1,048,576 each | fixed | `CodeLimit` |
 | Table or extension range that lies below the last row after the rows move | 1,048,576 rows | fixed | `CodeLimit` |

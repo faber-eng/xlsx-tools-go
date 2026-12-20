@@ -16,7 +16,7 @@ type sharedFormulaTable struct {
 	bytes           int64
 	pending         int
 	evictedUpTo     int
-	expandedChars   int64
+	expandedChars   *int64
 	maxExpandedChar int64
 	sheetName       string
 	scratch         []byte
@@ -24,6 +24,7 @@ type sharedFormulaTable struct {
 
 func newSharedFormulaTable(maxExpandedChars int64, sheetName string) *sharedFormulaTable {
 	return &sharedFormulaTable{
+		expandedChars:   new(int64),
 		masters:         map[int]sharedMaster{},
 		evictions:       map[int][]int{},
 		maxExpandedChar: maxExpandedChars,
@@ -67,11 +68,11 @@ func (t *sharedFormulaTable) expand(index, row, column int) (string, bool, error
 	}
 	t.scratch = appendShifted(t.scratch[:0], master.compiled, row-master.row, column-master.column)
 	units := int64(utf16UnitsOfBytes(t.scratch))
-	t.expandedChars += units
-	if t.expandedChars > t.maxExpandedChar {
+	*t.expandedChars += units
+	if *t.expandedChars > t.maxExpandedChar {
 		return "", false, readError(CodeLimit, fmt.Sprintf(
-			"The shared formulas of the sheet \"%s\" expand to more than %s characters. This is the maxUncompressedBytes limit for the text that the library adds when it gives each cell its own formula.",
-			t.sheetName, groupedInteger64(t.maxExpandedChar)))
+			"The shared formulas of the sheets expand to more than %s characters. The count passed the limit in the sheet \"%s\". This is the maxUncompressedBytes limit for the text that the library adds when it gives each cell its own formula.",
+			groupedInteger64(t.maxExpandedChar), t.sheetName))
 	}
 	if units > maxFormulaChars {
 		return "", false, readError(CodeLimit, fmt.Sprintf("A shared formula is longer than %d characters at row %d", maxFormulaChars, row))

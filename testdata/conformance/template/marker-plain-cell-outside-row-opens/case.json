@@ -1,0 +1,17 @@
+{
+ "name": "marker-plain-cell-outside-row-opens",
+ "description": "A plain cell outside a row does not stop the open.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "a": "a-1"
+    }
+   ]
+  }
+ ]
+}

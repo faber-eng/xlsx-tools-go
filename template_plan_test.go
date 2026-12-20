@@ -427,7 +427,7 @@ func TestTemplateSharedFormulaTableUnsharingGrowthCountsUnits(t *testing.T) {
 	for row := 2; row < 12; row++ {
 		_, _, err := table.expand(0, row, 1)
 		if err != nil {
-			tplExpectReadError(t, err, CodeLimit, `sheet "Data" expand to more than 20 characters`)
+			tplExpectReadError(t, err, CodeLimit, `expand to more than 20 characters. The count passed the limit in the sheet "Data"`)
 			return
 		}
 	}

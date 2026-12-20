@@ -1,0 +1,38 @@
+{
+ "name": "tail-after-added-merges",
+ "description": "Rows with colspan 2 add merges to a sheet without mergeCells. A conditionalFormatting and a rowBreaks below the area move after the new mergeCells.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "x",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "y",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "z",
+      "colspan": 2
+     }
+    ]
+   ],
+   "count": 3
+  }
+ ]
+}
