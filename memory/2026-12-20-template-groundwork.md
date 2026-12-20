@@ -57,4 +57,4 @@
 - A bad row number gives `BAD_VALUE` with the npm text `The sheet "<name>" has a row with the number "<given>".`
 - A bad shared index gives `BAD_VALUE` with the npm text `The sheet "<name>" has a shared formula with the index "<si>".` A shared formula without `si`, or with `si="-1"`, stays legal.
 - Difference: npm accepts a whole number index above 2,147,483,647. Go refuses it, because the index is an `int` on 32-bit builds too.
-- Difference: a self-closing tag with an attribute edit and a pause, with an insert before its end in the close event, gives correct output in Go. npm 0.28.2 refuses this case with an error. The fill does not use it.
+- Difference: take a self-closing tag with an attribute edit and a pause, and an insert before its end in the close event. Go writes the tag and the insert in the right order. npm 0.28.2 refuses this case with an error. The fill does not use it.
