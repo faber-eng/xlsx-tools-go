@@ -20,7 +20,6 @@ This version adds templates. It follows the template feature of `@faber-eng/xlsx
 - The default `Location` of the template writer is UTC. The default of the npm package is the local time zone.
 - `TemplateUnknownKeys` lists the keys of the object in sorted order.
 - A plan error comes from `NewWriter` or `CreateFile`, and not from the first write.
-- A key in `Values` with a `nil` value is a single value.
 - The library refuses a shared formula index above 2,147,483,647.
 - `WithMaxCells`, `WithMaxTextBytes` and `WithMaxTextChars` do nothing for a template.
 - An area row has 16,384 cells at most. A sheet keeps 1,048,576 far merged cells and 1,048,576 far data validations at most.
@@ -30,7 +29,6 @@ This version adds templates. It follows the template feature of `@faber-eng/xlsx
 - `WithMaxSourceBytes(math.MaxInt64)` works now with `OpenWorkbookStream`. Before, the read limit was one byte more than the largest number. The number wrapped around, and each valid file failed with "not a workbook".
 - The reader counts a relationship attribute (limit 4,096) and a sheet name (limit 1,024) in UTF-16 units, as the npm package does. Before, it counted bytes. A sheet name of 400 CJK characters gave `CodeLimit`. A hyperlink target of 1,500 CJK characters gave `CodeLimit` too.
 - The message for a token that is too long says "characters" and counts UTF-16 units: "a token is longer than 1048576 characters". Before, it said "bytes" and counted bytes.
-- A template with a `{{key}}` cell outside a `row` element is a `*ReadError` with code `BAD_XML` at open. Before, `NewWriter` returned a plain error about the insert points.
 - The reader now uses the plain attribute when an element has the same attribute with and without a prefix, for example `r` and `x:r`. For relationship ids it uses the `r:id` attribute. Before, a `sheet` element with `id="rId2" r:id="rId1"` read the relationship `rId2`.
 
 ## 0.17.0 (2026-12-19)
