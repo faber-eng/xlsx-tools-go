@@ -1,0 +1,36 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 6,
+   "keys": [
+    "first name",
+    "item",
+    "p q"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "first name",
+   "area": null,
+   "sheet": "Data",
+   "cell": "A5"
+  },
+  {
+   "key": "item",
+   "area": null,
+   "sheet": "Data",
+   "cell": "E5"
+  },
+  {
+   "key": "p q",
+   "area": null,
+   "sheet": "Data",
+   "cell": "F5"
+  }
+ ]
+}

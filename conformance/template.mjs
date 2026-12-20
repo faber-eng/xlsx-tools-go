@@ -131,6 +131,20 @@ function notValidUTF8Name() {
     return source
 }
 
+function whitespaceKeyTemplate() {
+    const row = `<row r="5"><c r="A5" t="s"><v>1</v></c><c r="B5" t="s"><v>0</v></c><c r="C5" t="str"><v>{{ b }}</v></c>`
+        + `${inline('D5', '{{\u3000c}}')}${inline('E5', '{{item}}')}<c r="F5" t="str"><v>{{p q}}</v></c>${inline('G5', '{{\u00a0d}}')}${inline('H5', '{{ }}')}</row>`
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET, 'xl/sharedStrings.xml': `${CT}.spreadsheetml.sharedStrings+xml` },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/sharedStrings" Target="sharedStrings.xml"/>`),
+            'xl/sharedStrings.xml': `<?xml version="1.0"?><sst xmlns="${MAIN_NS}" count="2" uniqueCount="2"><si><t>{{ a }}</t></si><si><t>{{first name}}</t></si></sst>`,
+            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${row}</sheetData></worksheet>`
+        }
+    })
+}
+
 const summaryRows = `<row r="1">${inline('A1', 'Report')}</row><row r="2">${inline('A2', 'Just text')}</row>`
 
 function rowFor(key, index) {
@@ -172,6 +186,7 @@ for (const count of [0, 3]) {
 }
 scenario('two-areas-r1000', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1000, costs: 3 }, description: 'Two areas, 1000 rows in the first.' })
 scenario('two-areas-wrong-order', twoAreaTemplate(), { open: {}, values: {}, rows: { costs: 1, sales: 1 }, description: 'The second area is written first.' })
+scenario('marker-whitespace', whitespaceKeyTemplate(), { open: {}, values: {}, rows: { default: 2 }, description: 'Keys with white space at an end are not markers, through shared strings, text results and inline strings.' })
 scenario('error-no-area', oneSheetTemplate(summaryRows), { open: {}, values: {}, rows: {}, description: 'A sheet without a key cell.' })
 scenario('error-table-not-found', fullTemplate(), { open: { area: { table: 'Nope' } }, values: {}, rows: {}, description: 'The area names a table that does not exist.' })
 scenario('error-bad-area', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1 }, unnamedWrite: true, description: 'A template with two areas gets a write without an area name.' })

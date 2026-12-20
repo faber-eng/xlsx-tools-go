@@ -670,7 +670,11 @@ func formulaTooLong(where string, limit int) error {
 }
 
 func groupedInteger(number int) string {
-	digits := strconv.Itoa(number)
+	return groupedInteger64(int64(number))
+}
+
+func groupedInteger64(number int64) string {
+	digits := strconv.FormatInt(number, 10)
 	var grouped []byte
 	for index := 0; index < len(digits); index++ {
 		if index > 0 && (len(digits)-index)%3 == 0 {
