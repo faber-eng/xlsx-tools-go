@@ -24,12 +24,13 @@ type sheetConformanceCase struct {
 }
 
 type sheetConformanceDriver struct {
-	t      *testing.T
-	plan   *templatePlan
-	set    *planSet
-	values map[string]any
-	rows   [][]map[string]any
-	input  map[string][]byte
+	blockBytes int
+	t          *testing.T
+	plan       *templatePlan
+	set        *planSet
+	values     map[string]any
+	rows       [][]map[string]any
+	input      map[string][]byte
 }
 
 func (d *sheetConformanceDriver) cellOf(value any) gridCell {
@@ -44,9 +45,11 @@ func (d *sheetConformanceDriver) cellOf(value any) gridCell {
 	return gridCell{kind: kindEmpty}
 }
 
-func (d *sheetConformanceDriver) appendCell(dst []byte, column, rowNumber, style int, cell gridCell) []byte {
-	var numbers rowNumbers
-	return appendCellXML(dst, appendColumnName(nil, column-1), strconv.AppendInt(nil, int64(rowNumber), 10), style, &cell, &numbers, column-1)
+func (d *sheetConformanceDriver) appendCell(dst []byte, column, rowNumber, style int, cell gridCell, numbers *rowNumbers) []byte {
+	if cell.kind == kindNumber {
+		numbers.format(column-1, cell.number)
+	}
+	return appendCellXML(dst, appendColumnName(nil, column-1), strconv.AppendInt(nil, int64(rowNumber), 10), style, &cell, numbers, column-1)
 }
 
 func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output io.Writer) {
@@ -76,6 +79,11 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 	}
 	offset := d.set.offsetOf(areaIndex)
 	count := max(len(rows), 1)
+	var numbers rowNumbers
+	width := 0
+	for _, cell := range area.cells {
+		width = max(width, cell.column)
+	}
 	for index := 0; index < count; index++ {
 		rowNumber := area.row + offset + index
 		var object map[string]any
@@ -83,6 +91,7 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 			object = rows[index]
 		}
 		xml := []byte(tag.prefix + strconv.Itoa(rowNumber) + tag.suffix)
+		numbers.reset(width)
 		for position, cell := range area.cells {
 			reference := string(appendColumnName(nil, cell.column-1)) + strconv.Itoa(rowNumber)
 			var given any
@@ -90,7 +99,7 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 				given = object[columnKeys[cell.column-area.firstColumn]]
 			}
 			if given != nil {
-				xml = d.appendCell(xml, cell.column, rowNumber, cell.style, d.cellOf(given))
+				xml = d.appendCell(xml, cell.column, rowNumber, cell.style, d.cellOf(given), &numbers)
 				continue
 			}
 			switch cell.kind {
@@ -100,7 +109,7 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 				if cell.arrayCell {
 					grid.array = &arrayFormula{rangeText: reference}
 				}
-				xml = d.appendCell(xml, cell.column, rowNumber, cell.style, grid)
+				xml = d.appendCell(xml, cell.column, rowNumber, cell.style, grid, &numbers)
 			case cellConstant:
 				xml = append(xml, `<c r="`+reference+`" s="`+strconv.Itoa(cell.style)+`"`+cell.attributes+`>`+cell.body+`</c>`...)
 			default:
@@ -116,12 +125,15 @@ func (d *sheetConformanceDriver) areaRows(areaIndex int, tag rowTagParts, output
 }
 
 func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
+	blockBytes := d.blockBytes
 	plan := d.plan
 	options := sheetFillOptions{
-		sheetName: plan.sheets[sheetIndex].name,
-		getPlan:   func() (*rowInsertPlan, error) { return d.set.planOf(sheetIndex) },
-		moveFormula: func(text, where string, rule bool) (string, error) {
-			return d.set.move(text, moveOptions{owner: sheetIndex, where: where, inside: -1, rule: rule})
+		sheetName:      plan.sheets[sheetIndex].name,
+		partName:       plan.sheets[sheetIndex].part,
+		scanBlockBytes: blockBytes,
+		getPlan:        func() (*rowInsertPlan, error) { return d.set.planOf(sheetIndex) },
+		moveFormula: func(text string, where func() string, rule bool) (string, error) {
+			return d.set.move(text, moveOptions{owner: sheetIndex, where: where(), inside: -1, rule: rule})
 		},
 		maxExpandedChars: plan.maxUncompressed,
 		addedMergeCount:  func() int { return 0 },
@@ -137,7 +149,9 @@ func (d *sheetConformanceDriver) optionsOf(sheetIndex int) sheetFillOptions {
 			if value, has := d.values[marker.key]; has && value != nil {
 				cell = d.cellOf(value)
 			}
-			return string(d.appendCell(nil, marker.column, row, marker.style, cell)), nil
+			var numbers rowNumbers
+			numbers.reset(marker.column)
+			return string(d.appendCell(nil, marker.column, row, marker.style, cell, &numbers)), nil
 		}
 	}
 	for _, sheet := range plan.areaSheets {
@@ -186,7 +200,7 @@ func (d *sheetConformanceDriver) runAreaSheet(sheetIndex int) string {
 	part := d.plan.sheets[sheetIndex].part
 	fill := newSheetFill(d.optionsOf(sheetIndex))
 	var output bytes.Buffer
-	run := newSheetRun(bytes.NewReader(d.input[part]), fill, part, &output)
+	run := newSheetRun(blockedSource(d.input[part], d.blockBytes), fill, part, &output)
 	defer run.close()
 	for {
 		step, more, err := run.advance()
@@ -205,7 +219,9 @@ func (d *sheetConformanceDriver) runPlainSheet(sheetIndex int) string {
 	part := d.plan.sheets[sheetIndex].part
 	var output bytes.Buffer
 	fill := newSheetFill(d.optionsOf(sheetIndex))
-	if err := rewriteXML(bytes.NewReader(d.input[part]), fill.handler(), part, &output); err != nil {
+	rewriter := newXMLRewriter(fill.handler(), part, &output)
+	rewriter.scanner.minFill = d.blockBytes
+	if err := rewriter.run(blockedSource(d.input[part], d.blockBytes)); err != nil {
 		d.t.Fatal(err)
 	}
 	return output.String()
@@ -247,74 +263,84 @@ func TestTemplateSheetFillConformance(t *testing.T) {
 			for index, area := range plan.areas {
 				planAreas[index] = planArea{sheetIndex: area.sheetIndex, row: area.row}
 			}
-			driver := &sheetConformanceDriver{
-				t: t, plan: plan, values: info.Values, input: map[string][]byte{},
-				set:  newPlanSet(planAreas, plan.sheets, newHiddenNames(plan.firstHiddenName)),
-				rows: make([][]map[string]any, len(plan.areas)),
-			}
-			for _, write := range info.Writes {
-				index := 0
-				if write.Area != nil {
-					for position, area := range plan.areas {
-						if area.name == *write.Area {
-							index = position
+			for _, blockBytes := range []int{1, 2, 3, 7, 64, 0} {
+				driver := &sheetConformanceDriver{
+					blockBytes: blockBytes,
+					t:          t, plan: plan, values: info.Values, input: map[string][]byte{},
+					set:  newPlanSet(planAreas, plan.sheets, newHiddenNames(plan.firstHiddenName)),
+					rows: make([][]map[string]any, len(plan.areas)),
+				}
+				for _, write := range info.Writes {
+					index := 0
+					if write.Area != nil {
+						for position, area := range plan.areas {
+							if area.name == *write.Area {
+								index = position
+							}
 						}
 					}
+					driver.rows[index] = append(driver.rows[index], write.Objects...)
 				}
-				driver.rows[index] = append(driver.rows[index], write.Objects...)
-			}
-			reader, err := zip.NewReader(bytes.NewReader(source), int64(len(source)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, file := range reader.File {
-				handle, err := file.Open()
+				reader, err := zip.NewReader(bytes.NewReader(source), int64(len(source)))
 				if err != nil {
 					t.Fatal(err)
 				}
-				data, err := io.ReadAll(handle)
-				handle.Close()
+				for _, file := range reader.File {
+					handle, err := file.Open()
+					if err != nil {
+						t.Fatal(err)
+					}
+					data, err := io.ReadAll(handle)
+					handle.Close()
+					if err != nil {
+						t.Fatal(err)
+					}
+					driver.input[file.Name] = data
+				}
+				rewritten := map[int]string{}
+				for _, sheet := range plan.areaSheets {
+					rewritten[sheet.sheetIndex] = driver.runAreaSheet(sheet.sheetIndex)
+				}
+				for index, sheet := range plan.sheets {
+					if _, done := rewritten[index]; done || sheet.part == "" {
+						continue
+					}
+					_, forced := plan.markerSheets[index]
+					if plan.candidateParts[jsToLower(sheet.part)] == "sheet" || forced {
+						rewritten[index] = driver.runPlainSheet(index)
+					}
+				}
+				if len(rewritten) == 0 {
+					t.Fatal("no sheet was rewritten")
+				}
+				expectedParts, err := filepath.Glob(filepath.Join(base, "parts", "xl", "worksheets", "*.xml"))
 				if err != nil {
 					t.Fatal(err)
 				}
-				driver.input[file.Name] = data
-			}
-			rewritten := map[int]string{}
-			for _, sheet := range plan.areaSheets {
-				rewritten[sheet.sheetIndex] = driver.runAreaSheet(sheet.sheetIndex)
-			}
-			for index, sheet := range plan.sheets {
-				if _, done := rewritten[index]; done || sheet.part == "" {
-					continue
+				if len(expectedParts) != len(rewritten) {
+					t.Fatalf("npm wrote %d sheet parts, the test rewrote %d", len(expectedParts), len(rewritten))
 				}
-				_, forced := plan.markerSheets[index]
-				if plan.candidateParts[jsToLower(sheet.part)] == "sheet" || forced {
-					rewritten[index] = driver.runPlainSheet(index)
+				for index, got := range rewritten {
+					want, err := os.ReadFile(filepath.Join(base, "parts", filepath.FromSlash(plan.sheets[index].part)))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if got != string(want) {
+						t.Fatalf("sheet part %s differs\n got: %s\nwant: %s", plan.sheets[index].part, got, want)
+					}
+					compared++
 				}
-			}
-			if len(rewritten) == 0 {
-				t.Fatal("no sheet was rewritten")
-			}
-			expectedParts, err := filepath.Glob(filepath.Join(base, "parts", "xl", "worksheets", "*.xml"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(expectedParts) != len(rewritten) {
-				t.Fatalf("npm wrote %d sheet parts, the test rewrote %d", len(expectedParts), len(rewritten))
-			}
-			for index, got := range rewritten {
-				want, err := os.ReadFile(filepath.Join(base, "parts", filepath.FromSlash(plan.sheets[index].part)))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if got != string(want) {
-					t.Fatalf("sheet part %s differs\n got: %s\nwant: %s", plan.sheets[index].part, got, want)
-				}
-				compared++
 			}
 		})
 	}
 	if compared == 0 {
 		t.Fatal("no sheet part was compared")
 	}
+}
+
+func blockedSource(data []byte, blockBytes int) io.Reader {
+	if blockBytes == 0 {
+		blockBytes = 1 << 20
+	}
+	return &blockReader{data: data, size: blockBytes}
 }

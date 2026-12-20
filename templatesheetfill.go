@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"math"
 	"strconv"
 )
 
@@ -34,9 +35,11 @@ type sheetFillArea struct {
 
 type sheetFillOptions struct {
 	sheetName          string
+	partName           string
+	scanBlockBytes     int
 	areas              []sheetFillArea
 	getPlan            func() (*rowInsertPlan, error)
-	moveFormula        func(text, where string, rule bool) (string, error)
+	moveFormula        func(text string, where func() string, rule bool) (string, error)
 	maxExpandedChars   int64
 	farMerges          []int
 	farValidations     []int
@@ -66,7 +69,6 @@ type sheetFill struct {
 	afterData    bool
 	inRowBreaks  bool
 	mergeSeen    bool
-	ruleRange    string
 	row          int
 	rowShift     int64
 	movedRows    bool
@@ -77,12 +79,46 @@ type sheetFill struct {
 	lastRow      int
 	inSparkline  bool
 	scratch      []byte
+	rowCells     int
+	ruleSqref    string
+	ruleFlag     bool
+
+	formulaShared bool
+	formulaHasRef bool
+	formulaIndex  int
+	formulaRef    string
+
+	whereCell      func() string
+	whereRule      func() string
+	whereHyperlink func() string
+	formulaChange  func(text string) (string, error)
+	ruleChange     func(text string) (string, error)
+	rangeChange    func(text string) (string, error)
+	rangePlan      *rowInsertPlan
 }
 
 func newSheetFill(options sheetFillOptions) *sheetFill {
 	fill := &sheetFill{options: options, shared: newSharedFormulaTable(options.maxExpandedChars, options.sheetName)}
 	fill.drainReached = fill.drain
+	fill.whereCell = fill.describeCurrentCell
+	fill.whereRule = fill.describeRule
+	fill.whereHyperlink = fill.describeHyperlink
+	fill.formulaChange = fill.changeCellFormula
+	fill.ruleChange = fill.changeRuleFormula
+	fill.rangeChange = fill.changeExtensionRange
 	return fill
+}
+
+func (f *sheetFill) describeCurrentCell() string {
+	return describeCell(f.options.sheetName, f.row, f.cellColumn)
+}
+
+func (f *sheetFill) describeRule() string {
+	return fmt.Sprintf("rule or validation on the sheet \"%s\" (range %s)", f.options.sheetName, f.ruleSqref)
+}
+
+func (f *sheetFill) describeHyperlink() string {
+	return fmt.Sprintf("hyperlink on the sheet \"%s\"", f.options.sheetName)
 }
 
 func (f *sheetFill) handler() *xmlRewriteHandler {
@@ -225,12 +261,18 @@ func (f *sheetFill) openRow(attributes *xmlAttributes, edit *xmlTagEdit) error {
 	row := f.lastRow + 1
 	given, hasGiven := attributes.get("r")
 	if hasGiven {
-		number, _ := jsToNumber(given)
-		row = int(number)
+		number, valid := wholeNumberIn(given, 1, maxSheetRows)
+		if !valid {
+			return badRowNumber(options.partName, string(given))
+		}
+		row = number
+	} else if row > maxSheetRows {
+		return badRowNumber(options.partName, strconv.Itoa(row))
 	}
 	f.lastRow = row
 	f.row = row
 	f.cellColumn = 0
+	f.rowCells = 0
 	f.shared.advance(row)
 	f.rowShift = 0
 	areas := options.areas
@@ -268,13 +310,18 @@ func (f *sheetFill) openRow(attributes *xmlAttributes, edit *xmlTagEdit) error {
 		f.rowShift = shift
 		f.movedRows = f.movedRows || shift != 0
 		if shift != 0 || !hasGiven {
-			edit.setAttribute("r", strconv.FormatInt(int64(row)+shift, 10), false)
+			f.scratch = strconv.AppendInt(f.scratch[:0], int64(row)+shift, 10)
+			edit.setAttributeBytes("r", f.scratch, false)
 		}
 	}
 	return nil
 }
 
 func (f *sheetFill) openCell(attributes *xmlAttributes, edit *xmlTagEdit) error {
+	f.rowCells++
+	if f.rowCells > maxSheetColumns {
+		return readError(CodeLimit, fmt.Sprintf("The sheet \"%s\" has more than %d cells in the row %d", f.options.sheetName, maxSheetColumns, f.row))
+	}
 	reference, hasReference := attributes.get("r")
 	parsed := false
 	if hasReference {
@@ -302,7 +349,7 @@ func (f *sheetFill) openCell(attributes *xmlAttributes, edit *xmlTagEdit) error 
 	if f.rowShift != 0 && hasReference {
 		f.scratch = appendColumnName(f.scratch[:0], f.cellColumn-1)
 		f.scratch = strconv.AppendInt(f.scratch, int64(f.row)+f.rowShift, 10)
-		edit.setAttribute("r", string(f.scratch), false)
+		edit.setAttributeBytes("r", f.scratch, false)
 	}
 	if cellType, found := attributes.get("t"); found && isCachedValueType(cellType) {
 		edit.holdForChild()
@@ -313,84 +360,84 @@ func (f *sheetFill) openCell(attributes *xmlAttributes, edit *xmlTagEdit) error 
 
 func (f *sheetFill) openCellFormula(attributes *xmlAttributes, edit *xmlTagEdit) error {
 	typeBytes, hasType := attributes.get("t")
-	cellType := string(typeBytes)
 	f.inFormula = true
 	f.cellHeld = false
 	edit.removeHeldAttribute("t")
 	edit.dropHeld()
-	if hasType && cellType == "dataTable" {
+	if hasType && string(typeBytes) == "dataTable" {
 		return nil
 	}
-	row := f.row
-	column := f.cellColumn
-	isShared := hasType && cellType == "shared"
-	index := -1
+	isShared := hasType && string(typeBytes) == "shared"
+	isArray := hasType && string(typeBytes) == "array"
+	f.formulaShared = isShared
+	f.formulaIndex = -1
+	f.formulaRef = ""
+	refBytes, hasRef := attributes.get("ref")
+	f.formulaHasRef = hasRef
 	if isShared {
 		if given, has := attributes.get("si"); has {
-			number, valid := jsToNumber(given)
-			if valid {
-				index = int(number)
+			if number, valid := wholeNumberIn(given, 0, math.MaxInt32); valid {
+				f.formulaIndex = number
 			}
 		}
-	}
-	refBytes, hasRef := attributes.get("ref")
-	ref := string(refBytes)
-	if isShared {
+		f.formulaRef = string(refBytes)
 		edit.removeAttribute("t", false)
 		edit.removeAttribute("si", false)
 		edit.removeAttribute("ref", false)
-	} else if hasType && cellType == "array" && hasRef && f.rowShift != 0 {
+	} else if isArray && hasRef && f.rowShift != 0 {
 		plan, err := f.plan()
 		if err != nil {
 			return err
 		}
-		edit.setAttribute("ref", moveRangeList(ref, plan), false)
+		edit.setAttribute("ref", moveRangeList(string(refBytes), plan), false)
 	}
-	edit.transformContent(func(text string) (string, error) {
-		return f.cellFormulaText(text, isShared, index, ref, hasRef, row, column)
-	}, maxFormulaChars+1)
+	edit.transformContent(f.formulaChange, maxFormulaChars+1)
 	return nil
 }
 
-func (f *sheetFill) cellFormulaText(raw string, isShared bool, index int, ref string, hasRef bool, row, column int) (string, error) {
+func (f *sheetFill) changeCellFormula(raw string) (string, error) {
 	text := raw
 	if len(text) > 0 && text[0] == '=' {
 		text = text[1:]
 	}
-	if isShared {
+	if f.formulaShared {
 		if len(text) > 0 {
-			if err := f.shared.register(index, row, column, text, ref, hasRef); err != nil {
+			if err := f.shared.register(f.formulaIndex, f.row, f.cellColumn, text, f.formulaRef, f.formulaHasRef); err != nil {
 				return "", err
 			}
 		} else {
-			expanded, _, err := f.shared.expand(index, row, column)
+			expanded, _, err := f.shared.expand(f.formulaIndex, f.row, f.cellColumn)
 			if err != nil {
 				return "", err
 			}
 			text = expanded
 		}
 	}
-	where := describeCell(f.options.sheetName, row, column)
 	if len(text) > maxFormulaChars && utf16UnitsOfBytes([]byte(text)) > maxFormulaChars {
-		return "", formulaTooLong(fmt.Sprintf("Cell %s%d", appendColumnName(nil, column-1), row), maxFormulaChars)
+		return "", formulaTooLong(fmt.Sprintf("Cell %s%d", appendColumnName(nil, f.cellColumn-1), f.row), maxFormulaChars)
 	}
-	return f.options.moveFormula(text, where, false)
+	return f.options.moveFormula(text, f.whereCell, false)
+}
+
+func (f *sheetFill) changeRuleFormula(text string) (string, error) {
+	if len(text) == 0 {
+		return text, nil
+	}
+	return f.options.moveFormula(text, f.whereRule, f.ruleFlag)
+}
+
+func (f *sheetFill) changeExtensionRange(text string) (string, error) {
+	return f.movedExtensionRange(text, f.rangePlan)
 }
 
 func (f *sheetFill) openOutside(name []byte, attributes *xmlAttributes, edit *xmlTagEdit) error {
-	options := &f.options
 	element := string(name)
 	if element == "sparkline" {
 		f.inSparkline = true
 	}
 	if isFormulaElement(name) {
-		rule := !f.inSparkline
-		edit.transformContent(func(text string) (string, error) {
-			if len(text) == 0 {
-				return text, nil
-			}
-			return options.moveFormula(text, fmt.Sprintf("rule or validation on the sheet \"%s\"%s", options.sheetName, f.ruleRange), rule)
-		}, maxFormulaChars+1)
+		f.ruleFlag = !f.inSparkline
+		edit.transformContent(f.ruleChange, maxFormulaChars+1)
 		return nil
 	}
 	if element == "hyperlinks" && f.isAreaSheet() && f.afterData {
@@ -411,14 +458,13 @@ func (f *sheetFill) openOutside(name []byte, attributes *xmlAttributes, edit *xm
 	}
 	if element == "conditionalFormatting" || element == "dataValidation" {
 		sqref, _ := attributes.get("sqref")
-		f.ruleRange = " (range " + string(sqref) + ")"
+		f.ruleSqref = string(sqref)
 	}
 	if !f.isAreaSheet() || !f.afterData {
 		return nil
 	}
 	if _, isTail := tailAfterMerges[element]; isTail && f.needsNewMergeCells() {
 		f.insertMergeCells(edit)
-		return nil
 	}
 	plan, err := f.plan()
 	if err != nil {
@@ -452,9 +498,8 @@ func (f *sheetFill) openOutside(name []byte, attributes *xmlAttributes, edit *xm
 	case "brk":
 		if f.inRowBreaks {
 			if given, found := attributes.get("id"); found {
-				number, valid := jsToNumber(given)
-				if valid && number == float64(int(number)) && number >= 1 {
-					edit.setAttribute("id", strconv.FormatInt(movedRow(int(number), plan), 10), false)
+				if number, valid := wholeNumberIn(given, 1, math.MaxInt32); valid {
+					edit.setAttribute("id", strconv.FormatInt(movedRow(number, plan), 10), false)
 				}
 			}
 		}
@@ -463,11 +508,12 @@ func (f *sheetFill) openOutside(name []byte, attributes *xmlAttributes, edit *xm
 			if column, row, ok := parseCellPosition(string(reference)); ok {
 				f.scratch = appendColumnName(f.scratch[:0], column-1)
 				f.scratch = strconv.AppendInt(f.scratch, movedRow(row, plan), 10)
-				edit.setAttribute("r", string(f.scratch), false)
+				edit.setAttributeBytes("r", f.scratch, false)
 			}
 		}
 	case "sqref":
-		edit.transformContent(func(text string) (string, error) { return f.movedExtensionRange(text, plan) }, maxFormulaChars*4)
+		f.rangePlan = plan
+		edit.transformContent(f.rangeChange, maxFormulaChars*4)
 	}
 	return nil
 }
@@ -480,7 +526,11 @@ func (f *sheetFill) insertMergeCells(edit *xmlTagEdit) {
 	f.mergeSeen = true
 	count := f.options.addedMergeCount()
 	write := f.options.writeAddedMerges
+	existing := f.options.mergeCount - f.options.templateMergeCount
 	edit.pauseBefore(func(output io.Writer) error {
+		if err := checkMergeLimit(int64(existing), int64(count)); err != nil {
+			return err
+		}
 		if _, err := io.WriteString(output, `<mergeCells count="`+strconv.Itoa(count)+`">`); err != nil {
 			return err
 		}
@@ -492,7 +542,14 @@ func (f *sheetFill) insertMergeCells(edit *xmlTagEdit) {
 	})
 }
 
-func mergeLimitError(total int) error {
+func checkMergeLimit(existing, added int64) error {
+	if total := existing + added; total > maxMergesPerSheet {
+		return mergeLimitError(total)
+	}
+	return nil
+}
+
+func mergeLimitError(total int64) error {
 	return newWorkbookLimitError(fmt.Sprintf(
 		"The sheet would have %d merged cells. The limit is %d. Use fewer merges in the area row and in the rows that you write.", total, maxMergesPerSheet))
 }
@@ -505,10 +562,10 @@ func (f *sheetFill) openMergeCells(edit *xmlTagEdit) error {
 		return err
 	}
 	added := options.addedMergeCount()
-	count := options.mergeCount - options.templateMergeCount - droppedBelow(options.farMerges, plan) + added
-	if count > maxMergesPerSheet {
-		return mergeLimitError(count)
+	if err := checkMergeLimit(int64(options.mergeCount-options.templateMergeCount), int64(added)); err != nil {
+		return err
 	}
+	count := options.mergeCount - options.templateMergeCount - droppedBelow(options.farMerges, plan) + added
 	if count == 0 {
 		edit.drop()
 		return nil
@@ -575,7 +632,7 @@ func (f *sheetFill) openHyperlink(attributes *xmlAttributes, edit *xmlTagEdit) e
 	if utf16UnitsOfBytes(locationBytes) > maxFormulaChars {
 		return nil
 	}
-	moved, err := options.moveFormula(location, fmt.Sprintf("hyperlink on the sheet \"%s\"", options.sheetName), false)
+	moved, err := options.moveFormula(location, f.whereHyperlink, false)
 	if err != nil {
 		return err
 	}
@@ -610,11 +667,10 @@ func (f *sheetFill) openValidations(attributes *xmlAttributes, edit *xmlTagEdit,
 	if dropped == 0 || !found {
 		return
 	}
-	number, valid := jsToNumber(given)
-	if !valid || number != float64(int(number)) || int(number) < dropped {
+	count, valid := wholeNumberIn(given, 0, math.MaxInt32)
+	if !valid || count < dropped {
 		return
 	}
-	count := int(number)
 	if count == dropped {
 		edit.drop()
 	} else {
@@ -657,11 +713,25 @@ type sheetRunStep struct {
 	output io.Writer
 }
 
+type sheetStepOutput struct {
+	target io.Writer
+	open   bool
+}
+
+func (o *sheetStepOutput) Write(chunk []byte) (int, error) {
+	if !o.open {
+		return 0, errSheetStepClosed
+	}
+	return o.target.Write(chunk)
+}
+
 type sheetRun struct {
 	next    func() (sheetRunStep, bool)
 	stop    func()
 	failure error
 	done    bool
+	closed  bool
+	current *sheetStepOutput
 }
 
 func newSheetRun(source io.Reader, fill *sheetFill, partName string, output io.Writer) *sheetRun {
@@ -669,13 +739,17 @@ func newSheetRun(source io.Reader, fill *sheetFill, partName string, output io.W
 	sequence := func(yield func(sheetRunStep) bool) {
 		stopped := false
 		fill.onArea = func(index int, tag rowTagParts, area io.Writer) error {
-			if !yield(sheetRunStep{index: index, tag: tag, output: area}) {
+			step := &sheetStepOutput{target: area, open: true}
+			run.current = step
+			if !yield(sheetRunStep{index: index, tag: tag, output: step}) {
 				stopped = true
 				return errSheetRunStopped
 			}
 			return nil
 		}
-		if err := rewriteXML(source, fill.handler(), partName, output); err != nil && !stopped {
+		rewriter := newXMLRewriter(fill.handler(), partName, output)
+		rewriter.scanner.minFill = fill.options.scanBlockBytes
+		if err := rewriter.run(source); err != nil && !stopped {
 			run.failure = err
 		}
 	}
@@ -683,10 +757,18 @@ func newSheetRun(source io.Reader, fill *sheetFill, partName string, output io.W
 	return run
 }
 
+func (r *sheetRun) closeStep() {
+	if r.current != nil {
+		r.current.open = false
+		r.current = nil
+	}
+}
+
 func (r *sheetRun) advance() (sheetRunStep, bool, error) {
 	if r.done {
 		return sheetRunStep{}, false, r.failure
 	}
+	r.closeStep()
 	step, more := r.next()
 	if !more {
 		r.done = true
@@ -696,16 +778,52 @@ func (r *sheetRun) advance() (sheetRunStep, bool, error) {
 }
 
 func (r *sheetRun) close() {
+	if r.closed {
+		return
+	}
+	r.closed = true
+	r.closeStep()
 	r.stop()
 	r.done = true
 }
 
 var errSheetRunStopped = fmt.Errorf("the sheet run stopped")
 
+var errSheetStepClosed = fmt.Errorf("the writer of this area step is closed: the sheet run went on or stopped")
+
+func badRowNumber(partName, given string) error {
+	return readError(CodeBadValue, fmt.Sprintf("%s has a row with the number \"%s\"", partName, given))
+}
+
+func wholeNumberIn(given []byte, low, high int) (int, bool) {
+	if len(given) > 0 && len(given) <= 9 {
+		value := 0
+		plain := true
+		for _, character := range given {
+			if character < '0' || character > '9' {
+				plain = false
+				break
+			}
+			value = value*10 + int(character-'0')
+		}
+		if plain {
+			if value < low || value > high {
+				return 0, false
+			}
+			return value, true
+		}
+	}
+	number, valid := jsToNumber(given)
+	if !valid || number != math.Trunc(number) || number < float64(low) || number > float64(high) {
+		return 0, false
+	}
+	return int(number), true
+}
+
 func sheetRowLimit(maxRows, sheetLastRow, extraRowsOnSheet, areaRows int) error {
-	total := sheetLastRow + extraRowsOnSheet + max(areaRows, 1) - 1
-	if total > maxRows {
-		return &SheetRowLimitError{Limit: maxRows, Rows: total}
+	total := int64(sheetLastRow) + int64(extraRowsOnSheet) + int64(max(areaRows, 1)) - 1
+	if total > int64(maxRows) {
+		return &SheetRowLimitError{Limit: maxRows, Rows: int(min(total, int64(math.MaxInt)))}
 	}
 	return nil
 }

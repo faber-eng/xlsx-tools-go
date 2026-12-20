@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -43,8 +46,8 @@ func (r *sheetFillRun) run(t *testing.T) (string, error) {
 		sheetName: "Data",
 		areas:     r.areas,
 		getPlan:   func() (*rowInsertPlan, error) { return r.set.planOf(0) },
-		moveFormula: func(text, where string, rule bool) (string, error) {
-			return r.set.move(text, moveOptions{owner: 0, where: where, inside: -1, rule: rule})
+		moveFormula: func(text string, where func() string, rule bool) (string, error) {
+			return r.set.move(text, moveOptions{owner: 0, where: where(), inside: -1, rule: rule})
 		},
 		maxExpandedChars: 1 << 30,
 		addedMergeCount:  func() int { return 0 },
@@ -390,16 +393,18 @@ func TestSheetFillRuleFormulasUseTheRuleFlag(t *testing.T) {
 	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
 	var flags []bool
 	tail := `<conditionalFormatting sqref="A5"><cfRule type="expression"><formula>A5&gt;0</formula></cfRule></conditionalFormatting>` +
+		`<dataValidations count="1"><dataValidation type="whole" sqref="B5"><formula1>A5</formula1><formula2>A6</formula2></dataValidation></dataValidations>` +
 		`<extLst><ext><x14:sparklineGroups xmlns:x14="u"><x14:sparklineGroup><x14:sparklines><x14:sparkline><xm:f xmlns:xm="v">Data!A5:A5</xm:f><xm:sqref>B5</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>`
 	_, _ = sheetFillRows(t, sheetFillSheet(rows, tail), []sheetFillArea{{row: 5, exists: true}}, []int{2}, func(options *sheetFillOptions) {
 		inner := options.moveFormula
-		options.moveFormula = func(text, where string, rule bool) (string, error) {
+		options.moveFormula = func(text string, where func() string, rule bool) (string, error) {
 			flags = append(flags, rule)
 			return inner(text, where, rule)
 		}
 	})
-	if len(flags) != 2 || !flags[0] {
-		t.Fatalf("%v", flags)
+	want := []bool{true, true, true, false}
+	if !slices.Equal(flags, want) {
+		t.Fatalf("%v, want %v", flags, want)
 	}
 }
 
@@ -514,8 +519,9 @@ func TestSheetRunStopsWhileWaitingAtTheArea(t *testing.T) {
 	set := newPlanSet([]planArea{{sheetIndex: 0, row: 5}}, []templateSheetPlan{{name: "Data"}}, newHiddenNames(1))
 	fill := newSheetFill(sheetFillOptions{
 		sheetName: "Data", areas: areas,
-		getPlan:     func() (*rowInsertPlan, error) { return set.planOf(0) },
-		moveFormula: func(text, where string, rule bool) (string, error) { return text, nil },
+		getPlan:         func() (*rowInsertPlan, error) { return set.planOf(0) },
+		moveFormula:     func(text string, where func() string, rule bool) (string, error) { return text, nil },
+		addedMergeCount: func() int { return 0 },
 	})
 	var output strings.Builder
 	run := newSheetRun(strings.NewReader(basicFillSheet()), fill, "sheet1.xml", &output)
@@ -525,6 +531,105 @@ func TestSheetRunStopsWhileWaitingAtTheArea(t *testing.T) {
 	run.close()
 	if _, more, err := run.advance(); more || err != nil {
 		t.Fatal(more, err)
+	}
+}
+
+func newWaitingRun(t *testing.T, source string) (*sheetRun, sheetRunStep) {
+	t.Helper()
+	areas := []sheetFillArea{{row: 5, exists: true}}
+	set := newPlanSet([]planArea{{sheetIndex: 0, row: 5}}, []templateSheetPlan{{name: "Data"}}, newHiddenNames(1))
+	fill := newSheetFill(sheetFillOptions{
+		sheetName: "Data", areas: areas,
+		getPlan:         func() (*rowInsertPlan, error) { return set.planOf(0) },
+		moveFormula:     func(text string, where func() string, rule bool) (string, error) { return text, nil },
+		addedMergeCount: func() int { return 0 },
+	})
+	run := newSheetRun(strings.NewReader(source), fill, "sheet1.xml", io.Discard)
+	step, more, err := run.advance()
+	if !more || err != nil {
+		t.Fatal(more, err)
+	}
+	return run, step
+}
+
+func TestSheetRunCloseReleasesTheGoroutineOfEachRunStoppedAtTheArea(t *testing.T) {
+	runtime.GC()
+	before := runtime.NumGoroutine()
+	for range 2000 {
+		run, _ := newWaitingRun(t, basicFillSheet())
+		run.close()
+	}
+	runtime.GC()
+	if after := runtime.NumGoroutine(); after > before+5 {
+		t.Fatalf("goroutines %d before, %d after", before, after)
+	}
+}
+
+func TestSheetRunCloseIsSafeInEveryState(t *testing.T) {
+	newRun := func(source string) *sheetRun {
+		areas := []sheetFillArea{{row: 5, exists: true}}
+		set := newPlanSet([]planArea{{sheetIndex: 0, row: 5}}, []templateSheetPlan{{name: "Data"}}, newHiddenNames(1))
+		fill := newSheetFill(sheetFillOptions{
+			sheetName: "Data", areas: areas,
+			getPlan:         func() (*rowInsertPlan, error) { return set.planOf(0) },
+			moveFormula:     func(text string, where func() string, rule bool) (string, error) { return text, nil },
+			addedMergeCount: func() int { return 0 },
+		})
+		return newSheetRun(strings.NewReader(source), fill, "sheet1.xml", io.Discard)
+	}
+	fresh := newRun(basicFillSheet())
+	fresh.close()
+	fresh.close()
+	if _, more, err := fresh.advance(); more || err != nil {
+		t.Fatal(more, err)
+	}
+	finished := newRun(basicFillSheet())
+	for {
+		step, more, err := finished.advance()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !more {
+			break
+		}
+		io.WriteString(step.output, "<row/>")
+	}
+	finished.close()
+	finished.close()
+	broken := newRun(`<worksheet><sheetData><row r="5">`)
+	for {
+		_, more, err := broken.advance()
+		if err != nil {
+			break
+		}
+		if !more {
+			t.Fatal("no error")
+		}
+	}
+	broken.close()
+	broken.close()
+	waiting, _ := newWaitingRun(t, basicFillSheet())
+	waiting.close()
+	waiting.close()
+}
+
+func TestSheetRunStepOutputRefusesAWriteAfterTheNextAdvanceAndAfterClose(t *testing.T) {
+	run, step := newWaitingRun(t, basicFillSheet())
+	if _, err := io.WriteString(step.output, "<row/>"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := run.advance(); err != nil {
+		t.Fatal(err)
+	}
+	count, err := io.WriteString(step.output, "<row/>")
+	if !errors.Is(err, errSheetStepClosed) || count != 0 {
+		t.Fatal(count, err)
+	}
+	run.close()
+	other, otherStep := newWaitingRun(t, basicFillSheet())
+	other.close()
+	if _, err := io.WriteString(otherStep.output, "x"); !errors.Is(err, errSheetStepClosed) {
+		t.Fatal(err)
 	}
 }
 
@@ -558,5 +663,268 @@ func TestSheetFillRowLimitOfTheSharedFormulaTable(t *testing.T) {
 	var failure *ReadError
 	if !errors.As(err, &failure) || failure.Code != CodeLimit || !strings.Contains(failure.Message, "expand to more than 3 characters") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestSheetFillEachTailElementFirstAfterSheetDataMovesTheSameWithAndWithoutNewMerges(t *testing.T) {
+	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row><row r="9"><c r="A9"><v>1</v></c></row>`
+	cases := []struct {
+		name   string
+		tail   string
+		counts int
+		far    func(options *sheetFillOptions)
+		wanted []string
+		absent []string
+	}{
+		{
+			name:   "conditionalFormatting",
+			tail:   `<conditionalFormatting sqref="A9"><cfRule type="expression" priority="1"><formula>$A$9&gt;0</formula></cfRule></conditionalFormatting>`,
+			counts: 3,
+			wanted: []string{`<conditionalFormatting sqref="A11">`, `<formula>$A$11&gt;0</formula>`},
+		},
+		{
+			name:   "rowBreaks",
+			tail:   `<rowBreaks count="1" manualBreakCount="1"><brk id="9" max="16383" man="1"/></rowBreaks>`,
+			counts: 3,
+			wanted: []string{`<rowBreaks count="1" manualBreakCount="1"><brk id="11"`},
+		},
+		{
+			name:   "dataValidations",
+			tail:   `<dataValidations count="2"><dataValidation type="list" sqref="A1048570"><formula1>"a,b"</formula1></dataValidation><dataValidation type="list" sqref="A9"><formula1>"c"</formula1></dataValidation></dataValidations>`,
+			counts: 12,
+			far:    func(options *sheetFillOptions) { options.farValidations = []int{1048570} },
+			wanted: []string{`<dataValidations count="1">`, `sqref="A20"`},
+			absent: []string{"A1048570"},
+		},
+		{
+			name:   "hyperlinks",
+			tail:   `<hyperlinks><hyperlink ref="A9" location="Data!A9"/></hyperlinks>`,
+			counts: 3,
+			far: func(options *sheetFillOptions) {
+				options.hyperlinkCount = 1
+				options.hyperlinkRanges = []int{9, 9}
+			},
+			wanted: []string{`<hyperlink ref="A11" location="Data!A11"/>`},
+		},
+		{
+			name:   "ignoredErrors",
+			tail:   `<ignoredErrors><ignoredError sqref="A9" formula="1"/></ignoredErrors>`,
+			counts: 3,
+			wanted: []string{`<ignoredError sqref="A11" formula="1"/>`},
+		},
+		{
+			name:   "extLst",
+			tail:   `<extLst><ext uri="u"><xm:sqref xmlns:xm="v">A9</xm:sqref></ext></extLst>`,
+			counts: 3,
+			wanted: []string{`<xm:sqref xmlns:xm="v">A11</xm:sqref>`},
+		},
+		{
+			name:   "pageMargins",
+			tail:   `<pageMargins left="1" right="1" top="1" bottom="1" header="0" footer="0"/>`,
+			counts: 3,
+			wanted: []string{`<pageMargins left="1"`},
+		},
+	}
+	areas := []sheetFillArea{{row: 5, exists: true}}
+	for _, test := range cases {
+		plain, _ := sheetFillRows(t, sheetFillSheet(rows, test.tail), areas, []int{test.counts}, test.far)
+		withMerges, _ := sheetFillRows(t, sheetFillSheet(rows, test.tail), areas, []int{test.counts}, func(options *sheetFillOptions) {
+			if test.far != nil {
+				test.far(options)
+			}
+			options.addedMergeCount = func() int { return 3 }
+			options.writeAddedMerges = func(output io.Writer) error {
+				_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/>`)
+				return err
+			}
+		})
+		expectContains(t, plain, test.wanted...)
+		expectAbsent(t, plain, test.absent...)
+		expectContains(t, withMerges, append([]string{`</sheetData><mergeCells count="3"><mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/></mergeCells>`}, test.wanted...)...)
+		expectAbsent(t, withMerges, test.absent...)
+		start := strings.Index(withMerges, "<mergeCells")
+		end := strings.Index(withMerges, "</mergeCells>") + len("</mergeCells>")
+		if withMerges[:start]+withMerges[end:] != plain {
+			t.Fatalf("%s:\n with merges: %s\n plain: %s", test.name, withMerges, plain)
+		}
+	}
+}
+
+func TestSheetFillAFirstTailElementWithNewMergesKeepsItsOwnEditExactly(t *testing.T) {
+	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row><row r="9"><c r="A9"><v>1</v></c></row>`
+	tail := `<conditionalFormatting sqref="A9"><cfRule type="expression" priority="1"><formula>$A$9&gt;0</formula></cfRule></conditionalFormatting>` +
+		`<rowBreaks count="1" manualBreakCount="1"><brk id="9" max="16383" man="1"/></rowBreaks>`
+	output, _ := sheetFillRows(t, sheetFillSheet(rows, tail), []sheetFillArea{{row: 5, exists: true}}, []int{3}, func(options *sheetFillOptions) {
+		options.addedMergeCount = func() int { return 3 }
+		options.writeAddedMerges = func(output io.Writer) error {
+			_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/>`)
+			return err
+		}
+	})
+	expectContains(t, output,
+		`<row r="11"><c r="A11"><v>1</v></c></row>`,
+		`<conditionalFormatting sqref="A11"><cfRule type="expression" priority="1"><formula>$A$11&gt;0</formula>`,
+		`<rowBreaks count="1" manualBreakCount="1"><brk id="11"`)
+}
+
+func TestSheetFillMergeLimitIsCheckedBeforeTheRowsAndWithoutMergeCells(t *testing.T) {
+	if err := checkMergeLimit(5, maxMergesPerSheet-5); err != nil {
+		t.Fatal(err)
+	}
+	err := checkMergeLimit(5, maxMergesPerSheet-4)
+	var failure *WorkbookLimitError
+	if !errors.As(err, &failure) || !strings.Contains(failure.Message, "1048577 merged cells") {
+		t.Fatalf("%v", err)
+	}
+	if err := checkMergeLimit(1<<40, 1<<40); err == nil {
+		t.Fatal("no error")
+	}
+	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+	run := &sheetFillRun{xml: sheetFillSheet(rows, `<pageMargins left="1"/>`), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{2}, tweak: func(options *sheetFillOptions) {
+		options.addedMergeCount = func() int { return maxMergesPerSheet + 4 }
+	}}
+	_, err = run.run(t)
+	if !errors.As(err, &failure) || !strings.Contains(failure.Message, "1048580 merged cells") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestSheetFillMergeCountDoesNotSubtractTheDroppedMergesInTheLimit(t *testing.T) {
+	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row><row r="9">` + sheetFillInline("A9", "t") + `</row>`
+	tail := `<mergeCells count="2"><mergeCell ref="A1:B1"/><mergeCell ref="A1048570:B1048570"/></mergeCells>`
+	run := &sheetFillRun{xml: sheetFillSheet(rows, tail), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{12}, tweak: func(options *sheetFillOptions) {
+		options.mergeCount = 2
+		options.farMerges = []int{1048570}
+		options.addedMergeCount = func() int { return maxMergesPerSheet - 1 }
+		options.writeAddedMerges = func(io.Writer) error { return nil }
+	}}
+	_, err := run.run(t)
+	var failure *WorkbookLimitError
+	if !errors.As(err, &failure) || !strings.Contains(failure.Message, "1048577 merged cells") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestSheetFillRefusesARowNumberThatIsNotAWholeNumberInTheRange(t *testing.T) {
+	for _, given := range []string{"0", "-1", "1048577", "1.5", "abc", "", "1e400", "NaN", "99999999999999999999"} {
+		rows := `<row r="` + given + `"><c r="A1"><v>1</v></c></row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+		run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}, tweak: func(options *sheetFillOptions) {
+			options.partName = "xl/worksheets/sheet1.xml"
+		}}
+		_, err := run.run(t)
+		var failure *ReadError
+		want := `xl/worksheets/sheet1.xml has a row with the number "` + given + `"`
+		if !errors.As(err, &failure) || failure.Code != CodeBadValue || failure.Message != want {
+			t.Fatalf("%q: %v", given, err)
+		}
+	}
+	for _, given := range []string{"1", "5.0", "1048576", "0x10", "1e1"} {
+		rows := `<row r="` + given + `"><c r="A1"><v>1</v></c></row>`
+		run := &sheetFillRun{xml: sheetFillSheet(rows, "")}
+		if _, err := run.run(t); err != nil {
+			t.Fatalf("%q: %v", given, err)
+		}
+	}
+}
+
+func TestSheetFillTreatsASharedIndexThatIsNotAWholeNumberAsAbsent(t *testing.T) {
+	for _, given := range []string{"1.5", "NaN", "1e400", "-1", "99999999999999999999"} {
+		rows := `<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="` + given + `">B1</f></c></row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+		run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+		if _, err := run.run(t); err != nil {
+			t.Fatalf("%q: %v", given, err)
+		}
+	}
+}
+
+func TestWholeNumberInNeverConvertsAFloatOutOfRange(t *testing.T) {
+	cases := []struct {
+		given string
+		value int
+		valid bool
+	}{
+		{"7", 7, true}, {"007", 7, true}, {"7.0", 7, true}, {"7.5", 0, false}, {"1e400", 0, false}, {"-1e400", 0, false}, {"NaN", 0, false},
+		{"2147483648", 0, false}, {"4294967297", 0, false}, {"1048577", 0, false}, {"0", 0, false},
+	}
+	for _, test := range cases {
+		value, valid := wholeNumberIn([]byte(test.given), 1, maxSheetRows)
+		if value != test.value || valid != test.valid {
+			t.Fatalf("%q: %d %v", test.given, value, valid)
+		}
+	}
+	if _, valid := wholeNumberIn([]byte("2147483647"), 0, math.MaxInt32); !valid {
+		t.Fatal("max int32")
+	}
+}
+
+func TestSheetRowLimitSumsInInt64(t *testing.T) {
+	err := sheetRowLimit(MaxRows, 2_000_000_000, 2_000_000_000, 100_000_000)
+	var failure *SheetRowLimitError
+	if !errors.As(err, &failure) || failure.Rows <= MaxRows {
+		t.Fatalf("%v", err)
+	}
+	if err := sheetRowLimit(MaxRows, 1, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSheetFillRefusesARowWithMoreCellsThanTheColumnLimit(t *testing.T) {
+	var cells strings.Builder
+	for index := 0; index <= maxSheetColumns; index++ {
+		cells.WriteString(`<c r="A1"/>`)
+	}
+	rows := `<row r="1">` + cells.String() + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+	run := &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+	_, err := run.run(t)
+	var failure *ReadError
+	if !errors.As(err, &failure) || failure.Code != CodeLimit || !strings.Contains(failure.Message, "more than 16384 cells in the row 1") {
+		t.Fatalf("%v", err)
+	}
+	cells.Reset()
+	for index := 0; index < maxSheetColumns; index++ {
+		cells.WriteString(`<c r="A1"/>`)
+	}
+	rows = `<row r="1">` + cells.String() + `</row><row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
+	run = &sheetFillRun{xml: sheetFillSheet(rows, ""), areas: []sheetFillArea{{row: 5, exists: true}}, counts: []int{1}}
+	if _, err := run.run(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSheetFillAllocationsPerTemplateRowStayLow(t *testing.T) {
+	var rows strings.Builder
+	rows.WriteString(`<row r="1">` + sheetFillInline("A1", "{{a}}") + `</row>`)
+	const below = 2000
+	for index := 0; index < below; index++ {
+		number := strconv.Itoa(index + 2)
+		rows.WriteString(`<row r="` + number + `"><c r="A` + number + `" t="str"><f>A1</f><v>x</v></c><c r="B` + number + `"><v>1</v></c></row>`)
+	}
+	source := sheetFillSheet(rows.String(), "")
+	areas := []sheetFillArea{{row: 1, exists: true}}
+	run := func() {
+		set := newPlanSet([]planArea{{sheetIndex: 0, row: 1}}, []templateSheetPlan{{name: "Data"}}, newHiddenNames(1))
+		fill := newSheetFill(sheetFillOptions{
+			sheetName: "Data", areas: areas,
+			getPlan:         func() (*rowInsertPlan, error) { return set.planOf(0) },
+			moveFormula:     func(text string, where func() string, rule bool) (string, error) { return text, nil },
+			addedMergeCount: func() int { return 0 },
+		})
+		sheet := newSheetRun(strings.NewReader(source), fill, "sheet1.xml", io.Discard)
+		defer sheet.close()
+		for {
+			step, more, err := sheet.advance()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !more {
+				return
+			}
+			io.WriteString(step.output, step.tag.prefix+"1"+step.tag.suffix+"</row>")
+			set.setExtra(step.index, 2)
+		}
+	}
+	perRun := testing.AllocsPerRun(5, run)
+	if perRow := perRun / below; perRow > 2 {
+		t.Fatalf("%.2f allocations per template row", perRow)
 	}
 }
