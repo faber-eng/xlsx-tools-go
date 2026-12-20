@@ -7,15 +7,19 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 const fuzzCountEvery = 500
+
+const fuzzFlushEvery = 2 * time.Second
 
 var fuzzExecCount atomic.Int64
 
 var fuzzOutcomeTally = struct {
 	sync.Mutex
-	counts map[string]int
+	counts  map[string]int
+	flushed time.Time
 }{counts: map[string]int{}}
 
 func countFuzzExec() {
@@ -55,9 +59,11 @@ func tallyFuzzOutcome(outcome mutantOutcome) {
 	if strings.Contains(outcome.message, "xl/worksheets/") {
 		counts["failedInSheetPart"]++
 	}
-	if counts["inputs"]%fuzzCountEvery != 0 {
+	now := time.Now()
+	if counts["inputs"]%fuzzCountEvery != 0 && now.Sub(fuzzOutcomeTally.flushed) < fuzzFlushEvery {
 		return
 	}
+	fuzzOutcomeTally.flushed = now
 	line, err := json.Marshal(map[string]any{"pid": os.Getpid(), "outcomes": counts})
 	if err != nil {
 		return
