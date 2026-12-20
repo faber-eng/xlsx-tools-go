@@ -2,7 +2,7 @@
 
 ## 0.18.1 (2026-12-21)
 
-This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.5 for templates. The conformance tests use this npm version.
+This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.6 for templates. The conformance tests use this npm version.
 
 ### Fixed
 
