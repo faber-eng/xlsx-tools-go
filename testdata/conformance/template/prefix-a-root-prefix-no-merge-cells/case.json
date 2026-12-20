@@ -1,0 +1,30 @@
+{
+ "name": "prefix-a-root-prefix-no-merge-cells",
+ "description": "A prefixed template without mergeCells gets a mergeCells element with the prefix.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "spanned",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "b",
+      "link": "https://example.com"
+     },
+     {
+      "value": "c"
+     }
+    ]
+   ],
+   "count": 2
+  }
+ ]
+}

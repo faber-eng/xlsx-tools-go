@@ -1,0 +1,7 @@
+{
+ "name": "error-xmlchar-before-wrong-end-tag",
+ "description": "A control character before a wrong end tag.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

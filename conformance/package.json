@@ -16,7 +16,7 @@
     "generate:template-parts": "node template-parts.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.28.3",
+    "@faber-eng/xlsx-tools": "0.28.6",
     "fflate": "^0.8.2"
   }
 }

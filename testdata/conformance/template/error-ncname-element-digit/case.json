@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-element-digit",
+ "description": "The local name of an element starts with a digit after the colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

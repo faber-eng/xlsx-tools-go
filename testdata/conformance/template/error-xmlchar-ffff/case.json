@@ -1,0 +1,7 @@
+{
+ "name": "error-xmlchar-ffff",
+ "description": "The character U+FFFF in a text node.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

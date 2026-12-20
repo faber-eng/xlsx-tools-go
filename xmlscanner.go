@@ -62,6 +62,8 @@ type xmlHandler interface {
 }
 
 type xmlScanner struct {
+	strictXMLState
+	strict     bool
 	handler    xmlHandler
 	part       string
 	depth      int
@@ -76,6 +78,7 @@ type xmlScanner struct {
 	skipDepth  int
 	sizeHint   int
 	minFill    int
+	chars      xmlCharChecker
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -124,6 +127,8 @@ func (s *xmlScanner) scan(source io.Reader) error {
 	filled := 0
 	checkedMark := false
 	emptyReads := 0
+	problem := ""
+	problemAt := 0
 	minFill := xmlMinFillBytes
 	if s.minFill > 0 {
 		minFill = s.minFill
@@ -138,6 +143,11 @@ func (s *xmlScanner) scan(source io.Reader) error {
 				buffer = larger
 			}
 			count, err := source.Read(buffer[filled:])
+			if s.strict && count > 0 && problem == "" {
+				var offset int
+				problem, offset = s.chars.feed(buffer[filled : filled+count])
+				problemAt = max(filled+offset, 0)
+			}
 			filled += count
 			fresh += count
 			atEnd = errors.Is(err, io.EOF)
@@ -153,6 +163,15 @@ func (s *xmlScanner) scan(source io.Reader) error {
 			}
 			emptyReads = 0
 		}
+		if atEnd && s.strict && problem == "" {
+			if problem = s.chars.finish(); problem != "" {
+				problemAt = max(filled-s.chars.carryN, 0)
+			}
+		}
+		limit := filled
+		if problem != "" {
+			limit = problemAt
+		}
 		start := 0
 		if !checkedMark {
 			checkedMark = true
@@ -160,9 +179,12 @@ func (s *xmlScanner) scan(source io.Reader) error {
 				start = 3
 			}
 		}
-		position, processErr := s.process(buffer[:filled], start)
+		position, processErr := s.process(buffer[:limit], min(start, limit))
 		if processErr != nil {
 			return processErr
+		}
+		if problem != "" {
+			return s.fail(problem)
 		}
 		filled = copy(buffer, buffer[position:filled])
 		s.origin += int64(position)
@@ -174,10 +196,16 @@ func (s *xmlScanner) scan(source io.Reader) error {
 		}
 	}
 	if len(bytes.TrimSpace(buffer[:filled])) > 0 {
+		if s.strict && s.depth == 0 && buffer[0] != '<' {
+			return s.fail("text is outside the root element")
+		}
 		return s.fail("the file ends inside a token")
 	}
 	if s.depth != 0 {
 		return s.fail("the file ends before all elements close")
+	}
+	if s.strict && !s.rootSeen {
+		return s.fail("the part has no root element")
 	}
 	return nil
 }
@@ -201,6 +229,11 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 			next := bytes.IndexByte(buffer[position:], '<')
 			if next < 0 {
 				break
+			}
+			if s.strict && s.depth == 0 {
+				if err := s.checkOutsideRoot(buffer[position : position+next]); err != nil {
+					return position, err
+				}
 			}
 			if handler.wantsText() {
 				decoded, err := s.decode(s.rawText(buffer[position : position+next]))
@@ -347,9 +380,19 @@ func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
 		for nameEnd > position+2 && isXMLSpace(buffer[nameEnd-1]) {
 			nameEnd--
 		}
+		if s.strict {
+			if err := s.checkEndTag(buffer[position+2 : nameEnd]); err != nil {
+				return -1, err
+			}
+		}
+		closing := s.depth
 		s.depth--
 		s.finish = s.origin + int64(end) + 1
-		return end + 1, s.handler.close(localXMLName(buffer[position+2 : nameEnd]))
+		err := s.handler.close(localXMLName(buffer[position+2 : nameEnd]))
+		if s.strict && len(s.bindings) > 0 {
+			s.dropBindings(closing)
+		}
+		return end + 1, err
 	case '?':
 		end := bytes.Index(buffer[position+2:], []byte("?>"))
 		if end < 0 {
@@ -379,6 +422,9 @@ func (s *xmlScanner) scanDeclaration(buffer []byte, position int) (int, error) {
 		if end < 0 {
 			return -1, nil
 		}
+		if s.strict && s.depth == 0 {
+			return -1, s.fail("text is outside the root element")
+		}
 		if s.handler.wantsText() {
 			if err := s.handler.text(s.rawText(rest[9 : 9+end])); err != nil {
 				return -1, err
@@ -405,7 +451,13 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 	if index == position+1 {
 		return -1, s.fail("an element has no name")
 	}
-	name := localXMLName(buffer[position+1 : index])
+	qualified := buffer[position+1 : index]
+	name := localXMLName(qualified)
+	if s.strict {
+		if err := s.beginStrictTag(qualified); err != nil {
+			return -1, err
+		}
+	}
 	attributes := &s.attributes
 	attributes.count = 0
 	attributes.arena = attributes.arena[:0]
@@ -422,6 +474,16 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			if s.depth > maxXMLDepth {
 				return -1, s.tooDeep()
 			}
+			if s.strict {
+				s.pushName(qualified)
+				s.rootSeen = true
+				if err := s.commitBindings(s.depth); err != nil {
+					return -1, err
+				}
+				if err := s.checkPrefixesBound(qualified); err != nil {
+					return -1, err
+				}
+			}
 			s.finish = s.origin + int64(index) + 1
 			return index + 1, s.handler.open(name, attributes)
 		}
@@ -436,11 +498,24 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 				return -1, s.tooDeep()
 			}
 			s.finish = s.origin + int64(index) + 2
+			s.rootSeen = true
+			if s.strict {
+				if err := s.commitBindings(s.depth + 1); err != nil {
+					return -1, err
+				}
+				if err := s.checkPrefixesBound(qualified); err != nil {
+					return -1, err
+				}
+			}
 			if err := s.handler.open(name, attributes); err != nil {
 				return -1, err
 			}
 			s.skipName = nil
-			return index + 2, s.handler.close(name)
+			err := s.handler.close(name)
+			if s.strict {
+				s.dropBindings(s.depth + 1)
+			}
+			return index + 2, err
 		}
 		nameStart := index
 		for index < length {
@@ -454,6 +529,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			return -1, nil
 		}
 		attributeName := buffer[nameStart:index]
+		if s.strict && !isXMLName(attributeName) {
+			return -1, s.fail(invalidNameMessage)
+		}
 		for index < length && isXMLSpace(buffer[index]) {
 			index++
 		}
@@ -479,6 +557,18 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			return -1, nil
 		}
 		closing += index + 1
+		if s.strict {
+			if err := s.checkAttributeTwice(attributeName); err != nil {
+				return -1, err
+			}
+			if isNamespaceDeclaration(attributeName) {
+				if err := s.declare(attributeName, buffer[index+1:closing]); err != nil {
+					return -1, err
+				}
+			} else if colon := bytes.IndexByte(attributeName, ':'); colon > 0 {
+				s.attrPrefixes = append(s.attrPrefixes, attributeName[:colon])
+			}
+		}
 		if !bytes.HasPrefix(attributeName, []byte("xmlns")) {
 			if attributes.count >= maxXMLAttributes {
 				return -1, s.fail(fmt.Sprintf("the element %s has more than %d attributes", name, maxXMLAttributes))

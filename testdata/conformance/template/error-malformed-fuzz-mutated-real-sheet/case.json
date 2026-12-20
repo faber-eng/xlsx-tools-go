@@ -1,0 +1,12 @@
+{
+ "name": "error-malformed-fuzz-mutated-real-sheet",
+ "description": "The mutated real worksheet of the second fuzz finding, in the full template.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,20 @@
+{
+ "name": "qname-and-prefix-controls-fill",
+ "description": "Names with one colon, the xml prefix, mc:Ignorable, characters above 0x7F on both sides of a colon and a declaration after its use pass.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

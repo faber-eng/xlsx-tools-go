@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-sheet-data-not-closed",
+ "description": "The part ends inside the sheet data.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

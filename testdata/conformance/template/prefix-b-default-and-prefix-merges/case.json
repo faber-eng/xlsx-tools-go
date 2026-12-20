@@ -1,0 +1,30 @@
+{
+ "name": "prefix-b-default-and-prefix-merges",
+ "description": "A root that binds the main namespace as the default and with the prefix x. Rows with a colspan and a link.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "spanned",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "b",
+      "link": "https://example.com"
+     },
+     {
+      "value": "c"
+     }
+    ]
+   ],
+   "count": 2
+  }
+ ]
+}

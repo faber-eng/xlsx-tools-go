@@ -944,6 +944,110 @@ func appendCellXML(xml []byte, column, row []byte, styleIndex int, cell *gridCel
 	return append(xml, "</t></is></c>"...)
 }
 
+type cellTags struct {
+	cStart, cEnd, fStart, fEnd, vStart, vEnd, isStart, isEnd, tStart, tEnd string
+}
+
+func newCellTags(prefix string) *cellTags {
+	name := prefix + ":"
+	return &cellTags{
+		cStart: "<" + name + "c", cEnd: "</" + name + "c>", fStart: "<" + name + "f", fEnd: "</" + name + "f>",
+		vStart: "<" + name + "v", vEnd: "</" + name + "v>", isStart: "<" + name + "is>", isEnd: "</" + name + "is>",
+		tStart: "<" + name + "t", tEnd: "</" + name + "t>",
+	}
+}
+
+func appendPrefixedCellXML(xml []byte, tags *cellTags, column, row []byte, styleIndex int, cell *gridCell, numbers *rowNumbers, columnIndex int) []byte {
+	xml = append(xml, tags.cStart...)
+	xml = append(xml, ` r="`...)
+	xml = append(xml, column...)
+	xml = append(xml, row...)
+	xml = append(xml, `" s="`...)
+	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
+	if cell.formula != "" {
+		return appendPrefixedFormulaCell(xml, tags, cell)
+	}
+	switch {
+	case cell.kind == kindEmpty:
+		return append(xml, `"/>`...)
+	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
+		xml = append(xml, `">`...)
+		xml = append(xml, tags.vStart...)
+		xml = append(xml, '>')
+		if text, found := numbers.lookup(columnIndex); found {
+			xml = append(xml, text...)
+		} else {
+			xml = appendJSNumber(xml, cell.number)
+		}
+		xml = append(xml, tags.vEnd...)
+		return append(xml, tags.cEnd...)
+	case cell.kind == kindBoolean:
+		xml = append(xml, `" t="b">`...)
+		xml = append(xml, tags.vStart...)
+		xml = append(xml, '>')
+		if cell.flag {
+			xml = append(xml, '1')
+		} else {
+			xml = append(xml, '0')
+		}
+		xml = append(xml, tags.vEnd...)
+		return append(xml, tags.cEnd...)
+	}
+	xml = append(xml, `" t="inlineStr">`...)
+	xml = append(xml, tags.isStart...)
+	xml = append(xml, tags.tStart...)
+	xml = append(xml, ` xml:space="preserve">`...)
+	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
+	xml = append(xml, tags.tEnd...)
+	xml = append(xml, tags.isEnd...)
+	return append(xml, tags.cEnd...)
+}
+
+func appendPrefixedFormulaCell(xml []byte, tags *cellTags, cell *gridCell) []byte {
+	valueTag := `">`
+	switch cell.kind {
+	case kindBoolean:
+		valueTag = `" t="b">`
+	case kindText:
+		valueTag = `" t="str">`
+		if cell.array != nil && cell.array.errorResult {
+			valueTag = `" t="e">`
+		}
+	}
+	xml = append(xml, valueTag...)
+	xml = append(xml, tags.fStart...)
+	if cell.array != nil && cell.array.rangeText != "" {
+		xml = append(xml, ` t="array" ref="`...)
+		xml = append(xml, cell.array.rangeText...)
+		xml = append(xml, `">`...)
+	} else {
+		xml = append(xml, '>')
+	}
+	xml = appendEscapedXML(xml, cell.formula)
+	xml = append(xml, tags.fEnd...)
+	switch {
+	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
+		xml = append(xml, tags.vStart...)
+		xml = append(xml, '>')
+		xml = appendJSNumber(xml, cell.number)
+		xml = append(xml, tags.vEnd...)
+	case cell.kind == kindBoolean:
+		xml = append(xml, tags.vStart...)
+		if cell.flag {
+			xml = append(xml, ">1"...)
+		} else {
+			xml = append(xml, ">0"...)
+		}
+		xml = append(xml, tags.vEnd...)
+	case cell.kind == kindText:
+		xml = append(xml, tags.vStart...)
+		xml = append(xml, '>')
+		xml = appendEscapedXML(xml, truncateUTF16(cell.text, maxCellTextLength))
+		xml = append(xml, tags.vEnd...)
+	}
+	return append(xml, tags.cEnd...)
+}
+
 func (s *openSheet) setColumnList(columnIndex int, formula string, firstRow, lastRow int) {
 	for len(s.columnLists) <= columnIndex {
 		s.columnLists = append(s.columnLists, columnList{})

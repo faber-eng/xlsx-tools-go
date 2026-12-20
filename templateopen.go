@@ -34,6 +34,7 @@ const (
 	chartType             = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
 	chartExType           = "application/vnd.ms-office.chartex+xml"
 	tableType             = "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"
+	drawingType           = "application/vnd.openxmlformats-officedocument.drawing+xml"
 	pivotCacheType        = "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"
 	imageRelationshipType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
 )
@@ -570,6 +571,9 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 	if _, err := scanArchivePart(archive, closed, workbookEntry.name, hidden, true); err != nil {
 		return nil, err
 	}
+	if _, err := scanArchivePart(archive, closed, workbookEntry.name, &mainNamespaceScan{}, true); err != nil {
+		return nil, err
+	}
 	for _, part := range contentTypes.order {
 		if contentTypes.types[part] != tableType {
 			continue
@@ -584,6 +588,14 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 		}
 		hidden.observe(table.name)
 		hidden.observe(table.displayName)
+	}
+	for _, part := range contentTypes.order {
+		switch contentTypes.types[part] {
+		case chartType, chartExType, drawingType:
+			if _, err := scanArchivePart(archive, closed, part, wellFormedScan{}, false); err != nil {
+				return nil, err
+			}
+		}
 	}
 	workbookRelsPart := relationshipsPartOf(workbookPart)
 	workbookRels, err := scanArchiveRelationships(archive, closed, workbookRelsPart)
@@ -615,6 +627,11 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 			stylesPart = target
 		case strings.HasSuffix(item.kind, "/calcChain"):
 			calcChainPart = target
+		}
+	}
+	if stylesPart != "" {
+		if _, err := scanArchivePart(archive, closed, stylesPart, &mainNamespaceScan{}, false); err != nil {
+			return nil, err
 		}
 	}
 	placeholders := newPlaceholderScan()

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -61,18 +62,34 @@ func TestTemplateTableAreaKeyWinnerIsTheSameInEveryRun(t *testing.T) {
 	}
 }
 
+type tplSignalWriter struct {
+	*io.PipeWriter
+	once    sync.Once
+	reached chan struct{}
+}
+
+func (w *tplSignalWriter) Write(data []byte) (int, error) {
+	w.once.Do(func() { close(w.reached) })
+	return w.PipeWriter.Write(data)
+}
+
 func tplPipeWriter(t testing.TB, async bool) (*Template, *TemplateWriter, chan error) {
 	t.Helper()
 	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
 	reader, pipe := io.Pipe()
 	t.Cleanup(func() { reader.Close() })
-	writer, err := template.NewWriter(pipe, TemplateWriterOptions{Async: async})
+	signal := &tplSignalWriter{PipeWriter: pipe, reached: make(chan struct{})}
+	writer, err := template.NewWriter(signal, TemplateWriterOptions{Async: async})
 	if err != nil {
 		t.Fatal(err)
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- writer.WriteObjects(tplItems(100000)) }()
-	time.Sleep(300 * time.Millisecond)
+	select {
+	case <-signal.reached:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the writer did not reach the output")
+	}
 	return template, writer, failed
 }
 
@@ -105,20 +122,48 @@ func TestTemplateCloseReturnsWhileTheOutputBlocks(t *testing.T) {
 }
 
 func TestTemplateAWriteWhileAnotherWriteRunsIsBusy(t *testing.T) {
-	_, writer, failed := tplPipeWriter(t, false)
-	tplWithin(t, 2*time.Second, "concurrent write", func() {
-		if err := writer.WriteObjects(tplItems(1)); !errors.Is(err, errWriterBusy) {
-			t.Errorf("%v", err)
-		}
-		if _, err := writer.Close(); !errors.Is(err, errWriterBusy) {
-			t.Errorf("%v", err)
-		}
-		if writer.RowCount() < 4 {
-			t.Errorf("%d", writer.RowCount())
+	const rowsBeforeTheBlock = 5
+	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
+	var output bytes.Buffer
+	writer, err := template.NewWriter(&output, TemplateWriterOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reached := make(chan struct{})
+	release := make(chan struct{})
+	finished := make(chan error, 1)
+	rows := tplCountedSeq(rowsBeforeTheBlock+3, func(index int) {
+		if index == rowsBeforeTheBlock {
+			close(reached)
+			<-release
 		}
 	})
-	writer.Abort(nil)
-	tplExpectWriteFailure(t, failed)
+	go func() { finished <- writer.WriteObjectSeq(rows) }()
+	<-reached
+	if err := writer.WriteObjects(tplItems(1)); !errors.Is(err, errWriterBusy) {
+		t.Errorf("a second write: %v", err)
+	}
+	if _, err := writer.Close(); !errors.Is(err, errWriterBusy) {
+		t.Errorf("Close during a write: %v", err)
+	}
+	close(release)
+	if err := <-finished; err != nil {
+		t.Fatalf("the first write: %v", err)
+	}
+	reference, err := template.NewWriter(io.Discard, TemplateWriterOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reference.WriteObjectSeq(tplCountedSeq(rowsBeforeTheBlock+3, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if count, want := writer.RowCount(), reference.RowCount(); count != want {
+		t.Errorf("%d rows, want %d", count, want)
+	}
+	reference.Abort(nil)
+	if _, err := writer.Close(); err != nil {
+		t.Fatalf("Close after the write: %v", err)
+	}
 }
 
 func TestTemplateCountsAndCallbacksInsideTheIterator(t *testing.T) {

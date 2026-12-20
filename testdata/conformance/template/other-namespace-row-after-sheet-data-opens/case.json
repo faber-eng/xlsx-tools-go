@@ -1,0 +1,20 @@
+{
+ "name": "other-namespace-row-after-sheet-data-opens",
+ "description": "A row of another namespace after the sheet data is not a sheet row.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

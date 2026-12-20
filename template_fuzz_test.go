@@ -188,8 +188,12 @@ func TestTemplateSavedFuzzFailures(t *testing.T) {
 				seed = seeds[index]
 			}
 		}
-		if _, problem := exerciseTemplate(data, seed); problem != nil {
+		outcome, problem := exerciseTemplate(data, seed)
+		if problem != nil {
 			t.Errorf("%s: %v", file.Name(), problem)
+		}
+		if strings.HasPrefix(file.Name(), "badxml-") && (outcome.opened || outcome.failure != "*xlsx.ReadError BAD_XML") {
+			t.Errorf("%s must give BAD_XML at open, got opened=%v failure=%q: %s", file.Name(), outcome.opened, outcome.failure, outcome.message)
 		}
 	}
 }

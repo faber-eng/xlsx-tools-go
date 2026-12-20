@@ -1,0 +1,7 @@
+{
+ "name": "error-xmlchar-text-in-shared-strings",
+ "description": "A text node of the shared strings part has the control character 0x01.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

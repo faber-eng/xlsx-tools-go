@@ -1,0 +1,17 @@
+{
+ "name": "namespace-limit-edge-in-scope",
+ "description": "Ten nested elements have 102 namespace declarations each.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "name": "error-prefix-unbound-area-row",
+ "description": "The area row binds its prefix to another namespace, and no other prefix is bound to the main namespace.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

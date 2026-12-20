@@ -1,0 +1,7 @@
+{
+ "name": "error-unbound-prefix-element",
+ "description": "An element with a prefix that has no binding.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

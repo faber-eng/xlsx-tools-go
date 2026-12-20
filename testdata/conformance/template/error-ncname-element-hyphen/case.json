@@ -1,0 +1,7 @@
+{
+ "name": "error-ncname-element-hyphen",
+ "description": "The local name of an element starts with a hyphen after the colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

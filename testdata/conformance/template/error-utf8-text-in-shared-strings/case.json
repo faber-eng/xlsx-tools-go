@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-text-in-shared-strings",
+ "description": "A text node of the shared strings part has a byte 0xFF.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-second-root",
+ "description": "A second root element.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

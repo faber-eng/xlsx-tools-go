@@ -1,0 +1,7 @@
+{
+ "name": "error-unbound-prefix-other-prefix",
+ "description": "Another prefix has a binding.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

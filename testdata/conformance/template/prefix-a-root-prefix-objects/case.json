@@ -1,0 +1,35 @@
+{
+ "name": "prefix-a-root-prefix-objects",
+ "description": "A template that uses the prefix x for all elements. Objects.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "date": {
+      "$date": "2024-03-05T00:00:00.000Z"
+     },
+     "amount": 1
+    },
+    {
+     "date": {
+      "$date": "2024-03-06T06:30:00.000Z"
+     },
+     "amount": 2
+    },
+    {
+     "date": {
+      "$date": "2024-03-07T00:00:00.000Z"
+     },
+     "amount": 3
+    }
+   ]
+  }
+ ],
+ "writerOptions": {
+  "dateTimeZone": "utc"
+ }
+}

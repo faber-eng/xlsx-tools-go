@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "xl/sharedStrings.xml is not valid XML: the part has a character that XML does not allow"
+}

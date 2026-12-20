@@ -228,11 +228,49 @@ func (e *xmlTagEdit) drop() {
 }
 
 func (e *xmlTagEdit) insertBefore(xml string) {
-	e.before = append(e.before, xml...)
+	e.before = appendPrefixedElements(e.before, xml, e.insertPrefix())
 }
 
 func (e *xmlTagEdit) insertAfter(xml string) {
-	e.after = append(e.after, xml...)
+	e.after = appendPrefixedElements(e.after, xml, e.insertPrefix())
+}
+
+func (e *xmlTagEdit) insertPrefix() string {
+	if e.rewriter == nil || !e.rewriter.strict {
+		return ""
+	}
+	prefix, err := e.rewriter.mainPrefix()
+	if err != nil {
+		e.fail(err)
+	}
+	return prefix
+}
+
+func appendPrefixedElements(dst []byte, xml, prefix string) []byte {
+	if prefix == "" {
+		return append(dst, xml...)
+	}
+	last := 0
+	for index := 0; index+1 < len(xml); index++ {
+		if xml[index] != '<' {
+			continue
+		}
+		next := index + 1
+		if xml[next] == '/' {
+			next++
+		}
+		if next >= len(xml) {
+			break
+		}
+		code := xml[next]
+		if code >= 'a' && code <= 'z' || code >= 'A' && code <= 'Z' || code == '_' {
+			dst = append(dst, xml[last:next]...)
+			dst = append(dst, prefix...)
+			dst = append(dst, ':')
+			last = next
+		}
+	}
+	return append(dst, xml[last:]...)
 }
 
 type attributeSpan struct {
@@ -443,6 +481,7 @@ type xmlRewriter struct {
 	window      []byte
 	windowStart int64
 	cursor      int
+	strict      bool
 
 	dropDepth     int
 	mode          int
@@ -505,20 +544,46 @@ func (w *xmlWindowReader) Read(buffer []byte) (int, error) {
 }
 
 func newXMLRewriter(handler *xmlRewriteHandler, partName string, output io.Writer) *xmlRewriter {
+	return buildXMLRewriter(handler, partName, output, false)
+}
+
+func newStrictXMLRewriter(handler *xmlRewriteHandler, partName string, output io.Writer) *xmlRewriter {
+	return buildXMLRewriter(handler, partName, output, true)
+}
+
+func buildXMLRewriter(handler *xmlRewriteHandler, partName string, output io.Writer, strict bool) *xmlRewriter {
 	rewriter := &xmlRewriter{
 		handler:   handler,
 		part:      partName,
 		out:       bufio.NewWriterSize(output, xmlOutputBufferBytes),
 		maxUnits:  maxXMLTransformUnits,
 		wantsText: handler.wantsText,
+		strict:    strict,
 	}
 	rewriter.edit.rewriter = rewriter
-	rewriter.scanner = newXMLScanner(xmlRewriterEvents{rewriter: rewriter}, partName)
+	events := xmlRewriterEvents{rewriter: rewriter}
+	if strict {
+		rewriter.scanner = &xmlScanner{handler: events, part: partName, strict: true}
+	} else {
+		rewriter.scanner = newXMLScanner(events, partName)
+	}
 	return rewriter
+}
+
+func (r *xmlRewriter) mainPrefix() (string, error) {
+	return r.scanner.mainPrefix(r.scanner.tagName())
+}
+
+func (r *xmlRewriter) tagName() string {
+	return string(r.scanner.tagName())
 }
 
 func rewriteXML(source io.Reader, handler *xmlRewriteHandler, partName string, output io.Writer) error {
 	return newXMLRewriter(handler, partName, output).run(source)
+}
+
+func rewriteXMLStrict(source io.Reader, handler *xmlRewriteHandler, partName string, output io.Writer) error {
+	return newStrictXMLRewriter(handler, partName, output).run(source)
 }
 
 func (r *xmlRewriter) run(source io.Reader) error {

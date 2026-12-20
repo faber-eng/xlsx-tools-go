@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-wrong-end-tag",
+ "description": "An end tag that names another element.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

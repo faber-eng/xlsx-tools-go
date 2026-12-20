@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-attribute-two-colons",
+ "description": "An attribute name with two colons.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

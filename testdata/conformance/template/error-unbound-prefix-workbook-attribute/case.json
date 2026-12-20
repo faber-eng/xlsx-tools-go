@@ -1,0 +1,7 @@
+{
+ "name": "error-unbound-prefix-workbook-attribute",
+ "description": "An attribute of workbook.xml has a prefix that has no binding.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

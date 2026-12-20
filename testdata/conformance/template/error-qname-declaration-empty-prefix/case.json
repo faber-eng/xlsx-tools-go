@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-declaration-empty-prefix",
+ "description": "A namespace declaration with an empty prefix name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

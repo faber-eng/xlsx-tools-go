@@ -1,0 +1,7 @@
+{
+ "name": "error-namespace-limit-in-scope",
+ "description": "Eleven nested elements have 100 namespace declarations each, 1,100 in scope.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

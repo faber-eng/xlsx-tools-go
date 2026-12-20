@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-overlong-c0-af",
+ "description": "An overlong form C0 AF in a text node.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

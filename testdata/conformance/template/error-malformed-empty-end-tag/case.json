@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-empty-end-tag",
+ "description": "An end tag with no name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

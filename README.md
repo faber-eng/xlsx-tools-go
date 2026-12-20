@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows.
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.28.3. This document is for Go version v0.18.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.28.6. This document is for Go version v0.18.1.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -874,7 +874,11 @@ Other refusals: a file with macros (`.xlsm`, `.xltm`) fails with `TemplateMacros
 
 The library compares the relationship types without regard to the letter case. Such a file can read other files or call other computers when a person opens the output. Set `TemplateOptions.AllowActiveContent` to `true` when you trust the template. The library then copies these parts as they are.
 
-A cell that has its `<v>` value before its `<f>` formula fails with `CodeBadXML` when you open the template. The message names the cell and the sheet. Excel writes the formula first. Save the template again in Excel. The template can also fail with a `*ReadError` for other reasons. Two examples are a file with a password and a file that is not an `.xlsx` file.
+A cell that has its `<v>` value before its `<f>` formula fails with `CodeBadXML` when you open the template. The message names the cell and the sheet. Excel writes the formula first. Save the template again in Excel.
+
+A template with a part that is not well formed XML fails with `CodeBadXML` when you open the template. The message names the part. An end tag must name the open element. A name must be valid: it has at most one colon, and not at the start or at the end (`a:b:c` fails, as `<0>` does). A prefix must have a binding in scope. If it does not, the message is `<part> has an element or attribute with a prefix that is not bound`. A part has one root element. Text cannot be outside the root element. An element cannot have the same attribute twice. A part with bytes that are not UTF-8 gives the text `<part> is not valid XML: the part has bytes that are not UTF-8`. A part with a character that XML does not allow (U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F, U+FFFE or U+FFFF) gives the text `<part> is not valid XML: the part has a character that XML does not allow`. The first problem in the part gives the text. Only the template path does this check. The readers do not change. A worksheet also needs the end of its `sheetData`, and it cannot have a `row` after it. A template can use a prefix for its elements (`<x:row>`). The library writes its elements with the prefix of the main namespace. If no prefix in scope is bound to the main namespace, the open fails with `CodeBadXML`. Save the template again in Excel.
+
+The template can also fail with a `*ReadError` for other reasons. Two examples are a file with a password and a file that is not an `.xlsx` file.
 
 #### Call the writer in the right way
 
@@ -1977,6 +1981,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Custom number formats of the template | 65,536 | fixed | `CodeLimit` |
 | Columns of a table | 16,384 | fixed | `CodeLimit` |
 | One XML token of a template part (for example the text of a formula) | 1,048,576 characters | fixed | `CodeLimit` |
+| Namespace declarations of a template part | 1,024 in one element, 1,024 in scope together | fixed | `CodeLimit` |
 | Text, comments and processing instructions between a cell tag and its formula, when the cell has a cached value type | 4,194,304 characters | fixed | `CodeLimit` |
 | Hidden names for formulas that depend on the rows | 65,536 | fixed | `CodeLimit` |
 | Formula text, also after the rows move. This includes defined names, charts and tables, and the check is at `OpenTemplate`. | 8,192 characters | fixed | `CodeLimit` |
@@ -2376,7 +2381,28 @@ Other agents can read the same file. It is a Markdown file.
 
 ## Roadmap
 
-Done: the writer, the reader for `.xlsx`, `.xls` and the HTML, XML and text files with an `.xls` name, the conversions, pictures, charts and formula reading. Done in 0.14: column width rules and more input encodings. Done in 0.15: `Collect`, UTC date and time for text with `Z` or an offset, and the state of a sheet. Done in 0.18: templates. Next: `.ods` files, and more sheet features, with the same flat memory, then a speed pass and 1.0.0.
+### Done
+
+- [x] Streaming `.xlsx` writer: styles, sheets, types
+- [x] Step 1: formulas, links, dropdown lists and objects
+- [x] Step 2: streaming `.xlsx` reader
+- [x] Step 3: CSV and JSON conversion, and the command line tool
+- [x] Step 4: `.xls` reader
+- [x] Step 4b: HTML, XML and text files with an `.xls` name
+- [x] Step 5: pictures
+- [x] Step 6: charts
+- [x] Step 6b: read formulas
+- [x] Step 6c: column width rules and input encodings
+- [x] Step 7: fill templates
+
+### Next
+
+- [ ] Step 8: read `.ods` files
+- [ ] Step 9: protection, comments, conditional formats and rich text
+- [ ] Speed pass and API review
+- [ ] 1.0.0
+
+Each step keeps the same flat memory.
 
 ```mermaid
 flowchart TB
@@ -2434,7 +2460,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The npm package 0.28.3 made the files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package 0.28.3 for each case in `testdata/csvwriter`. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.28.6 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.28.6 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

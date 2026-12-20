@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-sheet-attribute-name",
+ "description": "The attribute name customHeight has bytes that are not UTF-8.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

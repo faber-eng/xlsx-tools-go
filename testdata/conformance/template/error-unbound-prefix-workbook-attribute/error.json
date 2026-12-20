@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "xl/workbook.xml has an element or attribute with a prefix that is not bound"
+}

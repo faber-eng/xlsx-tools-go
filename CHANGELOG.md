@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.18.1 (2026-12-21)
+
+This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.6 for templates. The conformance tests use this npm version.
+
+### Fixed
+
+- A template with a part that is not well formed XML opened and filled, and the output did not read. Now the open gives a `*ReadError` with the code `CodeBadXML`. An end tag must name the open element (`</>` fails). A name must be valid (`<0>` fails). A part has one root element. Text cannot be outside the root element. A worksheet needs the end of its `sheetData`. A `row` of the main namespace after it also gives `CodeBadXML`. An `xdr:row` in the anchor of a form control or an OLE object is not a sheet row. A sheet with these objects gives the error for the object, not `CodeBadXML`. The check covers these parts of the template: worksheets, workbook, relationships, content types, styles, shared strings, tables, drawings and charts. The readers of `OpenWorkbook` do not change.
+- A template that used a prefix for its elements (for example `<x:row>`) filled into a file with elements of mixed form. Now the elements that the fill writes use the prefix of the main namespace that is in scope. This covers the rows, the cells, the added merges, the hidden names and the new styles. A template with a prefix that the main namespace does not use gives a `*ReadError` with the code `CodeBadXML` when you open it.
+- An element with the same attribute twice (for example `<row r="2" r="2">`) opened and filled into a file that was not well formed. Now the open gives a `*ReadError` with the code `CodeBadXML`.
+- A template part with bytes that are not UTF-8 opened, and the fill copied those bytes into a file that did not read. A template part with a character that XML does not allow did the same. Examples: U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F, U+FFFE and U+FFFF. Now the open gives a `*ReadError` with the code `CodeBadXML`. The message is `<part> is not valid XML: the part has bytes that are not UTF-8` or `<part> is not valid XML: the part has a character that XML does not allow`. The first problem in byte order gives the message. UTF-16 text and Latin-1 text with bytes above 0x7F fail with the first message. A UTF-8 byte order mark at the start does not fail. Tab, line feed, carriage return and the characters U+007F to U+009F do not fail. A character reference such as `&#1;` is not in this check. The readers (`OpenWorkbook` and the others) do not change.
+- A template part with a bad name opened, and the fill copied it into a file that did not read. A name with more than one colon, or a colon at the start or at the end, is bad (for example `a:b:c`, `:a` or `a:`). A name with a prefix that has no binding in scope is also bad (for example `<q:foo/>` with no `xmlns:q`). Now the open gives a `*ReadError` with the code `CodeBadXML`. The first message is `<part> is not valid XML: an element or attribute name is not valid`. The second is `<part> has an element or attribute with a prefix that is not bound`. The prefix `xml` always has a binding, and a declaration on the same element counts. The readers (`OpenWorkbook` and the others) do not change.
+- A template part can have 1,024 namespace declarations in one element, and 1,024 in scope together. A part with more gives a `*ReadError` with the code `CodeLimit` when you open it. Before, deeply nested declarations used much time and memory.
+
 ## 0.18.0 (2026-12-20)
 
 This version adds templates. It follows the template feature of `@faber-eng/xlsx-tools` 0.28.3. The conformance tests use this npm version.

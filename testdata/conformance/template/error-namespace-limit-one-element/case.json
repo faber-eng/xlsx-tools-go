@@ -1,0 +1,7 @@
+{
+ "name": "error-namespace-limit-one-element",
+ "description": "One element has 1,025 namespace declarations.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

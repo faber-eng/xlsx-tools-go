@@ -51,7 +51,7 @@ func (r *sheetFillRun) run(t *testing.T) (string, error) {
 		},
 		maxExpandedChars: 1 << 30,
 		addedMergeCount:  func() int { return 0 },
-		writeAddedMerges: func(io.Writer) error { return nil },
+		writeAddedMerges: func(io.Writer, string) error { return nil },
 		markerXML:        func(marker markerCell, row int) (string, error) { return "", nil },
 	}
 	if r.tweak != nil {
@@ -292,7 +292,7 @@ func TestSheetFillHyperlinksThatAllLeaveTheSheetAreDroppedBesideNewMerges(t *tes
 		options.hyperlinkCount = 1
 		options.hyperlinkRanges = []int{1048576, 1048576}
 		options.addedMergeCount = func() int { return 2 }
-		options.writeAddedMerges = func(output io.Writer) error {
+		options.writeAddedMerges = func(output io.Writer, _ string) error {
 			_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/>`)
 			return err
 		}
@@ -332,7 +332,7 @@ func TestSheetFillMergeCellsMoveDropAndAdd(t *testing.T) {
 		options.mergeCount = 3
 		options.templateMergeCount = 1
 		options.addedMergeCount = func() int { return 3 }
-		options.writeAddedMerges = func(output io.Writer) error {
+		options.writeAddedMerges = func(output io.Writer, _ string) error {
 			_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/>`)
 			return err
 		}
@@ -381,7 +381,7 @@ func TestSheetFillInsertsMergeCellsBeforeTheEndOfTheSheet(t *testing.T) {
 	rows := `<row r="5">` + sheetFillInline("A5", "{{a}}") + `</row>`
 	output, _ := sheetFillRows(t, sheetFillSheet(rows, ""), []sheetFillArea{{row: 5, exists: true}}, []int{2}, func(options *sheetFillOptions) {
 		options.addedMergeCount = func() int { return 1 }
-		options.writeAddedMerges = func(output io.Writer) error {
+		options.writeAddedMerges = func(output io.Writer, _ string) error {
 			_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/>`)
 			return err
 		}
@@ -410,7 +410,7 @@ func TestSheetFillRuleFormulasUseTheRuleFlag(t *testing.T) {
 	var flags []bool
 	tail := `<conditionalFormatting sqref="A5"><cfRule type="expression"><formula>A5&gt;0</formula></cfRule></conditionalFormatting>` +
 		`<dataValidations count="1"><dataValidation type="whole" sqref="B5"><formula1>A5</formula1><formula2>A6</formula2></dataValidation></dataValidations>` +
-		`<extLst><ext><x14:sparklineGroups xmlns:x14="u"><x14:sparklineGroup><x14:sparklines><x14:sparkline><xm:f xmlns:xm="v">Data!A5:A5</xm:f><xm:sqref>B5</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>`
+		`<extLst><ext><x14:sparklineGroups xmlns:x14="u"><x14:sparklineGroup><x14:sparklines><x14:sparkline xmlns:xm="v"><xm:f>Data!A5:A5</xm:f><xm:sqref>B5</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>`
 	_, _ = sheetFillRows(t, sheetFillSheet(rows, tail), []sheetFillArea{{row: 5, exists: true}}, []int{2}, func(options *sheetFillOptions) {
 		inner := options.moveFormula
 		options.moveFormula = func(text string, where func() string, rule bool) (string, error) {
@@ -460,7 +460,7 @@ func TestSheetFillAreaInEmptySheetData(t *testing.T) {
 	xml := sheetFillHead + `<sheetData></sheetData><tableParts count="1"><tablePart r:id="rId2"/></tableParts></worksheet>`
 	output, run := sheetFillRows(t, xml, []sheetFillArea{{row: 2, exists: false, previousRow: 0}}, []int{2}, nil)
 	expectContains(t, output, `<sheetData><row r="2"><c r="A2"><v>0</v></c></row><row r="3"><c r="A3"><v>1</v></c></row></sheetData>`)
-	if run.areaTags[0] != missingRowTag {
+	if run.areaTags[0] != missingRowTag("") {
 		t.Fatalf("%#v", run.areaTags[0])
 	}
 }
@@ -749,7 +749,7 @@ func TestSheetFillEachTailElementFirstAfterSheetDataMovesTheSameWithAndWithoutNe
 				test.far(options)
 			}
 			options.addedMergeCount = func() int { return 3 }
-			options.writeAddedMerges = func(output io.Writer) error {
+			options.writeAddedMerges = func(output io.Writer, _ string) error {
 				_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/>`)
 				return err
 			}
@@ -772,7 +772,7 @@ func TestSheetFillAFirstTailElementWithNewMergesKeepsItsOwnEditExactly(t *testin
 		`<rowBreaks count="1" manualBreakCount="1"><brk id="9" max="16383" man="1"/></rowBreaks>`
 	output, _ := sheetFillRows(t, sheetFillSheet(rows, tail), []sheetFillArea{{row: 5, exists: true}}, []int{3}, func(options *sheetFillOptions) {
 		options.addedMergeCount = func() int { return 3 }
-		options.writeAddedMerges = func(output io.Writer) error {
+		options.writeAddedMerges = func(output io.Writer, _ string) error {
 			_, err := io.WriteString(output, `<mergeCell ref="A5:B5"/><mergeCell ref="A6:B6"/><mergeCell ref="A7:B7"/>`)
 			return err
 		}
@@ -812,7 +812,7 @@ func TestSheetFillMergeCountDoesNotSubtractTheDroppedMergesInTheLimit(t *testing
 		options.mergeCount = 2
 		options.farMerges = []int{1048570}
 		options.addedMergeCount = func() int { return maxMergesPerSheet - 1 }
-		options.writeAddedMerges = func(io.Writer) error { return nil }
+		options.writeAddedMerges = func(io.Writer, string) error { return nil }
 	}}
 	_, err := run.run(t)
 	var failure *WorkbookLimitError

@@ -1,0 +1,12 @@
+{
+ "name": "error-prefixed-main-row-after-sheet-data",
+ "description": "A prefixed row of the main namespace after the sheet data.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

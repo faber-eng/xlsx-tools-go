@@ -1,0 +1,12 @@
+{
+ "name": "error-control-anchor-active-content",
+ "description": "A form control with an xdr:row in its anchor, in a package with an ActiveX part: the active content error, not a row after the sheet data.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

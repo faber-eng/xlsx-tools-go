@@ -1,0 +1,7 @@
+{
+ "name": "error-malformed-no-sheet-data-end",
+ "description": "A worksheet without sheetData.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

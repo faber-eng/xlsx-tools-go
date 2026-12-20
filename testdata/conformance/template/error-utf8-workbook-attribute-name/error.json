@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "xl/workbook.xml is not valid XML: the part has bytes that are not UTF-8"
+}

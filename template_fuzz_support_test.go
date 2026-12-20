@@ -338,7 +338,7 @@ func fuzzReadsEveryRow(data []byte) error {
 	return nil
 }
 
-func fuzzVerifyOutput(output []byte, sourceIsSound bool) error {
+func fuzzVerifyOutput(source, output []byte, sourceIsSound bool) error {
 	reader, err := zip.NewReader(bytes.NewReader(output), int64(len(output)))
 	if err != nil {
 		if sourceIsSound {
@@ -350,6 +350,9 @@ func fuzzVerifyOutput(output []byte, sourceIsSound bool) error {
 		if !fuzzZipNameIsSafe(file.Name) {
 			return fmt.Errorf("unsafe entry name %q in the output", file.Name)
 		}
+	}
+	if err := strictOutputProblem(source, output); err != nil {
+		return fmt.Errorf("the output has a part that is not well formed: %w", err)
 	}
 	if !sourceIsSound {
 		return nil
@@ -407,7 +410,7 @@ func fuzzFillOnce(data []byte, sourceIsSound bool, seed templateSeed, rowCount i
 		writer.Abort(writeErr)
 		return writeErr, true, nil
 	}
-	return nil, true, fuzzVerifyOutput(output.Bytes(), sourceIsSound)
+	return nil, true, fuzzVerifyOutput(data, output.Bytes(), sourceIsSound)
 }
 
 type mutantOutcome struct {

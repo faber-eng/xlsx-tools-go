@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Template fuzz gate](memory/2026-12-20-template-fuzz-gate.md) — The gate runs with `-fuzzminimizetime=0`. It fails on a non-zero exit, a `Failing input written` line, a `""` key in the tally or a new file in a fresh dump folder. Each fill output passes a strict XML check.
 - [Template groundwork](memory/2026-12-20-template-groundwork.md) — Raw zip copy and its check, the XML rewriter (no pause, a callback), `insertRows` and the npm corpus. The rewriter keeps bytes, npm turns bad UTF-8 into U+FFFD.
 - [Template hardening](memory/2026-12-20-template-hardening.md) — Three fuzz targets, the npm mutation test, hostile inputs and memory tests for templates. A marker cell outside a row is `BAD_XML`.
 - [The full HTML reference table and the HTML input of the writer](memory/2026-12-19-html-references-and-writer-input.md) — Same references and table rules as npm 0.27.0. 2,231 names in a deflated Go string (`tools/genhtmlentities`), loaded at first use. The writer HTML uses the reader tokenizer and `htmlTableTracker`, and `golang.org/x/net` is gone. Input that ends inside a comment, a raw text element or a quote is `CodeBadXML`. `WriteHTML` keeps a tag limit, strings have none. The conformance pin is 0.27.0.
@@ -31,6 +32,6 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [Performance design](memory/2026-12-06-performance-design.md) — Reused buffers, a compression goroutine, hand-written scanners. A `Row` from the parser is valid only during the call.
 - [Typed cell values](memory/2026-12-06-typed-value.md) — `Cell.Value` is a `Value`, not `any`.
 - [No comments in the Go code](memory/2026-12-06-no-comments-in-go.md) — The README documents the API. Reasons go into this folder.
-- [Template: pin to npm 0.28.3](memory/2026-12-20-template-npm-0-28-3.md) — one budget of shared formula text for all sheets; new conformance cases.
+- [Template: pin to npm 0.28.3](memory/2026-12-20-template-npm-0-28-3.md) — one budget of shared formula text for all sheets. New conformance cases.
 
 The decisions of the npm package also apply. See [its MEMORY.md](https://github.com/faber-eng/xlsx-tools/blob/main/MEMORY.md). Examples: HTML first, and the header declares the cell types.

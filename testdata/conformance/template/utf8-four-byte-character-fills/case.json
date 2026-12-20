@@ -1,0 +1,20 @@
+{
+ "name": "utf8-four-byte-character-fills",
+ "description": "A text node with a 4-byte character, an accent and CJK characters opens and fills.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

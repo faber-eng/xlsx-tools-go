@@ -1,0 +1,20 @@
+{
+ "name": "ncname-q1-b-fills",
+ "description": "A prefix with a digit, and a local name with a hyphen, a dot and a digit after its first character, pass.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "name": "xml-white-space-and-c1-characters-fill",
+ "description": "A tab, U+0085 and U+007F are allowed.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

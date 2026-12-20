@@ -1,0 +1,7 @@
+{
+ "name": "error-xmlchar-vertical-tab",
+ "description": "A vertical tab in a text node.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

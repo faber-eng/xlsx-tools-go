@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-element-colon-first",
+ "description": "An element name that starts with a colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

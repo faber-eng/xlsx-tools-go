@@ -821,7 +821,7 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 		},
 		maxExpandedChars: plan.maxUncompressed,
 		addedMergeCount:  func() int { return 0 },
-		writeAddedMerges: func(io.Writer) error { return nil },
+		writeAddedMerges: func(io.Writer, string) error { return nil },
 	}
 	if markers := plan.markerSheets[sheetIndex]; len(markers) > 0 {
 		options.markers = make(map[int64]markerCell, len(markers))
@@ -845,7 +845,7 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 		options.templateMergeCount += len(area.merges)
 	}
 	options.addedMergeCount = func() int { return w.addedMerges(areaSheet) }
-	options.writeAddedMerges = func(output io.Writer) error { return w.writeAddedMerges(areaSheet, output) }
+	options.writeAddedMerges = func(output io.Writer, prefix string) error { return w.writeAddedMerges(areaSheet, output, prefix) }
 	return options
 }
 
@@ -886,7 +886,8 @@ func (w *TemplateWriter) markerXML(marker markerCell, row int) (string, error) {
 	return string(appendCellXML(nil, column, strconv.AppendInt(nil, int64(row), 10), style, &captured, &numbers, marker.column-1)), nil
 }
 
-func (w *TemplateWriter) writeAddedMerges(sheet *areaSheetPlan, output io.Writer) error {
+func (w *TemplateWriter) writeAddedMerges(sheet *areaSheetPlan, output io.Writer, prefix string) error {
+	mergeStart := `<` + qualifiedElementName(prefix, "mergeCell") + ` ref="`
 	var piece []byte
 	flush := func() error {
 		if len(piece) == 0 {
@@ -902,7 +903,7 @@ func (w *TemplateWriter) writeAddedMerges(sheet *areaSheetPlan, output io.Writer
 		for step := 0; step <= fill.extraRows(); step++ {
 			row := strconv.Itoa(area.row + fill.rowOffset + step)
 			for _, merge := range area.merges {
-				piece = append(piece, `<mergeCell ref="`...)
+				piece = append(piece, mergeStart...)
 				piece = appendColumnName(piece, merge.first-1)
 				piece = append(piece, row...)
 				piece = append(piece, ':')
@@ -917,7 +918,7 @@ func (w *TemplateWriter) writeAddedMerges(sheet *areaSheetPlan, output io.Writer
 			}
 		}
 		for item := 0; item < fill.merges.length(); item++ {
-			piece = append(piece, `<mergeCell ref="`...)
+			piece = append(piece, mergeStart...)
 			piece = fill.merges.appendReference(piece, item)
 			piece = append(piece, `"/>`...)
 			if len(piece) >= mergePieceChars {
@@ -947,7 +948,7 @@ func (w *TemplateWriter) rewritePart(name string, handler *xmlRewriteHandler) er
 	if err != nil {
 		return err
 	}
-	if err := rewriteXML(reader, handler, entry.name, output); err != nil {
+	if err := rewriteXMLStrict(reader, handler, entry.name, output); err != nil {
 		return err
 	}
 	return output.end()
