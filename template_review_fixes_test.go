@@ -323,6 +323,55 @@ func TestTemplateCreateFileRemovesTheFileOfAnAbortAfterTheFirstWrite(t *testing.
 	tplExpectNoFile(t, path)
 }
 
+func TestTemplateAnAbortDuringTheEndOfAWriteIsNeverLost(t *testing.T) {
+	path := tplOldReport(t)
+	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
+	writer, err := template.CreateFile(path, TemplateWriterOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteObjects(tplItems(2)); err != nil {
+		t.Fatal(err)
+	}
+	writer.busy.Store(true)
+	if err := writer.Abort(nil); err != nil {
+		t.Fatal(err)
+	}
+	if writer.done.Load() {
+		t.Fatal("the abort ran while the writer was busy")
+	}
+	writer.releaseBusy()
+	if !writer.done.Load() || writer.busy.Load() {
+		t.Fatalf("done %v busy %v", writer.done.Load(), writer.busy.Load())
+	}
+	tplExpectNoFile(t, path)
+	if err := writer.WriteObjects(tplItems(1)); err == nil {
+		t.Fatal("a write after the lost abort worked")
+	}
+}
+
+func TestTemplateAnAbortAtTheSameTimeAsAWriteAlwaysClosesTheWriter(t *testing.T) {
+	for round := 0; round < 300; round++ {
+		path := tplOldReport(t)
+		template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
+		writer, err := template.CreateFile(path, TemplateWriterOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		finished := make(chan struct{})
+		go func() {
+			writer.WriteObjects(tplItems(3))
+			close(finished)
+		}()
+		writer.Abort(nil)
+		<-finished
+		if !writer.done.Load() {
+			t.Fatalf("round %d: the writer is still open", round)
+		}
+		template.Close()
+	}
+}
+
 func TestTemplateAPanicInTheIteratorAbortsTheWriterAndPanicsAgain(t *testing.T) {
 	path := tplOldReport(t)
 	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})

@@ -185,17 +185,23 @@ const (
 )
 
 // TemplateWriter fills one template into one output. Call the Write methods and
-// Close from one goroutine, one at a time. A Write call, Close or Abort from a
-// callback of the writer (the iterator of WriteObjectSeq or the Logger), or
-// from another goroutine while a Write call runs, returns errWriterBusy for
-// the Write methods and Close. The writer has no lock that can block.
-// RowCount and RemainingRows read atomic values and are safe at any time and
-// from any callback. The Logger runs with no lock held. Abort is safe from any
-// goroutine and from any callback: it closes an output that has CloseWithError
-// (such as an io.PipeWriter), so a Write that blocks on the output returns, and
-// it never waits. If a Write call runs, that call aborts the writer, removes the
-// file and returns an error before it returns. CreateFile makes the file at the
-// first Write call, so a writer that stops before it leaves an old file as it is.
+// Close from one goroutine, one at a time. The writer has no lock that can block.
+//
+// A Write call or Close while another call of the writer runs returns
+// errWriterBusy. This is also true from a callback of the writer: the iterator
+// of WriteObjectSeq and the Logger. The Logger runs with no lock held.
+//
+// RowCount and RemainingRows are safe at any time, also from a callback.
+//
+// Abort is safe from any goroutine and from any callback, and it never waits.
+// It closes an output that has CloseWithError, such as an io.PipeWriter. Then a
+// Write call that waits on that output returns. A Write call that runs at that
+// time stops the writer, removes the file and returns an error. Go cannot stop
+// a Write that waits on an output with no CloseWithError. To stop it, close
+// that output yourself.
+//
+// CreateFile makes the file at the first Write call. A writer that stops before
+// that call leaves an old file as it is.
 type TemplateWriter struct {
 	busy        atomic.Bool
 	done        atomic.Bool
@@ -292,7 +298,7 @@ func (w *TemplateWriter) guard(operation func() error) (result error) {
 	if !w.busy.CompareAndSwap(false, true) {
 		return errWriterBusy
 	}
-	defer w.busy.Store(false)
+	defer w.releaseBusy()
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			w.abortLocked(fmt.Errorf("xlsx: the template writer stopped on a panic: %v", recovered))
@@ -322,6 +328,15 @@ func (w *TemplateWriter) guard(operation func() error) (result error) {
 		return err
 	}
 	return nil
+}
+
+func (w *TemplateWriter) releaseBusy() {
+	w.busy.Store(false)
+	if !w.stopping.Load() || w.done.Load() || !w.busy.CompareAndSwap(false, true) {
+		return
+	}
+	w.abortLocked(w.stoppedError())
+	w.busy.Store(false)
 }
 
 func (w *TemplateWriter) AreaNames() []string {
@@ -528,7 +543,7 @@ func (w *TemplateWriter) Abort(cause error) error {
 	if !w.busy.CompareAndSwap(false, true) {
 		return nil
 	}
-	defer w.busy.Store(false)
+	defer w.releaseBusy()
 	return w.abortLocked(cause)
 }
 
