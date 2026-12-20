@@ -306,3 +306,36 @@ func TestPrefixedCellsEqualThePlainCellsWithThePrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestPrefixRebuiltInsideAClosedElementIsMainAgainAfterIt(t *testing.T) {
+	variant := prefixedVariant(prefixTail)
+	variant.sheet = strings.Replace(variant.sheet, "<x:sheetData>", `<x:sheetPr xmlns:x="urn:o"><x:tabColor/></x:sheetPr><x:sheetData>`, 1)
+	result := fillPrefixed(t, prefixPackage(t, variant), false)
+	plain := fillPrefixed(t, prefixPackage(t, plainVariant(prefixTail)), false)
+	if !reflect.DeepEqual(result.rows, plain.rows) {
+		t.Fatalf("rows differ:\n%v\n%v", result.rows, plain.rows)
+	}
+	sheet := result.files[prefixSheet]
+	mustMatch(t, sheet, `<x:c r="A7"`)
+	mustMatch(t, sheet, `<x:mergeCell ref="C7:D7"/>`)
+	mustNotMatch(t, sheet, `<c `)
+}
+
+func TestFirstPrefixOfTheMainNamespaceIsTheFallbackForAnElementOfAnotherNamespace(t *testing.T) {
+	cases := []struct {
+		bindings string
+		want     string
+	}{
+		{`xmlns:x="` + tplMainNS + `" xmlns:y="` + tplMainNS + `"`, "x"},
+		{`xmlns:y="` + tplMainNS + `" xmlns:x="` + tplMainNS + `"`, "y"},
+	}
+	for _, each := range cases {
+		variant := prefixedVariant(prefixHyperOnly)
+		variant.sheet = strings.Replace(variant.sheet, `<x:worksheet xmlns:x="`+tplMainNS+`">`, `<x:worksheet `+each.bindings+`>`, 1)
+		variant.sheet = strings.Replace(variant.sheet, "<x:hyperlinks>", `<o:phoneticPr xmlns:o="urn:o"/><x:hyperlinks>`, 1)
+		result := fillPrefixed(t, prefixPackage(t, variant), true)
+		sheet := result.files[prefixSheet]
+		mustMatch(t, sheet, `<`+each.want+`:mergeCells count="1"><`+each.want+`:mergeCell ref="A5:B5"/></`+each.want+`:mergeCells>`)
+		mustMatch(t, sheet, `<x:c r="A5"`)
+	}
+}

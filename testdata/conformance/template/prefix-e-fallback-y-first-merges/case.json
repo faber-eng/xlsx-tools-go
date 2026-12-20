@@ -1,0 +1,30 @@
+{
+ "name": "prefix-e-fallback-y-first-merges",
+ "description": "A root that binds the main namespace to x and y, with y first. The mergeCells element goes before an element of another namespace, so it takes the first prefix that the root declared.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "kind": "rows",
+   "rows": [
+    [
+     {
+      "value": "spanned",
+      "colspan": 2
+     }
+    ],
+    [
+     {
+      "value": "b",
+      "link": "https://example.com"
+     },
+     {
+      "value": "c"
+     }
+    ]
+   ],
+   "count": 2
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+[
+ {
+  "name": "_rels/.rels",
+  "method": 8,
+  "crc32": 983794507,
+  "compressedSize": 150,
+  "size": 261,
+  "compressedSha256": "44e6977b937de0f6de15e1f8b771061d453f3552f442d7aeda1bc87e566886f9"
+ },
+ {
+  "name": "xl/worksheets/sheet1.xml",
+  "method": 8,
+  "crc32": 3246658433,
+  "compressedSize": 528,
+  "size": 1080,
+  "compressedSha256": "ed60c8c8613e3e8dc779ff7e8ca04211dce1e64612f21d7c331479e5fdf5c00c"
+ },
+ {
+  "name": "[Content_Types].xml",
+  "method": 8,
+  "crc32": 3978292467,
+  "compressedSize": 247,
+  "size": 645,
+  "compressedSha256": "bce61dcfd5a3e9123397e81c923c98db2519af0157e278b2dc31fe8e5545b933"
+ },
+ {
+  "name": "xl/_rels/workbook.xml.rels",
+  "method": 8,
+  "crc32": 207278420,
+  "compressedSize": 178,
+  "size": 389,
+  "compressedSha256": "2ab69227aa94af7899630c501cf86e34f2b69d090bcda156e555666cf8672cf0"
+ },
+ {
+  "name": "xl/workbook.xml",
+  "method": 8,
+  "crc32": 4195453527,
+  "compressedSize": 250,
+  "size": 411,
+  "compressedSha256": "52c78b8a33d31b9f88d72d875151577e41d8c645931b329f478263f53176fd4b"
+ },
+ {
+  "name": "xl/styles.xml",
+  "method": 8,
+  "crc32": 3339933645,
+  "compressedSize": 334,
+  "size": 830,
+  "compressedSha256": "56d72fc9f3b62419b4f8fb472a26c99fb8fccb6904906145baab28c32b20a86b"
+ }
+]

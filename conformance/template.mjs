@@ -417,6 +417,14 @@ for (const [label, description, edit] of prefixedCases) {
     scenario(`prefix-${label}-merges`, prefixTemplate(edit), { open: {}, values: {}, writes: [{ area: null, kind: 'rows', rows: spanned }], description: `${description} Rows with a colspan and a link.` })
 }
 scenario('prefix-a-root-prefix-no-merge-cells', prefixTemplate(text => text, '<hyperlinks><hyperlink ref="A2" location="Data!A6"/></hyperlinks>'), { open: {}, values: {}, writes: [{ area: null, kind: 'rows', rows: spanned }], description: 'A prefixed template without mergeCells gets a mergeCells element with the prefix.' })
+const noMergeTail = '<hyperlinks><hyperlink ref="A2" location="Data!A6"/></hyperlinks>'
+for (const [label, declared, first] of [['x-first', 'xmlns:x', 'x'], ['y-first', 'xmlns:y', 'y']]) {
+    const bindings = label === 'x-first' ? `xmlns:x="${MAIN_NS}" xmlns:y="${MAIN_NS}"` : `xmlns:y="${MAIN_NS}" xmlns:x="${MAIN_NS}"`
+    scenario(`prefix-e-fallback-${label}-merges`, prefixTemplate(text => text
+        .replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet ${bindings}>`)
+        .replace('<x:hyperlinks>', '<o:phoneticPr xmlns:o="urn:o"/><x:hyperlinks>'), noMergeTail),
+    { open: {}, values: {}, writes: [{ area: null, kind: 'rows', rows: spanned }], description: `A root that binds the main namespace to x and y, with ${first} first. The mergeCells element goes before an element of another namespace, so it takes the first prefix that the root declared.` })
+}
 scenario('error-prefix-unbound-area-row', prefixTemplate(text => text.replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet xmlns:x="${MAIN_NS}" xmlns:z="urn:other">`).replace('<x:row r="5">', '<x:row r="5" xmlns:x="urn:other">')), { open: {}, values: {}, rows: {}, description: 'The area row binds its prefix to another namespace, and no other prefix is bound to the main namespace.' })
 scenario('error-prefix-unbound-worksheet', prefixTemplate(text => text.replace(`xmlns:x="${MAIN_NS}"`, 'xmlns:x="urn:other"')), { open: {}, values: {}, rows: {}, description: 'The worksheet prefix is not bound to the main namespace.' })
 

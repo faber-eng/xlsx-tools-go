@@ -40,6 +40,8 @@ var templatePartsHiddenReferences = map[string][]string{
 	"prefix-c-sheet-data-rebinds-merges":  {"'Data'!$B$5:$B$5"},
 	"prefix-c-sheet-data-rebinds-objects": {"'Data'!$B$5:$B$5"},
 	"prefix-d-two-prefixes-merges":        {"'Data'!$B$5:$B$5"},
+	"prefix-e-fallback-x-first-merges":    {"'Data'!$B$5:$B$5"},
+	"prefix-e-fallback-y-first-merges":    {"'Data'!$B$5:$B$5"},
 	"prefix-d-two-prefixes-objects":       {"'Data'!$B$5:$B$5"},
 }
 

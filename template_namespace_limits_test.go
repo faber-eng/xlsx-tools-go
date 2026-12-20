@@ -76,3 +76,16 @@ func TestFiftyNestedElementsWith20000DeclarationsStopFast(t *testing.T) {
 	}
 	t.Logf("input %d KB, %s of CPU, %d KB allocated", len(source)>>10, cpu, allocated>>10)
 }
+
+func TestSiblingElementsWithDeclarationsAndContentDoNotAddUp(t *testing.T) {
+	var declared strings.Builder
+	for index := 0; index < 1000; index++ {
+		declared.WriteString(` xmlns:p` + strconv.Itoa(index) + `="urn:z"`)
+	}
+	sheet := `<?xml version="1.0"?><worksheet xmlns="` + tplMainNS + `"><sheetData>` + markerRowText + `</sheetData>` + strings.Repeat(`<extLst`+declared.String()+`><ext uri="u"/></extLst>`, 5) + `</worksheet>`
+	template, err := tplOpen(t, singleSheetPackage(t, sheet), TemplateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	template.Close()
+}
