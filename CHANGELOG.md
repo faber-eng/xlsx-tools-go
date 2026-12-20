@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- `WithMaxSourceBytes(math.MaxInt64)` works now with `OpenWorkbookStream`. Before, the read limit was one byte more than the largest number. The number wrapped around, and each valid file failed with "not a workbook".
+- The reader counts a relationship attribute (limit 4,096) and a sheet name (limit 1,024) in UTF-16 units, as the npm package does. Before, it counted bytes. A sheet name of 400 CJK characters gave `CodeLimit`. A hyperlink target of 1,500 CJK characters gave `CodeLimit` too.
+- The message for a token that is too long says "characters" and counts UTF-16 units: "a token is longer than 1048576 characters". Before, it said "bytes" and counted bytes.
+- A template with a `{{key}}` cell outside a `row` element is a `*ReadError` with code `BAD_XML` at open. Before, `NewWriter` returned a plain error about the insert points.
 - The reader now uses the plain attribute when an element has the same attribute with and without a prefix, for example `r` and `x:r`. For relationship ids it uses the `r:id` attribute. Before, a `sheet` element with `id="rId2" r:id="rId1"` read the relationship `rId2`.
 
 ## 0.17.0 (2026-12-19)

@@ -120,15 +120,14 @@ function relativeRuleTemplate() {
     })
 }
 
-function oneSheetTemplate(rows) {
-    return buildPackage({
-        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
-        parts: {
-            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
-            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
-        }
-    })
+function oneSheetTemplate(rows, { sheetName = 'Data', tail = '', sheetRels = '' } = {}) {
+    const parts = {
+        'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+        'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"${sheetRels === '' ? '' : ` xmlns:r="${REL_NS}"`}><sheetData>${rows}</sheetData>${tail}</worksheet>`
+    }
+    if (sheetRels !== '') parts['xl/worksheets/_rels/sheet1.xml.rels'] = rels(sheetRels)
+    return buildPackage({ overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET }, parts })
 }
 
 function notValidUTF8Name() {
@@ -223,6 +222,11 @@ for (const count of [0, 3]) {
 scenario('two-areas-r1000', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1000, costs: 3 }, description: 'Two areas, 1000 rows in the first.' })
 scenario('two-areas-wrong-order', twoAreaTemplate(), { open: {}, values: {}, rows: { costs: 1, sales: 1 }, description: 'The second area is written first.' })
 scenario('marker-whitespace', whitespaceKeyTemplate(), { open: {}, values: {}, rows: { default: 2 }, description: 'Keys with white space at an end are not markers, through shared strings, text results and inline strings.' })
+const keyRows = `<row r="5">${inline('A5', '{{item}}')}${inline('B5', '{{qty}}')}</row>`
+const cjk = '\u6f22'
+scenario('cjk-sheet-name', oneSheetTemplate(keyRows, { sheetName: cjk.repeat(400) }), { open: {}, values: {}, rows: { default: 2 }, description: 'A sheet name of 400 CJK characters (1200 bytes in UTF-8).' })
+scenario('cjk-hyperlink-target', oneSheetTemplate(keyRows, { tail: '<hyperlinks><hyperlink ref="A1" r:id="rId1"/></hyperlinks>', sheetRels: `<Relationship Id="rId1" Type="${REL_NS}/hyperlink" Target="${cjk.repeat(1500)}" TargetMode="External"/>` }), { open: {}, values: {}, rows: { default: 2 }, description: 'A hyperlink target of 1500 CJK characters (4500 bytes in UTF-8).' })
+scenario('error-active-content-cid-cjk', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/image" Target="cid:${cjk.repeat(1400)}" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'An image target of cid: and 1400 CJK characters is longer than 1024 units, so it is not a content-ID picture.' })
 scenario('error-no-area', oneSheetTemplate(summaryRows), { open: {}, values: {}, rows: {}, description: 'A sheet without a key cell.' })
 scenario('error-table-not-found', fullTemplate(), { open: { area: { table: 'Nope' } }, values: {}, rows: {}, description: 'The area names a table that does not exist.' })
 scenario('error-bad-area', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1 }, unnamedWrite: true, description: 'A template with two areas gets a write without an area name.' })

@@ -109,6 +109,7 @@ type worksheetScan struct {
 	rowsSeen     int
 	lastSeen     int
 	inSheetData  bool
+	inRow        bool
 	inInline     bool
 	phonetic     int
 	inCell       bool
@@ -155,6 +156,7 @@ func (s *worksheetScan) open(name []byte, attributes *xmlAttributes) error {
 	}
 	switch string(name) {
 	case "row":
+		s.inRow = true
 		return s.openRow(attributes)
 	case "c":
 		return s.openCell(attributes)
@@ -194,6 +196,8 @@ func (s *worksheetScan) close(name []byte) error {
 		case "sheetData":
 			s.inSheetData = false
 			s.finishRows()
+		case "row":
+			s.inRow = false
 		case "c":
 			return s.closeCell()
 		case "v":
@@ -547,6 +551,9 @@ func (s *worksheetScan) closeCell() error {
 	}
 	marker := s.markerOf()
 	if marker != "" {
+		if !s.inRow {
+			return readError(CodeBadXML, fmt.Sprintf("%s has a cell with a {{key}} text outside a row", options.partName))
+		}
 		*options.markerBudget++
 		if *options.markerBudget > maxPlaceholderStrings {
 			return readError(CodeLimit, fmt.Sprintf("The workbook has more than %d cells with a {{key}} text", maxPlaceholderStrings))
