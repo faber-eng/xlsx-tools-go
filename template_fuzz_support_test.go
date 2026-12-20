@@ -363,16 +363,16 @@ func fuzzVerifyOutput(output []byte, sourceIsSound bool) error {
 	return nil
 }
 
-func fuzzFillOnce(data []byte, sourceIsSound bool, seed templateSeed, rowCount int) (libraryError error, problem error) {
+func fuzzFillOnce(data []byte, sourceIsSound bool, seed templateSeed, rowCount int) (libraryError error, opened bool, problem error) {
 	template, err := OpenTemplateReader(bytes.NewReader(data), int64(len(data)), seed.options)
 	if err != nil {
-		return err, nil
+		return err, false, nil
 	}
 	defer template.Close()
 	var output bytes.Buffer
 	writer, err := template.NewWriter(&output, TemplateWriterOptions{Values: seed.values})
 	if err != nil {
-		return err, nil
+		return err, true, nil
 	}
 	keysByName := map[string][]string{}
 	for _, area := range template.Areas() {
@@ -405,14 +405,16 @@ func fuzzFillOnce(data []byte, sourceIsSound bool, seed templateSeed, rowCount i
 	}
 	if writeErr != nil {
 		writer.Abort(writeErr)
-		return writeErr, nil
+		return writeErr, true, nil
 	}
-	return nil, fuzzVerifyOutput(output.Bytes(), sourceIsSound)
+	return nil, true, fuzzVerifyOutput(output.Bytes(), sourceIsSound)
 }
 
 type mutantOutcome struct {
 	filled  bool
+	opened  bool
 	failure string
+	message string
 }
 
 func exerciseTemplate(data []byte, seed templateSeed) (outcome mutantOutcome, problem error) {
@@ -425,7 +427,8 @@ func exerciseTemplate(data []byte, seed templateSeed) (outcome mutantOutcome, pr
 	}()
 	sound := fuzzSourceIsSound(data)
 	for _, rows := range []int{1, 3} {
-		libraryError, verifyError := fuzzFillOnce(data, sound, seed, rows)
+		libraryError, opened, verifyError := fuzzFillOnce(data, sound, seed, rows)
+		outcome.opened = opened
 		if verifyError != nil {
 			return outcome, verifyError
 		}
@@ -434,6 +437,7 @@ func exerciseTemplate(data []byte, seed templateSeed) (outcome mutantOutcome, pr
 				return outcome, fmt.Errorf("unexpected error type %T: %w", libraryError, libraryError)
 			}
 			outcome.failure = fmt.Sprintf("%T", libraryError)
+			outcome.message = libraryError.Error()
 			var template *TemplateError
 			var read *ReadError
 			if errors.As(libraryError, &template) {

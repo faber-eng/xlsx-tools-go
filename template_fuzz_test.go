@@ -15,6 +15,7 @@ func checkMutantWithinBounds(t *testing.T, data []byte, seed templateSeed) mutan
 	countFuzzExec()
 	outcome, problem := exerciseTemplate(data, seed)
 	elapsed := processCPUTime() - started
+	tallyFuzzOutcome(outcome)
 	if problem != nil {
 		t.Fatalf("%s: %v", dumpMutant(t.Name(), data), problem)
 	}
