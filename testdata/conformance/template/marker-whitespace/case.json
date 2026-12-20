@@ -1,0 +1,24 @@
+{
+ "name": "marker-whitespace",
+ "description": "Keys with white space at an end are not markers, through shared strings, text results and inline strings.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "first name": "first name-1",
+     "item": "item-1",
+     "p q": "p q-1"
+    },
+    {
+     "first name": "first name-2",
+     "item": "item-2",
+     "p q": "p q-2"
+    }
+   ]
+  }
+ ]
+}

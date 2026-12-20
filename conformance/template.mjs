@@ -41,7 +41,7 @@ function anchor(row, id) {
     return `<xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row + 3}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="Chart ${id}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`
 }
 
-function fullTemplate({ mainType, sheet1Rows, extraParts = {}, extraOverrides = {} } = {}) {
+function fullTemplate({ mainType, sheet1Rows, sheet2: sheet2Text, extraParts = {}, extraOverrides = {} } = {}) {
     const rows = sheet1Rows ?? `<row r="1">${inline('A1', 'Report')}</row>`
         + `<row r="2" ht="20" customHeight="1">${inline('A2', 'Customer: {{customer}}')}${inline('C2', '{{customer}}')}</row>`
         + `<row r="4">${inline('A4', 'Date')}${inline('B4', 'Item')}${inline('C4', 'Qty')}${inline('D4', 'Double')}</row>`
@@ -51,7 +51,7 @@ function fullTemplate({ mainType, sheet1Rows, extraParts = {}, extraOverrides = 
         + `<conditionalFormatting sqref="A5:C5"><cfRule type="expression" dxfId="0" priority="1"><formula>$C5&gt;$C$6</formula></cfRule></conditionalFormatting>`
         + `<dataValidations count="1"><dataValidation type="whole" sqref="C5"><formula1>0</formula1></dataValidation></dataValidations>`
         + `<drawing r:id="rId1"/><tableParts count="1"><tablePart r:id="rId2"/></tableParts></worksheet>`
-    const sheet2 = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>Data!C6*2</f></c><c r="B1"><f>SUM(Data!C5:C5)</f></c><c r="C1"><f>Data!C3</f></c></row></sheetData></worksheet>`
+    const sheet2 = sheet2Text ?? `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>Data!C6*2</f></c><c r="B1"><f>SUM(Data!C5:C5)</f></c><c r="C1"><f>Data!C3</f></c></row></sheetData></worksheet>`
     const table = `<?xml version="1.0"?><table xmlns="${MAIN_NS}" id="1" name="Sales" displayName="Sales" ref="A4:C5"><autoFilter ref="A4:C5"/><tableColumns count="3"><tableColumn id="1" name="date"/><tableColumn id="2" name="item"/><tableColumn id="3" name="qty"/></tableColumns></table>`
     const chart = `<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:ser><c:val><c:numRef><c:f>Data!$C$5:$C$5</c:f><c:numCache><c:ptCount val="1"/><c:pt idx="0"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:ser><c:val><c:numRef><c:f>Data!$C$1:$C$3</c:f><c:numCache><c:ptCount val="1"/></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`
     const drawing = `<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL_NS}">${anchor(0, 2)}${anchor(7, 3)}</xdr:wsDr>`
@@ -102,15 +102,32 @@ function twoAreaTemplate() {
     })
 }
 
-function oneSheetTemplate(rows) {
+function formulaSheet(formula) {
+    return `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="1"><c r="A1"><f>${formula}</f></c></row></sheetData></worksheet>`
+}
+
+function relativeRuleTemplate() {
+    const first = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="5">${inline('A5', '{{a.x}}')}</row></sheetData><conditionalFormatting sqref="A1:A3"><cfRule type="expression" priority="1"><formula>Second!B6&gt;1</formula></cfRule></conditionalFormatting></worksheet>`
+    const second = `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData><row r="5">${inline('A5', '{{b.y}}')}</row><row r="6"><c r="B6"><v>1</v></c></row></sheetData></worksheet>`
     return buildPackage({
-        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET },
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET, 'xl/worksheets/sheet2.xml': WORKSHEET },
         parts: {
-            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
-            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="First" sheetId="1" r:id="rId1"/><sheet name="Second" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/worksheet" Target="worksheets/sheet2.xml"/>`),
+            'xl/worksheets/sheet1.xml': first,
+            'xl/worksheets/sheet2.xml': second
         }
     })
+}
+
+function oneSheetTemplate(rows, { sheetName = 'Data', tail = '', sheetRels = '' } = {}) {
+    const parts = {
+        'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>`),
+        'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"${sheetRels === '' ? '' : ` xmlns:r="${REL_NS}"`}><sheetData>${rows}</sheetData>${tail}</worksheet>`
+    }
+    if (sheetRels !== '') parts['xl/worksheets/_rels/sheet1.xml.rels'] = rels(sheetRels)
+    return buildPackage({ overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET }, parts })
 }
 
 function notValidUTF8Name() {
@@ -131,26 +148,54 @@ function notValidUTF8Name() {
     return source
 }
 
-const summaryRows = `<row r="1">${inline('A1', 'Report')}</row><row r="2">${inline('A2', 'Just text')}</row>`
-
-function rowFor(key, index) {
-    if (key === 'date') return 45000 + index
-    if (key === 'qty' || key === 'amount') return index
-    if (key === 'price') return 2.5
-    return `${key}-${index}`
+function whitespaceKeyTemplate() {
+    const row = `<row r="5"><c r="A5" t="s"><v>1</v></c><c r="B5" t="s"><v>0</v></c><c r="C5" t="str"><v>{{ b }}</v></c>`
+        + `${inline('D5', '{{\u3000c}}')}${inline('E5', '{{item}}')}<c r="F5" t="str"><v>{{p q}}</v></c>${inline('G5', '{{\u00a0d}}')}${inline('H5', '{{ }}')}</row>`
+    return buildPackage({
+        overrides: { 'xl/worksheets/sheet1.xml': WORKSHEET, 'xl/sharedStrings.xml': `${CT}.spreadsheetml.sharedStrings+xml` },
+        parts: {
+            'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/sharedStrings" Target="sharedStrings.xml"/>`),
+            'xl/sharedStrings.xml': `<?xml version="1.0"?><sst xmlns="${MAIN_NS}" count="2" uniqueCount="2"><si><t>{{ a }}</t></si><si><t>{{first name}}</t></si></sst>`,
+            'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${row}</sheetData></worksheet>`
+        }
+    })
 }
 
-function objectsFor(keys, count) {
+const summaryRows = `<row r="1">${inline('A1', 'Report')}</row><row r="2">${inline('A2', 'Just text')}</row>`
+
+const dateRows = ['2024-03-05T00:00:00.000Z', '2024-03-06T06:30:00.000Z', '2024-03-07T00:00:00.000Z']
+
+function rowFor(key, index, dates) {
+    const lower = key.toLowerCase()
+    if (lower === 'date') return dates ? { $date: dateRows[(index - 1) % dateRows.length] } : 45000 + index
+    if (lower === 'qty' || lower === 'amount') return index
+    if (lower === 'price') return 2.5
+    return `${lower}-${index}`
+}
+
+function objectsFor(keys, count, dates) {
     const objects = []
     for (let index = 1; index <= count; index++) {
         const object = {}
-        for (const key of keys) object[key] = rowFor(key, index)
+        for (const key of keys) object[key] = rowFor(key, index, dates)
         objects.push(object)
     }
     return objects
 }
 
-const fixtureNames = ['basic', 'table', 'chart', 'cfdv', 'names']
+function revive(value) {
+    if (Array.isArray(value)) return value.map(revive)
+    if (value !== null && typeof value === 'object') {
+        if (typeof value.$date === 'string') return new Date(value.$date)
+        const copy = {}
+        for (const [key, item] of Object.entries(value)) copy[key] = revive(item)
+        return copy
+    }
+    return value
+}
+
+const fixtureNames = ['basic', 'chart', 'cfdv', 'names']
 
 const scenarios = []
 
@@ -165,6 +210,10 @@ for (const name of fixtureNames) {
     }
 }
 for (const count of [0, 1, 3]) {
+    scenario(`table-r${count}`, readFileSync(join(fixtureFolder, 'table.xlsx')), { fixture: 'table', open: { area: { table: 'Sales' } }, values: { customer: 'Acme' }, rows: { default: count }, writeKeys: ['date', 'item', 'qty', 'price'], description: `The table fixture of the npm package, filled as the table Sales, with ${count} rows. The objects use lower case keys and leave out the formula column.` })
+}
+scenario('date-utc-r3', readFileSync(join(fixtureFolder, 'basic.xlsx')), { fixture: 'basic', open: {}, values: { customer: { $date: '2024-03-05T00:00:00.000Z' } }, rows: { default: 3 }, writeKeys: ['date', 'item', 'qty', 'price'], dates: true, writerOptions: { dateTimeZone: 'utc' }, description: 'Date values with dateTimeZone utc, in the objects and in a single value.' })
+for (const count of [0, 1, 3]) {
     scenario(`full-r${count}`, fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: { customer: 'PT Maju' }, rows: { default: count }, description: `A template with a table, a chart, merges, validations, names and a second sheet. Single values. ${count} rows.` })
 }
 for (const count of [0, 3]) {
@@ -172,14 +221,26 @@ for (const count of [0, 3]) {
 }
 scenario('two-areas-r1000', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1000, costs: 3 }, description: 'Two areas, 1000 rows in the first.' })
 scenario('two-areas-wrong-order', twoAreaTemplate(), { open: {}, values: {}, rows: { costs: 1, sales: 1 }, description: 'The second area is written first.' })
+scenario('marker-whitespace', whitespaceKeyTemplate(), { open: {}, values: {}, rows: { default: 2 }, description: 'Keys with white space at an end are not markers, through shared strings, text results and inline strings.' })
+const keyRows = `<row r="5">${inline('A5', '{{item}}')}${inline('B5', '{{qty}}')}</row>`
+const cjk = '\u6f22'
+scenario('cjk-sheet-name', oneSheetTemplate(keyRows, { sheetName: cjk.repeat(400) }), { open: {}, values: {}, rows: { default: 2 }, description: 'A sheet name of 400 CJK characters (1200 bytes in UTF-8).' })
+scenario('cjk-hyperlink-target', oneSheetTemplate(keyRows, { tail: '<hyperlinks><hyperlink ref="A1" r:id="rId1"/></hyperlinks>', sheetRels: `<Relationship Id="rId1" Type="${REL_NS}/hyperlink" Target="${cjk.repeat(1500)}" TargetMode="External"/>` }), { open: {}, values: {}, rows: { default: 2 }, description: 'A hyperlink target of 1500 CJK characters (4500 bytes in UTF-8).' })
+scenario('error-active-content-cid-cjk', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/image" Target="cid:${cjk.repeat(1400)}" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'An image target of cid: and 1400 CJK characters is longer than 1024 units, so it is not a content-ID picture.' })
 scenario('error-no-area', oneSheetTemplate(summaryRows), { open: {}, values: {}, rows: {}, description: 'A sheet without a key cell.' })
 scenario('error-table-not-found', fullTemplate(), { open: { area: { table: 'Nope' } }, values: {}, rows: {}, description: 'The area names a table that does not exist.' })
 scenario('error-bad-area', twoAreaTemplate(), { open: {}, values: {}, rows: { sales: 1 }, unnamedWrite: true, description: 'A template with two areas gets a write without an area name.' })
 scenario('error-missing-value', fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: { default: 1 }, description: 'A single value has no value in createWriter.' })
 scenario('error-unknown-keys', fullTemplate(), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: { customer: 'x' }, rows: { default: 1 }, extraKey: 'bogus', description: 'An object has no key that the area has.' })
 scenario('error-active-content', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/oleObject" Target="https://example.com/a.xlsx" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'A chart with an external link.' })
+scenario('error-active-content-cut-in-pair', fullTemplate({ extraParts: { 'xl/charts/_rels/chart1.xml.rels': rels(`<Relationship Id="rId1" Type="${REL_NS}/oleLink" Target="https://example.com/${'a'.repeat(59)}\u{1F600}tail" TargetMode="External"/>`) } }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'An external link target whose 80-unit cut falls inside a surrogate pair.' })
 scenario('error-macros', fullTemplate({ mainType: `${CT}.spreadsheetml.sheet.macroEnabled.main+xml` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: {}, description: 'A macro-enabled main part.' })
 scenario('error-value-before-formula', fullTemplate({ sheet1Rows: `<row r="4">${inline('A4', 'Date')}</row><row r="5">${inline('A5', '{{date}}')}<c r="D5"><v>1</v><f>C5*2</f></c></row>` }), { open: { area: { sheet: 'Data', cell: 'A5' } }, values: {}, rows: { default: 1 }, description: 'A cell has a value before its formula.' })
+const fullArea = { area: { sheet: 'Data', cell: 'A5' } }
+scenario('error-three-d-reference', fullTemplate({ sheet2: formulaSheet('SUM(Data:Summary!A1:A9)') }), { open: fullArea, values: {}, rows: {}, description: 'A formula of another sheet has a 3-D reference that includes the sheet of the area.' })
+scenario('error-relative-rule-later-sheet', relativeRuleTemplate(), { open: {}, values: {}, rows: {}, description: 'A conditional format has a relative reference to an area on a later sheet.' })
+scenario('error-relative-below-area', fullTemplate({ sheet1Rows: `<row r="4">${inline('A4', 'Date')}</row><row r="5">${inline('A5', '{{date}}')}<c r="D5"><f>B9</f></c></row><row r="9"><c r="B9"><v>1</v></c></row>` }), { open: fullArea, values: {}, rows: {}, description: 'A formula in the area row has a relative reference to a row below the area.' })
+scenario('error-formula-too-long-after-move', fullTemplate({ sheet2: formulaSheet(`${'Data!A9+'.repeat(1023)}Data!A9`) }), { open: fullArea, values: {}, rows: {}, description: 'A formula of 8191 characters is longer than 8192 after the references move.' })
 scenario('error-name-not-valid-utf8', notValidUTF8Name(), { open: {}, values: {}, rows: {}, description: 'A zip entry name that is not valid UTF-8.' })
 
 function collect() {
@@ -225,6 +286,7 @@ async function run(item) {
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'input.xlsx'), item.input)
     const caseInfo = { name: item.name, description: item.description, open: item.open, values: item.values, writes: [] }
+    if (item.writerOptions !== undefined) caseInfo.writerOptions = item.writerOptions
     let template
     let outcome
     try {
@@ -250,8 +312,8 @@ async function run(item) {
     }
     const names = Object.keys(item.rows)
     for (const name of names) {
-        const keys = keysByName.get(name) ?? keysByName.values().next().value ?? []
-        const objects = objectsFor(keys, item.rows[name])
+        const keys = item.writeKeys ?? keysByName.get(name) ?? keysByName.values().next().value ?? []
+        const objects = objectsFor(keys, item.rows[name], item.dates === true)
         if (item.extraKey !== undefined && objects.length > 0) objects[0] = { [item.extraKey]: 1 }
         const unnamed = name === 'default' && areas.length <= 1 || item.unnamedWrite === true
         caseInfo.writes.push({ area: unnamed ? null : name, count: item.rows[name], objects })
@@ -260,7 +322,7 @@ async function run(item) {
     const sink = collect()
     let writer
     try {
-        writer = template.createWriter(sink.stream, { values: item.values })
+        writer = template.createWriter(sink.stream, { values: revive(item.values), ...item.writerOptions })
     } catch (error) {
         writeJSON(join(folder, 'error.json'), describeError(error, 'createWriter'))
         writeJSON(join(folder, 'open.json'), { areas, markers })
@@ -269,8 +331,9 @@ async function run(item) {
     }
     try {
         for (const write of caseInfo.writes) {
-            if (write.area === null) await writer.writeObjects(write.objects)
-            else await writer.area(write.area).writeObjects(write.objects)
+            const objects = revive(write.objects)
+            if (write.area === null) await writer.writeObjects(objects)
+            else await writer.area(write.area).writeObjects(objects)
         }
         outcome = await writer.end()
     } catch (error) {

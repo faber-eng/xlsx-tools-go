@@ -1,0 +1,7 @@
+{
+ "name": "error-relative-rule-later-sheet",
+ "description": "A conditional format has a relative reference to an area on a later sheet.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

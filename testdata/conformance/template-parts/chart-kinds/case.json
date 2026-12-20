@@ -1,0 +1,37 @@
+{
+ "name": "chart-kinds",
+ "description": "Chart series of every kind, caches kept and dropped, single cells that grow.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "x": 1,
+     "y": 1,
+     "z": 1,
+     "p": "t1",
+     "q": "t1"
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "z": 2,
+     "p": "t2",
+     "q": "t2"
+    },
+    {
+     "x": 3,
+     "y": 3,
+     "z": 3,
+     "p": "t3",
+     "q": "t3"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "name": "workbook-calcpr-only",
+ "description": "A calcPr without attributes and no definedNames: the names come before it.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [
+  "'Data'!$B$5:$B$5",
+  "'Data'!$B$10:$B$10",
+  "'Data'!$B$6"
+ ],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": "sales",
+   "count": 3,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    },
+    {
+     "item": 2,
+     "amount": 2
+    },
+    {
+     "item": 3,
+     "amount": 3
+    }
+   ]
+  },
+  {
+   "area": "costs",
+   "count": 2,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    },
+    {
+     "item": 2,
+     "amount": 2
+    }
+   ]
+  }
+ ]
+}

@@ -12,10 +12,11 @@
     "generate:chart-range": "node chart-range.mjs",
     "generate:formulas": "node formulas.mjs",
     "generate:decoders": "node decoders.mjs",
-    "generate:template": "node template.mjs"
+    "generate:template": "node template.mjs",
+    "generate:template-parts": "node template-parts.mjs"
   },
   "dependencies": {
-    "@faber-eng/xlsx-tools": "0.28.0",
+    "@faber-eng/xlsx-tools": "0.28.1",
     "fflate": "^0.8.2"
   }
 }

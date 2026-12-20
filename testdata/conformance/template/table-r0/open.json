@@ -3,11 +3,15 @@
   {
    "name": "default",
    "sheet": "Sales Data",
-   "row": 2,
-   "firstColumn": 4,
-   "lastColumn": 4,
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 5,
    "keys": [
-    "customer"
+    "Date",
+    "Item",
+    "Qty",
+    "Price",
+    "Amount"
    ]
   }
  ],

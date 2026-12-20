@@ -1,0 +1,52 @@
+{
+ "areas": [
+  {
+   "name": "sales",
+   "sheet": "Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 2,
+   "keys": [
+    "item",
+    "amount"
+   ]
+  },
+  {
+   "name": "costs",
+   "sheet": "Data",
+   "row": 10,
+   "firstColumn": 1,
+   "lastColumn": 2,
+   "keys": [
+    "item",
+    "amount"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "sales.item",
+   "area": "sales",
+   "sheet": "Data",
+   "cell": "A5"
+  },
+  {
+   "key": "sales.amount",
+   "area": "sales",
+   "sheet": "Data",
+   "cell": "B5"
+  },
+  {
+   "key": "costs.item",
+   "area": "costs",
+   "sheet": "Data",
+   "cell": "A10"
+  },
+  {
+   "key": "costs.amount",
+   "area": "costs",
+   "sheet": "Data",
+   "cell": "B10"
+  }
+ ]
+}

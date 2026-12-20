@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "UNSUPPORTED_FEATURE",
+ "message": "The rule or validation on the sheet \"First\" (range A1:A3) has a relative reference to an area on a later sheet (B6). Excel moves a relative reference of a rule or a validation for each cell of its range, but the library can write only one hidden name for it, because it writes the sheets in order and does not yet know the number of rows of that area. Fix: use an absolute reference, for example $B$6, or put the area on an earlier sheet than the rule."
+}

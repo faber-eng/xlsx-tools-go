@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "UNSUPPORTED_FEATURE",
+ "message": "The cell D5 on the sheet \"Data\" is in the area row and has a relative reference to a row below the area (B9). The library writes the new rows before it knows how many there are, so each new row would need its own hidden name. Fix: use an absolute reference, for example $B$9."
+}
