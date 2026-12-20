@@ -2,6 +2,7 @@ package xlsx
 
 import (
 	"bytes"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -289,13 +290,19 @@ func TestPrefixedCellsEqualThePlainCellsWithThePrefix(t *testing.T) {
 		{kind: kindEmpty, formula: "A1+1"}, {kind: kindNumber, number: 3, formula: "A1+1"}, {kind: kindText, text: "text", formula: `A1&"x"`},
 		{kind: kindBoolean, flag: false, formula: "A1>1"}, {kind: kindEmpty, formula: "A1", array: &arrayFormula{rangeText: "C3:D4"}},
 		{kind: kindText, text: "#N/A", formula: "NA()", array: &arrayFormula{errorResult: true}},
+		{kind: kindNumber, number: math.NaN()}, {kind: kindNumber, number: math.Inf(1), formula: "1/0"},
+		{kind: kindBoolean, flag: true, formula: "TRUE()"}, {kind: kindNumber, number: 2, formula: "A1", array: &arrayFormula{rangeText: "C3:C3"}},
 	}
+	tags := newCellTags("x")
 	var numbers rowNumbers
 	for index := range cells {
 		plain := appendCellXML(nil, []byte("B"), []byte("7"), 4, &cells[index], &numbers, 1)
 		want := elementStart.ReplaceAllString(string(plain), "<${1}x:${2}")
 		if got := string(appendPrefixedElements(nil, string(plain), "x")); got != want {
 			t.Errorf("cell %d: got %s, want %s", index, got, want)
+		}
+		if got := string(appendPrefixedCellXML(nil, tags, []byte("B"), []byte("7"), 4, &cells[index], &numbers, 1)); got != want {
+			t.Errorf("cell %d: tags got %s, want %s", index, got, want)
 		}
 	}
 }

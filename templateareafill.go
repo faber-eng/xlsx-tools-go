@@ -76,7 +76,7 @@ type areaFill struct {
 	rowEnd      string
 	childPrefix string
 	bodies      []string
-	cellScratch []byte
+	tags        *cellTags
 	width       int
 	rowOffset   int
 	columnKeys  []string
@@ -110,6 +110,7 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 	}
 	fill.lookup = newKeyLookup(fill.columnKeys, plan.kind == areaFromTable)
 	if tag.childPrefix != "" {
+		fill.tags = newCellTags(tag.childPrefix)
 		fill.bodies = make([]string, len(plan.cells))
 		for position := range plan.cells {
 			fill.bodies[position] = string(appendPrefixedElements(nil, plan.cells[position].body, tag.childPrefix))
@@ -227,17 +228,12 @@ func (f *areaFill) buildRow(index int, cells []gridCell) ([]byte, error) {
 		if f.childPrefix == "" {
 			buffer = appendCellXML(buffer, f.columnNames[position], f.rowText, style, given, &f.numbers, template.column-1)
 		} else {
-			buffer = f.appendPrefixedCell(buffer, f.columnNames[position], style, given, template.column-1)
+			buffer = appendPrefixedCellXML(buffer, f.tags, f.columnNames[position], f.rowText, style, given, &f.numbers, template.column-1)
 		}
 	}
 	buffer = append(buffer, f.rowEnd...)
 	f.buffer = buffer
 	return buffer, nil
-}
-
-func (f *areaFill) appendPrefixedCell(buffer, column []byte, style int, cell *gridCell, columnIndex int) []byte {
-	f.cellScratch = appendCellXML(f.cellScratch[:0], column, f.rowText, style, cell, &f.numbers, columnIndex)
-	return appendPrefixedElements(buffer, string(f.cellScratch), f.childPrefix)
 }
 
 func (f *areaFill) appendPrefixedTemplateCell(buffer []byte, template *templateRowCell, position, index int) []byte {
@@ -249,9 +245,10 @@ func (f *areaFill) appendPrefixedTemplateCell(buffer []byte, template *templateR
 		if template.arrayCell {
 			cell.array = &arrayFormula{rangeText: string(f.columnNames[position]) + string(f.rowText)}
 		}
-		return f.appendPrefixedCell(buffer, f.columnNames[position], template.style, &cell, template.column-1)
+		return appendPrefixedCellXML(buffer, f.tags, f.columnNames[position], f.rowText, template.style, &cell, &f.numbers, template.column-1)
 	case cellConstant:
-		buffer = append(buffer, "<"+f.childPrefix+`:c r="`...)
+		buffer = append(buffer, f.tags.cStart...)
+		buffer = append(buffer, ` r="`...)
 		buffer = append(buffer, f.columnNames[position]...)
 		buffer = append(buffer, f.rowText...)
 		buffer = append(buffer, `" s="`...)
@@ -260,10 +257,11 @@ func (f *areaFill) appendPrefixedTemplateCell(buffer []byte, template *templateR
 		buffer = append(buffer, template.attributes...)
 		buffer = append(buffer, '>')
 		buffer = append(buffer, f.bodies[position]...)
-		buffer = append(buffer, "</"+f.childPrefix+":c>"...)
+		buffer = append(buffer, f.tags.cEnd...)
 		return buffer
 	}
-	buffer = append(buffer, "<"+f.childPrefix+`:c r="`...)
+	buffer = append(buffer, f.tags.cStart...)
+	buffer = append(buffer, ` r="`...)
 	buffer = append(buffer, f.columnNames[position]...)
 	buffer = append(buffer, f.rowText...)
 	buffer = append(buffer, `" s="`...)
