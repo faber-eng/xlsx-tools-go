@@ -1,0 +1,29 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 2,
+   "keys": [
+    "item",
+    "qty"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "item",
+   "area": null,
+   "sheet": "Data",
+   "cell": "A5"
+  },
+  {
+   "key": "qty",
+   "area": null,
+   "sheet": "Data",
+   "cell": "B5"
+  }
+ ]
+}

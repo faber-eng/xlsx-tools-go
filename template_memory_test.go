@@ -101,6 +101,7 @@ func appendDecimal(buffer []byte, value uint64) []byte {
 }
 
 func TestTemplateMemoryFillOf200000RowsKeepsTheHeapFlat(t *testing.T) {
+	skipUnderRace(t)
 	if testing.Short() {
 		t.Skip("fills 200,000 rows")
 	}
@@ -132,6 +133,7 @@ func TestTemplateMemoryFillOf200000RowsKeepsTheHeapFlat(t *testing.T) {
 }
 
 func TestTemplateMemoryFillOf200000RowsIntoTwoAreasKeepsTheHeapFlat(t *testing.T) {
+	skipUnderRace(t)
 	if testing.Short() {
 		t.Skip("fills 200,000 rows")
 	}
@@ -271,6 +273,7 @@ func (s *memoryHeapSampler) finish() uint64 {
 }
 
 func TestTemplateMemoryLargeSourceIsCopiedRawWithoutReadingItIntoMemory(t *testing.T) {
+	skipUnderRace(t)
 	if testing.Short() {
 		t.Skip("writes a source of 128 MiB")
 	}

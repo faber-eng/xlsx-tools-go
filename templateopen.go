@@ -202,10 +202,14 @@ func (a *zipArchive) withBudget(limit int64) *zipArchive {
 }
 
 func listNames(names []string) string {
-	if len(names) <= maxListedNames {
-		return strings.Join(names, ", ")
+	return listNamesCounted(names[:min(len(names), maxListedNames)], len(names))
+}
+
+func listNamesCounted(shown []string, total int) string {
+	if total <= maxListedNames {
+		return strings.Join(shown, ", ")
 	}
-	return strings.Join(names[:maxListedNames], ", ") + fmt.Sprintf(" and %d more", len(names)-maxListedNames)
+	return strings.Join(shown, ", ") + fmt.Sprintf(" and %d more", total-maxListedNames)
 }
 
 func listActiveNames(found []string, more int) string {
@@ -236,8 +240,8 @@ func noAreaError() error {
 	return templateError(TemplateNoArea,
 		"The template has no area to fill. The library looked for a row of {{key}} cells on all sheets and found none. "+
 			"Fix: type {{key}} in each column of one row, for example {{date}} in A5 and {{amount}} in B5. "+
-			"Or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }. "+
-			"A {{key}} cell whose key is in the option values of createWriter is a single value, not part of an area.")
+			"Or name the area: TemplateOptions{Area: xlsx.TableArea(\"Sales\")} or TemplateOptions{Area: xlsx.CellArea(\"Data\", \"A5\")}. "+
+			"A {{key}} cell whose key is in TemplateWriterOptions.Values is a single value, not part of an area.")
 }
 
 func splitAreaKey(key string) (name, rest string, ok bool) {
@@ -321,8 +325,8 @@ func deriveAreas(base *templateBase, values map[string]any) ([]areaChoice, error
 			if group.name == "" {
 				return nil, templateError(TemplateBadArea, fmt.Sprintf(
 					"The template has {{key}} cells in more than one row that are not single values: %s. The library cannot tell which row is the area. "+
-						"Fix: give the single values in the option values of createWriter, or write the keys of an area as {{area.key}} (for example {{items.price}}), "+
-						"or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }.", describeRows(group.rows, base.sheets)))
+						"Fix: give the single values in TemplateWriterOptions.Values, or write the keys of an area as {{area.key}} (for example {{items.price}}), "+
+						"or name the area: TemplateOptions{Area: xlsx.TableArea(\"Sales\")} or TemplateOptions{Area: xlsx.CellArea(\"Data\", \"A5\")}.", describeRows(group.rows, base.sheets)))
 			}
 			return nil, templateError(TemplateBadArea, fmt.Sprintf(
 				"The area \"%s\" has {{%s.key}} cells in more than one row: %s. Fix: put all cells of one area in one row.", label, label, describeRows(group.rows, base.sheets)))
@@ -433,9 +437,6 @@ func chooseExplicitArea(base *templateBase, options TemplateOptions, worksheetIn
 	if area.isTable() {
 		return findTable(base, area.table, worksheetIndexes)
 	}
-	if area.cell == "" {
-		return nil, templateError(TemplateNoArea, "The option area needs a table or a cell: { table: 'Sales' } or { sheet: 'Data', cell: 'A5' }.")
-	}
 	sheetName := area.sheet
 	if sheetName == "" {
 		sheetName = options.Sheet
@@ -481,6 +482,7 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 	}
 	key := sheetKey(name)
 	var names []string
+	nameCount := 0
 	for _, part := range base.contentTypes.order {
 		if base.contentTypes.types[part] != tableType {
 			continue
@@ -493,7 +495,10 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 		if _, err := scanArchivePart(archive, base.closed, entry.name, scan, true); err != nil {
 			return nil, err
 		}
-		names = append(names, scan.displayName)
+		nameCount++
+		if len(names) < maxListedNames {
+			names = append(names, scan.displayName)
+		}
 		if sheetKey(scan.displayName) != key && sheetKey(scan.name) != key {
 			continue
 		}
@@ -506,7 +511,7 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 			return nil, templateError(TemplateNoArea, fmt.Sprintf("The table %s has the bad range \"%s\".", scan.displayName, scan.ref))
 		}
 		row := bounds.firstRow + scan.headerRowCount
-		if row > bounds.lastRow-scan.totalsRowCount {
+		if scan.badRowCounts || row > bounds.lastRow-scan.totalsRowCount {
 			return nil, templateError(TemplateNoArea, fmt.Sprintf("The table %s has no data row. The library repeats the first data row. Fix: add one data row to the table.", scan.displayName))
 		}
 		return &areaChoice{
@@ -515,8 +520,8 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 		}, nil
 	}
 	tables := "The file has no tables."
-	if len(names) > 0 {
-		tables = fmt.Sprintf("The tables are: %s.", listNames(names))
+	if nameCount > 0 {
+		tables = fmt.Sprintf("The tables are: %s.", listNamesCounted(names, nameCount))
 	}
 	return nil, templateError(TemplateNoArea, fmt.Sprintf("The template has no table named \"%s\". %s", name, tables))
 }
@@ -734,7 +739,7 @@ func checkActiveContent(base *templateBase) error {
 	}
 	return templateError(TemplateActiveContent, fmt.Sprintf(
 		"The template has active content: %s. External links, OLE objects, form controls, data connections, macro sheets, web extensions and links to other files can read other files, call other computers or start programs when a person opens the output. "+
-			"Fix: remove them from the template. Or, when you trust the template, pass { allowActiveContent: true } to openTemplate. The library then copies them as they are.",
+			"Fix: remove them from the template. Or, when you trust the template, set TemplateOptions.AllowActiveContent to true in OpenTemplate, OpenTemplateReader or OpenTemplateStream. The library then copies them as they are.",
 		listActiveNames(notes.found, len(notes.overflow))))
 }
 
@@ -1258,7 +1263,7 @@ func OpenTemplateStream(source io.Reader, options TemplateOptions, open ...OpenO
 	if err != nil {
 		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
 	}
-	size, err := io.Copy(file, io.LimitReader(source, limits.maxSource+1))
+	size, err := io.Copy(file, io.LimitReader(source, limits.sourceReadLimit()))
 	if err != nil {
 		removeTemporary(file)
 		return nil, readErrorCause(CodeIO, "Cannot copy the input stream to a temporary file: "+err.Error(), err)
@@ -1389,7 +1394,9 @@ func (t *Template) Close() error {
 		}
 		if t.temporary {
 			t.closeErr = t.file.Close()
-			os.Remove(t.file.Name())
+			if err := os.Remove(t.file.Name()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.closeErr = errors.Join(t.closeErr, err)
+			}
 			return
 		}
 		t.closeErr = t.file.Close()

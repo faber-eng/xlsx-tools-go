@@ -133,8 +133,8 @@ func (h *relationshipsHandler) open(name []byte, attributes *xmlAttributes) erro
 	kind, _ := attributes.get("Type")
 	target, _ := attributes.get("Target")
 	mode, _ := attributes.get("TargetMode")
-	if len(id) > maxRelationshipBytes || len(kind) > maxRelationshipBytes || len(target) > maxRelationshipBytes {
-		return readError(CodeLimit, fmt.Sprintf("A relationship has an attribute longer than %d characters", maxRelationshipBytes))
+	if unitsExceed(id, maxRelationshipChars) || unitsExceed(kind, maxRelationshipChars) || unitsExceed(target, maxRelationshipChars) {
+		return readError(CodeLimit, fmt.Sprintf("A relationship has an attribute longer than %d characters", maxRelationshipChars))
 	}
 	item := relationship{id: string(id), kind: string(kind), target: string(target), external: string(mode) == "External"}
 	if position, exists := h.list.index[item.id]; exists {
@@ -183,8 +183,8 @@ func (h *workbookHandler) open(name []byte, attributes *xmlAttributes) error {
 			state = SheetState(value)
 		}
 		sheetName, _ := attributes.get("name")
-		if len(sheetName) > maxSheetNameBytes {
-			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameBytes))
+		if unitsExceed(sheetName, maxSheetNameChars) {
+			return readError(CodeLimit, fmt.Sprintf("A sheet name is longer than %d characters", maxSheetNameChars))
 		}
 		id, _ := attributes.getPrefixed("id")
 		h.sheets = append(h.sheets, workbookSheet{name: string(sheetName), state: state, relationshipID: string(id)})
@@ -289,7 +289,7 @@ func OpenWorkbookStream(source io.Reader, options ...OpenOption) (*Workbook, err
 		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
 	}
 	if limits.hasMaxSource {
-		source = io.LimitReader(source, limits.maxSource+1)
+		source = io.LimitReader(source, limits.sourceReadLimit())
 	}
 	size, err := io.Copy(file, source)
 	if err != nil {

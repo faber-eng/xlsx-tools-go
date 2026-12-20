@@ -144,6 +144,12 @@ var goAPIWordingRules = []struct {
 		`Fix: use writer.Area(name) and its WriteRows, WriteObjects or WriteChunk.`},
 	{regexp.MustCompile(`so writeObjects cannot find the columns\. Fix: put \{\{key\}\} in the cells of the area row, name a table, or use writeRows\.`),
 		`so WriteObjects cannot find the columns. Fix: put {{key}} in the cells of the area row, name a table with TemplateOptions{Area: xlsx.TableArea("Sales")}, or use WriteRows.`},
+	{regexp.MustCompile(regexp.QuoteMeta(`Or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }. A {{key}} cell whose key is in the option values of createWriter is a single value, not part of an area.`)),
+		`Or name the area: TemplateOptions{Area: xlsx.TableArea("Sales")} or TemplateOptions{Area: xlsx.CellArea("Data", "A5")}. A {{key}} cell whose key is in TemplateWriterOptions.Values is a single value, not part of an area.`},
+	{regexp.MustCompile(regexp.QuoteMeta(`Fix: give the single values in the option values of createWriter, or write the keys of an area as {{area.key}} (for example {{items.price}}), or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }.`)),
+		`Fix: give the single values in TemplateWriterOptions.Values, or write the keys of an area as {{area.key}} (for example {{items.price}}), or name the area: TemplateOptions{Area: xlsx.TableArea("Sales")} or TemplateOptions{Area: xlsx.CellArea("Data", "A5")}.`},
+	{regexp.MustCompile(regexp.QuoteMeta(`pass { allowActiveContent: true } to openTemplate.`)),
+		`set TemplateOptions.AllowActiveContent to true in OpenTemplate, OpenTemplateReader or OpenTemplateStream.`},
 }
 
 func goAPIWording(message string) string {

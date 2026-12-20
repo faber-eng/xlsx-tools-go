@@ -6,9 +6,10 @@ const (
 )
 
 type TemplateAreaRef struct {
-	table string
-	sheet string
-	cell  string
+	table  string
+	sheet  string
+	cell   string
+	byCell bool
 }
 
 type TemplateOptions struct {
@@ -22,7 +23,7 @@ func TableArea(name string) TemplateAreaRef {
 }
 
 func CellArea(sheet, cell string) TemplateAreaRef {
-	return TemplateAreaRef{sheet: sheet, cell: cell}
+	return TemplateAreaRef{sheet: sheet, cell: cell, byCell: true}
 }
 
 func (r TemplateAreaRef) isZero() bool {
