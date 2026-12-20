@@ -419,7 +419,7 @@ const nameCases = [
     ['attribute-colon-first', 'An attribute name that starts with a colon.', nameRow('<row r="2" :a="1"/>')],
     ['attribute-two-colons', 'An attribute name with two colons.', nameRow('<row r="2" xmlns:r="urn:r" r:id:="1"/>')],
     ['declaration-empty-prefix', 'A namespace declaration with an empty prefix name.', nameRow('<row r="2" xmlns:="u"/>')],
-    ['end-tag-colon-last', 'An end tag name that ends with a colon.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</x:sheetData:></worksheet>`)],
+    ['end-tag-colon-last', 'An end tag name that ends with a colon: an end tag must equal the open element name, so the end tag text applies.', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</x:sheetData:></worksheet>`)],
     ['workbook-attribute-r-id-colon', 'The fuzz finding: the attribute r:id: in workbook.xml.', editedPackage(rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData></worksheet>`), { 'xl/workbook.xml': [['r:id="rId1"', 'r:id:="rId1"']] })]
 ]
 for (const [label, description, input] of nameCases) {

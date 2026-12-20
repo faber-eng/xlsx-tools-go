@@ -121,9 +121,6 @@ func (s *xmlScanner) checkEndTag(name []byte) error {
 	}
 	expected := s.nameArena[start:s.nameEnds[last]]
 	s.tag = expected
-	if len(name) > 0 && !isXMLName(name) {
-		return s.fail(invalidNameMessage)
-	}
 	if !bytes.Equal(expected, name) {
 		return s.fail("an end tag does not name the open element")
 	}

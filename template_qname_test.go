@@ -96,8 +96,6 @@ func TestStrictNameRules(t *testing.T) {
 		"two colons in an attribute":            "<a a:b:c=\"1\" xmlns:a=\"u\"/>",
 		"attribute r:id:":                       "<a r:id:=\"1\" xmlns:r=\"u\"/>",
 		"empty local name of a declaration":     "<a xmlns:=\"u\"/>",
-		"end tag with a colon at the end":       "<a><x:b xmlns:x=\"u\"></x:b:></a>",
-		"end tag with two colons":               "<a><b></a:b:c></a>",
 		"digit after the colon":                 "<a b:1=\"1\" xmlns:b=\"u\"/>",
 		"digit after the colon in an element":   "<a><b:1 xmlns:b=\"u\"/></a>",
 		"root with two colons":                  "<a:b:c xmlns:a=\"u\"/>",
@@ -106,6 +104,15 @@ func TestStrictNameRules(t *testing.T) {
 	for label, text := range bad {
 		expectScanText(t, label, []byte(text), nameTail)
 	}
+	endTag := map[string]string{
+		"end tag with a colon at the end":   "<a><x:b xmlns:x=\"u\"></x:b:></a>",
+		"end tag with two colons":           "<a><b></a:b:c></a>",
+		"end tag with a colon at the start": "<a><b></:b></a>",
+	}
+	for label, text := range endTag {
+		expectScanText(t, label, []byte(text), " is not valid XML: an end tag does not name the open element")
+	}
+	expectScanText(t, "bad name before a bad end tag", []byte("<a><b:/></b:></a>"), nameTail)
 	unbound := map[string]string{
 		"element without a binding":         "<q:foo/>",
 		"nested element without a binding":  "<a><q:foo/></a>",
@@ -183,7 +190,7 @@ func TestTemplateSheetNames(t *testing.T) {
 		{"xmlns:", `<row r="2" xmlns:="u"/>`, nameTail},
 		{"a::b", `<row r="2" a::b="1"/>`, nameTail},
 		{"r:id:", `<row r="2" r:id:="1" xmlns:r="u"/>`, nameTail},
-		{"end tag x:sheetData:", ``, nameTail},
+		{"end tag x:sheetData:", ``, " is not valid XML: an end tag does not name the open element"},
 		{"unbound element", `<q:foo/>`, unboundTail},
 		{"unbound attribute", `<row r="2" q:attr="1"/>`, unboundTail},
 		{"binding on a closed sibling", `<row r="2" xmlns:q="u"/><row r="3"><q:c/></row>`, unboundTail},
