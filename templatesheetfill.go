@@ -79,7 +79,6 @@ type sheetFill struct {
 	lastRow      int
 	inSparkline  bool
 	scratch      []byte
-	rowCells     int
 	ruleSqref    string
 	ruleFlag     bool
 
@@ -263,16 +262,15 @@ func (f *sheetFill) openRow(attributes *xmlAttributes, edit *xmlTagEdit) error {
 	if hasGiven {
 		number, valid := wholeNumberIn(given, 1, maxSheetRows)
 		if !valid {
-			return badRowNumber(options.partName, string(given))
+			return badRowNumber(options.sheetName, string(given))
 		}
 		row = number
 	} else if row > maxSheetRows {
-		return badRowNumber(options.partName, strconv.Itoa(row))
+		return badRowNumber(options.sheetName, strconv.Itoa(row))
 	}
 	f.lastRow = row
 	f.row = row
 	f.cellColumn = 0
-	f.rowCells = 0
 	f.shared.advance(row)
 	f.rowShift = 0
 	areas := options.areas
@@ -318,10 +316,6 @@ func (f *sheetFill) openRow(attributes *xmlAttributes, edit *xmlTagEdit) error {
 }
 
 func (f *sheetFill) openCell(attributes *xmlAttributes, edit *xmlTagEdit) error {
-	f.rowCells++
-	if f.rowCells > maxSheetColumns {
-		return readError(CodeLimit, fmt.Sprintf("The sheet \"%s\" has more than %d cells in the row %d", f.options.sheetName, maxSheetColumns, f.row))
-	}
 	reference, hasReference := attributes.get("r")
 	parsed := false
 	if hasReference {
@@ -333,10 +327,13 @@ func (f *sheetFill) openCell(attributes *xmlAttributes, edit *xmlTagEdit) error 
 	if !parsed {
 		f.cellColumn++
 	}
+	if f.cellColumn > maxSheetColumns {
+		return readError(CodeLimit, fmt.Sprintf("Row %d of the sheet \"%s\" has more than %d cells", f.row, f.options.sheetName, maxSheetColumns))
+	}
 	f.inFormula = false
 	f.cellHeld = false
 	if f.options.markers != nil {
-		if marker, found := f.options.markers[f.row*16385+f.cellColumn]; found {
+		if marker, found := f.options.markers[markerKey(f.row, f.cellColumn)]; found {
 			xml, err := f.options.markerXML(marker, f.row+int(f.rowShift))
 			if err != nil {
 				return err
@@ -376,9 +373,11 @@ func (f *sheetFill) openCellFormula(attributes *xmlAttributes, edit *xmlTagEdit)
 	f.formulaHasRef = hasRef
 	if isShared {
 		if given, has := attributes.get("si"); has {
-			if number, valid := wholeNumberIn(given, 0, math.MaxInt32); valid {
-				f.formulaIndex = number
+			number, valid := wholeNumberIn(given, -1, math.MaxInt32)
+			if !valid {
+				return readError(CodeBadValue, fmt.Sprintf("The sheet \"%s\" has a shared formula with the index \"%s\".", f.options.sheetName, given))
 			}
+			f.formulaIndex = number
 		}
 		f.formulaRef = string(refBytes)
 		edit.removeAttribute("t", false)
@@ -791,8 +790,14 @@ var errSheetRunStopped = fmt.Errorf("the sheet run stopped")
 
 var errSheetStepClosed = fmt.Errorf("the writer of this area step is closed: the sheet run went on or stopped")
 
-func badRowNumber(partName, given string) error {
-	return readError(CodeBadValue, fmt.Sprintf("%s has a row with the number \"%s\"", partName, given))
+const markerRowStride = maxSheetColumns + 1
+
+func markerKey(row, column int) int {
+	return row*markerRowStride + column
+}
+
+func badRowNumber(sheetName, given string) error {
+	return readError(CodeBadValue, fmt.Sprintf("The sheet \"%s\" has a row with the number \"%s\".", sheetName, given))
 }
 
 func wholeNumberIn(given []byte, low, high int) (int, bool) {

@@ -70,3 +70,11 @@
 - Speed pass on the bench box: keep the value bytes in the arena and store offsets in the edit, with no string at all.
 - `TestTemplateSheetFillConformance` skips `table-r1`, `table-r3` and `date-utc-r3`. Its row builder has no table key match and no date style. `TestTemplateConformance` runs these cases with the real writer.
 - `moveOptions` has `whereText`, a function that builds the place text only when an error needs it. The sheet fill passes it, so a formula move builds no text on the normal path. The merge limit check calls `checkMergeLimit` at each merge of an area row, before the writer writes the row.
+
+## Fill checks equal to npm 0.28.2 (U5 round 2, review R1)
+
+- The fill checks the column of each cell, not the count of cells. A cell after column XFD gives `LIMIT` with the npm text `Row <row> of the sheet "<name>" has more than 16384 cells`. The marker key is `markerKey(row, column)`. It is never the key of a cell in the next row.
+- A bad row number gives `BAD_VALUE` with the npm text `The sheet "<name>" has a row with the number "<given>".`
+- A bad shared index gives `BAD_VALUE` with the npm text `The sheet "<name>" has a shared formula with the index "<si>".` A shared formula without `si`, or with `si="-1"`, stays legal.
+- Difference: npm accepts a whole number index above 2,147,483,647. Go refuses it, because the index is an `int` on 32-bit builds too.
+- Difference: take a self-closing tag with an attribute edit and a pause, and an insert before its end in the close event. Go writes the tag and the insert in the right order. npm 0.28.2 refuses this case with an error. The fill does not use it.
