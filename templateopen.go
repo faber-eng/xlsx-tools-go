@@ -178,13 +178,15 @@ type templateStylesPlan struct {
 
 type templatePlan struct {
 	*templateBase
-	areas          []templateAreaPlan
-	areaSheets     []areaSheetPlan
-	styles         *templateStylesPlan
-	markerSheets   map[int][]markerCell
-	markerKeys     map[string]struct{}
-	candidateParts map[string]string
-	partOwners     map[string]int
+	areas           []templateAreaPlan
+	areaSheets      []areaSheetPlan
+	styles          *templateStylesPlan
+	markerSheets    map[int][]markerCell
+	markerKeys      map[string]struct{}
+	candidateParts  map[string]string
+	candidateOrder  []string
+	partOwners      map[string]int
+	otherSheetParts map[int]string
 }
 
 func newInflateBudget(limit int64) *inflateBudget {
@@ -200,10 +202,14 @@ func (a *zipArchive) withBudget(limit int64) *zipArchive {
 }
 
 func listNames(names []string) string {
-	if len(names) <= maxListedNames {
-		return strings.Join(names, ", ")
+	return listNamesCounted(names[:min(len(names), maxListedNames)], len(names))
+}
+
+func listNamesCounted(shown []string, total int) string {
+	if total <= maxListedNames {
+		return strings.Join(shown, ", ")
 	}
-	return strings.Join(names[:maxListedNames], ", ") + fmt.Sprintf(" and %d more", len(names)-maxListedNames)
+	return strings.Join(shown, ", ") + fmt.Sprintf(" and %d more", total-maxListedNames)
 }
 
 func listActiveNames(found []string, more int) string {
@@ -234,8 +240,8 @@ func noAreaError() error {
 	return templateError(TemplateNoArea,
 		"The template has no area to fill. The library looked for a row of {{key}} cells on all sheets and found none. "+
 			"Fix: type {{key}} in each column of one row, for example {{date}} in A5 and {{amount}} in B5. "+
-			"Or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }. "+
-			"A {{key}} cell whose key is in the option values of createWriter is a single value, not part of an area.")
+			"Or name the area: TemplateOptions{Area: xlsx.TableArea(\"Sales\")} or TemplateOptions{Area: xlsx.CellArea(\"Data\", \"A5\")}. "+
+			"A {{key}} cell whose key is in TemplateWriterOptions.Values is a single value, not part of an area.")
 }
 
 func splitAreaKey(key string) (name, rest string, ok bool) {
@@ -319,8 +325,8 @@ func deriveAreas(base *templateBase, values map[string]any) ([]areaChoice, error
 			if group.name == "" {
 				return nil, templateError(TemplateBadArea, fmt.Sprintf(
 					"The template has {{key}} cells in more than one row that are not single values: %s. The library cannot tell which row is the area. "+
-						"Fix: give the single values in the option values of createWriter, or write the keys of an area as {{area.key}} (for example {{items.price}}), "+
-						"or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }.", describeRows(group.rows, base.sheets)))
+						"Fix: give the single values in TemplateWriterOptions.Values, or write the keys of an area as {{area.key}} (for example {{items.price}}), "+
+						"or name the area: TemplateOptions{Area: xlsx.TableArea(\"Sales\")} or TemplateOptions{Area: xlsx.CellArea(\"Data\", \"A5\")}.", describeRows(group.rows, base.sheets)))
 			}
 			return nil, templateError(TemplateBadArea, fmt.Sprintf(
 				"The area \"%s\" has {{%s.key}} cells in more than one row: %s. Fix: put all cells of one area in one row.", label, label, describeRows(group.rows, base.sheets)))
@@ -431,9 +437,6 @@ func chooseExplicitArea(base *templateBase, options TemplateOptions, worksheetIn
 	if area.isTable() {
 		return findTable(base, area.table, worksheetIndexes)
 	}
-	if area.cell == "" {
-		return nil, templateError(TemplateNoArea, "The option area needs a table or a cell: { table: 'Sales' } or { sheet: 'Data', cell: 'A5' }.")
-	}
 	sheetName := area.sheet
 	if sheetName == "" {
 		sheetName = options.Sheet
@@ -479,6 +482,7 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 	}
 	key := sheetKey(name)
 	var names []string
+	nameCount := 0
 	for _, part := range base.contentTypes.order {
 		if base.contentTypes.types[part] != tableType {
 			continue
@@ -491,7 +495,10 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 		if _, err := scanArchivePart(archive, base.closed, entry.name, scan, true); err != nil {
 			return nil, err
 		}
-		names = append(names, scan.displayName)
+		nameCount++
+		if len(names) < maxListedNames {
+			names = append(names, scan.displayName)
+		}
 		if sheetKey(scan.displayName) != key && sheetKey(scan.name) != key {
 			continue
 		}
@@ -504,7 +511,7 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 			return nil, templateError(TemplateNoArea, fmt.Sprintf("The table %s has the bad range \"%s\".", scan.displayName, scan.ref))
 		}
 		row := bounds.firstRow + scan.headerRowCount
-		if row > bounds.lastRow-scan.totalsRowCount {
+		if scan.badRowCounts || row > bounds.lastRow-scan.totalsRowCount {
 			return nil, templateError(TemplateNoArea, fmt.Sprintf("The table %s has no data row. The library repeats the first data row. Fix: add one data row to the table.", scan.displayName))
 		}
 		return &areaChoice{
@@ -513,8 +520,8 @@ func findTable(base *templateBase, name string, worksheetIndexes []int) (*areaCh
 		}, nil
 	}
 	tables := "The file has no tables."
-	if len(names) > 0 {
-		tables = fmt.Sprintf("The tables are: %s.", listNames(names))
+	if nameCount > 0 {
+		tables = fmt.Sprintf("The tables are: %s.", listNamesCounted(names, nameCount))
 	}
 	return nil, templateError(TemplateNoArea, fmt.Sprintf("The template has no table named \"%s\". %s", name, tables))
 }
@@ -732,7 +739,7 @@ func checkActiveContent(base *templateBase) error {
 	}
 	return templateError(TemplateActiveContent, fmt.Sprintf(
 		"The template has active content: %s. External links, OLE objects, form controls, data connections, macro sheets, web extensions and links to other files can read other files, call other computers or start programs when a person opens the output. "+
-			"Fix: remove them from the template. Or, when you trust the template, pass { allowActiveContent: true } to openTemplate. The library then copies them as they are.",
+			"Fix: remove them from the template. Or, when you trust the template, set TemplateOptions.AllowActiveContent to true in OpenTemplate, OpenTemplateReader or OpenTemplateStream. The library then copies them as they are.",
 		listActiveNames(notes.found, len(notes.overflow))))
 }
 
@@ -892,25 +899,71 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		}
 		areasOfSheet[choice.sheetIndex] = append(areasOfSheet[choice.sheetIndex], index)
 	}
+	references := make([]planArea, len(choices))
+	for index, choice := range choices {
+		references[index] = planArea{sheetIndex: choice.sheetIndex, row: choice.row}
+	}
+	hypothetical := newPlanSet(references, sheets, newHiddenNames(1))
+	for index := range choices {
+		hypothetical.setExtra(index, 1)
+	}
+	dry := newPlanSet(references, sheets, newHiddenNames(1))
+	partialSets := map[int]*planSet{}
+	partialSetOf := func(sheetIndex int) *planSet {
+		set, exists := partialSets[sheetIndex]
+		if !exists {
+			set = newPlanSet(references, sheets, newHiddenNames(1))
+			for index := range choices {
+				if choices[index].sheetIndex <= sheetIndex {
+					set.setExtra(index, 1)
+				}
+			}
+			partialSets[sheetIndex] = set
+		}
+		return set
+	}
 	scanResults := map[int]*sheetScanResult{}
+	affectedSheets := map[int]string{}
+	var affectedOrder []int
 	for index := range sheets {
 		part := sheets[index].part
-		areaIndexes, hasAreas := areasOfSheet[index]
-		if part == "" || !hasAreas {
+		if part == "" {
 			continue
 		}
-		rows := make([]int, len(areaIndexes))
-		for position, area := range areaIndexes {
-			rows[position] = choices[area].row
+		areaIndexes, hasAreas := areasOfSheet[index]
+		if _, crossSheet := base.crossSheet[index]; !hasAreas && !crossSheet {
+			continue
 		}
-		scan := newWorksheetScan(sheetScanOptions{
+		sheetIndex := index
+		options := sheetScanOptions{
 			partName: part, sheetName: sheets[index].name, sheetIndex: index, placeholders: base.placeholders, markerBudget: new(int),
-			maxExpandedChars: base.maxUncompressed, areaRows: rows, detail: true,
-		})
+			maxExpandedChars: base.maxUncompressed,
+			check: func(text, where string, rule bool) (bool, error) {
+				set := hypothetical
+				if rule && hasAreas {
+					set = partialSetOf(sheetIndex)
+				}
+				moved, err := set.move(text, moveOptions{owner: sheetIndex, where: where, inside: -1, rule: rule})
+				return moved != text, err
+			},
+		}
+		if hasAreas {
+			rows := make([]int, len(areaIndexes))
+			for position, area := range areaIndexes {
+				rows[position] = choices[area].row
+			}
+			options.areaRows = rows
+			options.detail = true
+		}
+		scan := newWorksheetScan(options)
 		if _, err := scanArchivePart(archive, closed, part, scan, true); err != nil {
 			return nil, err
 		}
 		scanResults[index] = &scan.result
+		if !hasAreas && scan.result.affected {
+			affectedSheets[index] = part
+			affectedOrder = append(affectedOrder, index)
+		}
 	}
 	singles := singleMarkers(base, choices)
 	areas := make([]templateAreaPlan, 0, len(choices))
@@ -928,6 +981,23 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		}
 		areas = append(areas, area)
 	}
+	for index := range areas {
+		area := &areas[index]
+		if index > 0 {
+			dry.setExtra(index-1, 0)
+		}
+		for _, cell := range area.cells {
+			if cell.kind != cellFormula {
+				continue
+			}
+			_, err := dry.move(cell.formula.text, moveOptions{
+				owner: area.sheetIndex, where: describeCell(area.sheetName, area.row, cell.column), inside: index, template: true,
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	markerSheets := map[int][]markerCell{}
 	markerKeys := map[string]struct{}{}
 	for _, marker := range singles {
@@ -935,7 +1005,30 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		markerKeys[marker.key] = struct{}{}
 	}
 	candidateParts := map[string]string{}
+	var candidateOrder []string
+	setCandidate := func(key, kind string) {
+		if _, known := candidateParts[key]; !known {
+			candidateOrder = append(candidateOrder, key)
+		}
+		candidateParts[key] = kind
+	}
 	partOwners := map[string]int{}
+	otherSheetParts := map[int]string{}
+	for index := range sheets {
+		if _, formula := base.formulaSheets[index]; formula && sheets[index].part != "" {
+			if _, hasAreas := areasOfSheet[index]; !hasAreas {
+				if _, known := affectedSheets[index]; !known {
+					affectedOrder = append(affectedOrder, index)
+				}
+				affectedSheets[index] = sheets[index].part
+			}
+		}
+	}
+	for _, index := range affectedOrder {
+		part := affectedSheets[index]
+		setCandidate(jsToLower(part), "sheet")
+		otherSheetParts[index] = part
+	}
 	areaSheets := make([]areaSheetPlan, 0, len(sheetOrder))
 	for _, sheetIndex := range sheetOrder {
 		sheet := sheets[sheetIndex]
@@ -980,7 +1073,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			}
 		}
 		if drawing != "" {
-			candidateParts[jsToLower(drawing)] = "drawing"
+			setCandidate(jsToLower(drawing), "drawing")
 			partOwners[jsToLower(drawing)] = sheetIndex
 		}
 		for _, table := range tables {
@@ -996,7 +1089,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 				return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
 					"The table %s is a query table (it comes from outside data). The library cannot move it. Fix: convert the table to a normal table.", scan.displayName))
 			}
-			candidateParts[jsToLower(entry.name)] = "table"
+			setCandidate(jsToLower(entry.name), "table")
 			partOwners[jsToLower(entry.name)] = sheetIndex
 		}
 		maxRow := result.lastRow
@@ -1011,7 +1104,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	sort.SliceStable(areaSheets, func(left, right int) bool { return areaSheets[left].sheetIndex < areaSheets[right].sheetIndex })
 
-	nameScan := &formulaTextScan{names: map[string]struct{}{"definedName": {}}, owner: -1, where: base.workbookPart}
+	nameScan := &formulaTextScan{names: map[string]struct{}{"definedName": {}}, mover: planMover{hypothetical}, owner: -1, where: base.workbookPart}
 	if _, err := scanArchivePart(archive, closed, base.workbookPart, nameScan, true); err != nil {
 		return nil, err
 	}
@@ -1030,16 +1123,19 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			if !exists {
 				continue
 			}
-			scan := &formulaTextScan{names: map[string]struct{}{"calculatedColumnFormula": {}, "totalsRowFormula": {}}, owner: -1, where: entry.name}
+			scan := &formulaTextScan{names: map[string]struct{}{"calculatedColumnFormula": {}, "totalsRowFormula": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name}
 			if _, err := scanArchivePart(archive, closed, entry.name, scan, true); err != nil {
 				return nil, err
+			}
+			if scan.affected {
+				setCandidate(jsToLower(entry.name), "table")
 			}
 		case chartType, chartExType:
 			entry, exists := archive.find(part)
 			if !exists {
 				continue
 			}
-			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys}
+			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys}
 			if _, err := scanArchivePart(archive, closed, entry.name, scan, true); err != nil {
 				return nil, err
 			}
@@ -1048,7 +1144,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 					"The chart %s is a newer chart type (waterfall, histogram, funnel, map and others) that reads the sheet of an area. The library cannot move its ranges or drop its cached values. Fix: remove the chart or use a column, bar, line or pie chart.", entry.name))
 			}
 			if scan.affected || scan.mentions {
-				candidateParts[jsToLower(entry.name)] = "chart"
+				setCandidate(jsToLower(entry.name), "chart")
 			}
 		case pivotCacheType:
 			entry, exists := archive.find(part)
@@ -1092,7 +1188,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 	}
 	return &templatePlan{
 		templateBase: base, areas: areas, areaSheets: areaSheets, styles: styles, markerSheets: markerSheets,
-		markerKeys: markerKeys, candidateParts: candidateParts, partOwners: partOwners,
+		markerKeys: markerKeys, candidateParts: candidateParts, candidateOrder: candidateOrder, partOwners: partOwners, otherSheetParts: otherSheetParts,
 	}, nil
 }
 
@@ -1123,6 +1219,11 @@ type Template struct {
 	closeErr  error
 	areas     []TemplateAreaInfo
 	markers   []TemplateMarkerInfo
+
+	writersMu sync.Mutex
+	writers   map[*TemplateWriter]struct{}
+	plansMu   sync.Mutex
+	plans     []cachedPlan
 }
 
 func OpenTemplate(path string, options TemplateOptions, open ...OpenOption) (*Template, error) {
@@ -1162,7 +1263,7 @@ func OpenTemplateStream(source io.Reader, options TemplateOptions, open ...OpenO
 	if err != nil {
 		return nil, readErrorCause(CodeIO, "Cannot make a temporary file: "+err.Error(), err)
 	}
-	size, err := io.Copy(file, io.LimitReader(source, limits.maxSource+1))
+	size, err := io.Copy(file, io.LimitReader(source, limits.sourceReadLimit()))
 	if err != nil {
 		removeTemporary(file)
 		return nil, readErrorCause(CodeIO, "Cannot copy the input stream to a temporary file: "+err.Error(), err)
@@ -1249,7 +1350,7 @@ func (t *Template) prepare() error {
 	if hasPlainAreaNextToNamedAreas(choices) {
 		return nil
 	}
-	plan, err := analyzeAreas(t.base, choices)
+	plan, err := t.planFor(choices)
 	if err != nil {
 		return err
 	}
@@ -1287,12 +1388,15 @@ func (t *Template) Markers() []TemplateMarkerInfo {
 func (t *Template) Close() error {
 	t.closeOnce.Do(func() {
 		t.closed.Store(true)
+		t.abortWriters()
 		if t.file == nil {
 			return
 		}
 		if t.temporary {
 			t.closeErr = t.file.Close()
-			os.Remove(t.file.Name())
+			if err := os.Remove(t.file.Name()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.closeErr = errors.Join(t.closeErr, err)
+			}
 			return
 		}
 		t.closeErr = t.file.Close()

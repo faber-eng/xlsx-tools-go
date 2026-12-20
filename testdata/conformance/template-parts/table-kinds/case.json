@@ -1,0 +1,31 @@
+{
+ "name": "table-kinds",
+ "description": "A table on the sheet of the area with filters, a sort state and formulas, and a table on another sheet.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "z": 2
+    },
+    {
+     "x": 3,
+     "y": 3,
+     "z": 3
+    }
+   ]
+  }
+ ]
+}

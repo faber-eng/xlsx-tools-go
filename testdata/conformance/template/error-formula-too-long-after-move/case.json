@@ -1,0 +1,12 @@
+{
+ "name": "error-formula-too-long-after-move",
+ "description": "A formula of 8191 characters is longer than 8192 after the references move.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

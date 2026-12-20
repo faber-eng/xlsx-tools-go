@@ -1,7 +1,11 @@
 {
  "name": "table-r3",
- "description": "The table fixture of the npm package with 3 rows.",
- "open": {},
+ "description": "The table fixture of the npm package, filled as the table Sales, with 3 rows. The objects use lower case keys and leave out the formula column.",
+ "open": {
+  "area": {
+   "table": "Sales"
+  }
+ },
  "values": {
   "customer": "Acme"
  },
@@ -11,13 +15,22 @@
    "count": 3,
    "objects": [
     {
-     "customer": "customer-1"
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1,
+     "price": 2.5
     },
     {
-     "customer": "customer-2"
+     "date": 45002,
+     "item": "item-2",
+     "qty": 2,
+     "price": 2.5
     },
     {
-     "customer": "customer-3"
+     "date": 45003,
+     "item": "item-3",
+     "qty": 3,
+     "price": 2.5
     }
    ]
   }

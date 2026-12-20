@@ -41,5 +41,7 @@ jobs:
         run: go mod tidy -diff
       - name: Test
         run: go test -race -timeout 30m ./...
+      - name: Heavy tests without the race detector
+        run: go test -count=1 -timeout 15m -run 'TestTemplateMutants|TestHostileZipBombWithTrueSizes|TestHostileTemplateWith19990Parts|TestTemplateMemory' .
       - name: Vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

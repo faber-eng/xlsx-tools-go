@@ -1,0 +1,46 @@
+{
+ "name": "workbook-names-before-follower",
+ "description": "Hidden names and calcPr before the first element that follows calcPr.",
+ "open": {},
+ "values": {},
+ "hiddenReferences": [
+  "'Data'!$B$5:$B$5",
+  "'Data'!$B$10:$B$10",
+  "'Data'!$B$6"
+ ],
+ "styleCalls": [],
+ "writes": [
+  {
+   "area": "sales",
+   "count": 3,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    },
+    {
+     "item": 2,
+     "amount": 2
+    },
+    {
+     "item": 3,
+     "amount": 3
+    }
+   ]
+  },
+  {
+   "area": "costs",
+   "count": 2,
+   "objects": [
+    {
+     "item": 1,
+     "amount": 1
+    },
+    {
+     "item": 2,
+     "amount": 2
+    }
+   ]
+  }
+ ]
+}

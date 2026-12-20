@@ -64,11 +64,13 @@ func TestTemplateOpenConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 	matched := 0
+	seen := map[string]bool{}
 	for _, folder := range folders {
 		if !folder.IsDir() {
 			continue
 		}
 		name := folder.Name()
+		seen[name] = true
 		t.Run(name, func(t *testing.T) {
 			base := filepath.Join(root, name)
 			var info templateCaseFile
@@ -93,11 +95,11 @@ func TestTemplateOpenConformance(t *testing.T) {
 				var templateFailure *TemplateError
 				switch {
 				case errors.As(openErr, &templateFailure):
-					if failure.Class != "TemplateError" || failure.Code != string(templateFailure.Code) || failure.Message != templateFailure.Message {
+					if failure.Class != "TemplateError" || failure.Code != string(templateFailure.Code) || goAPIWording(failure.Message) != templateFailure.Message {
 						t.Fatalf("got TemplateError %s %q, want %s %s %q", templateFailure.Code, templateFailure.Message, failure.Class, failure.Code, failure.Message)
 					}
 				case errors.As(openErr, &readFailure):
-					if failure.Class != "XlsxReadError" || failure.Code != string(readFailure.Code) || failure.Message != readFailure.Message {
+					if failure.Class != "XlsxReadError" || failure.Code != string(readFailure.Code) || goAPIWording(failure.Message) != readFailure.Message {
 						t.Fatalf("got ReadError %s %q, want %s %s %q", readFailure.Code, readFailure.Message, failure.Class, failure.Code, failure.Message)
 					}
 				default:
@@ -139,7 +141,12 @@ func TestTemplateOpenConformance(t *testing.T) {
 			matched++
 		})
 	}
-	if matched < 28 {
+	for _, name := range []string{"error-three-d-reference", "error-relative-rule-later-sheet", "error-relative-below-area", "error-formula-too-long-after-move"} {
+		if !seen[name] {
+			t.Errorf("the case %s is missing", name)
+		}
+	}
+	if matched < 34 {
 		t.Fatalf("only %d cases matched", matched)
 	}
 }

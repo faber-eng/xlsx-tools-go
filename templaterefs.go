@@ -1,5 +1,10 @@
 package xlsx
 
+import (
+	"strconv"
+	"strings"
+)
+
 type rangeBounds struct {
 	firstColumn int
 	firstRow    int
@@ -109,4 +114,64 @@ func parseCellPosition(text string) (column, row int, ok bool) {
 		return 0, 0, false
 	}
 	return column, row, true
+}
+
+func appendRangeText(dst []byte, bounds rangeBounds) []byte {
+	dst = appendColumnName(dst, bounds.firstColumn-1)
+	dst = strconv.AppendInt(dst, int64(bounds.firstRow), 10)
+	if bounds.firstColumn == bounds.lastColumn && bounds.firstRow == bounds.lastRow {
+		return dst
+	}
+	dst = append(dst, ':')
+	dst = appendColumnName(dst, bounds.lastColumn-1)
+	return strconv.AppendInt(dst, int64(bounds.lastRow), 10)
+}
+
+func formatRange(bounds rangeBounds) string {
+	return string(appendRangeText(nil, bounds))
+}
+
+func movedRow(row int, plan *rowInsertPlan) int64 {
+	return int64(row) + plan.cumulative[plan.countBefore(row)]
+}
+
+func movedBounds(bounds rangeBounds, plan *rowInsertPlan) (rangeBounds, bool) {
+	firstRow := int64(bounds.firstRow) + plan.cumulative[plan.countBefore(bounds.firstRow)]
+	lastRow := int64(maxSheetRows)
+	if bounds.lastRow != maxSheetRows {
+		lastRow = int64(bounds.lastRow) + plan.cumulative[plan.countThrough(bounds.lastRow)]
+	}
+	if firstRow > maxSheetRows {
+		return rangeBounds{}, false
+	}
+	return rangeBounds{
+		firstColumn: bounds.firstColumn, firstRow: int(firstRow),
+		lastColumn: bounds.lastColumn, lastRow: int(min(lastRow, int64(maxSheetRows))),
+	}, true
+}
+
+func moveRangeList(text string, plan *rowInsertPlan) string {
+	if len(plan.rows) == 0 {
+		return text
+	}
+	var output []byte
+	for _, part := range strings.FieldsFunc(text, isJSSpace) {
+		bounds, isRange := parseRangeText(part)
+		if !isRange {
+			if len(output) > 0 {
+				output = append(output, ' ')
+			}
+			output = append(output, part...)
+			continue
+		}
+		moved, kept := movedBounds(bounds, plan)
+		if !kept {
+			continue
+		}
+		if len(output) > 0 {
+			output = append(output, ' ')
+		}
+		output = appendRangeText(output, moved)
+	}
+	return string(output)
 }

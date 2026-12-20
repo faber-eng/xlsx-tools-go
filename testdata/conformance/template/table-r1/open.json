@@ -1,0 +1,26 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Sales Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 5,
+   "keys": [
+    "Date",
+    "Item",
+    "Qty",
+    "Price",
+    "Amount"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "customer",
+   "area": null,
+   "sheet": "Sales Data",
+   "cell": "D2"
+  }
+ ]
+}

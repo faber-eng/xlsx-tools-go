@@ -1,6 +1,0 @@
-{
- "stage": "createWriter",
- "class": "TemplateError",
- "code": "NO_AREA",
- "message": "The template has no area to fill. The library looked for a row of {{key}} cells on all sheets and found none. Fix: type {{key}} in each column of one row, for example {{date}} in A5 and {{amount}} in B5. Or name the area: { area: { table: 'Sales' } } or { area: { sheet: 'Data', cell: 'A5' } }. A {{key}} cell whose key is in the option values of createWriter is a single value, not part of an area."
-}

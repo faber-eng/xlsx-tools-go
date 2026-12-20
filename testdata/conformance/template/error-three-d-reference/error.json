@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "UNSUPPORTED_FEATURE",
+ "message": "The cell A1 on the sheet \"Summary\" has a 3-D reference (such as Sheet1:Sheet3!A1) that includes the sheet of an area. The library cannot move it when it adds rows. Fix: use one reference for each sheet."
+}
