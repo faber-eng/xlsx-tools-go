@@ -8,7 +8,6 @@ import (
 	"io"
 	"slices"
 	"unicode/utf8"
-	"unsafe"
 )
 
 const (
@@ -49,7 +48,6 @@ type xmlRewriteHandler struct {
 type xmlTagEdit struct {
 	names         []string
 	values        []string
-	arena         []byte
 	present       []bool
 	prefixedFirst []bool
 	before        []byte
@@ -72,7 +70,6 @@ type xmlTagEdit struct {
 func (e *xmlTagEdit) reset(isOpen bool) {
 	e.names = e.names[:0]
 	e.values = e.values[:0]
-	e.arena = e.arena[:0]
 	e.present = e.present[:0]
 	e.prefixedFirst = e.prefixedFirst[:0]
 	e.before = e.before[:0]
@@ -175,13 +172,7 @@ func (e *xmlTagEdit) setAttributeBytes(name string, value []byte, prefixed bool)
 		e.fail(errOnlyInsertOnEndTag)
 		return
 	}
-	start := len(e.arena)
-	e.arena = append(e.arena, value...)
-	text := ""
-	if len(value) > 0 {
-		// The arena is never changed until reset, and an append that grows it leaves the old array as it was, so each view stays valid.
-		text = unsafe.String(&e.arena[start], len(value))
-	}
+	text := string(value)
 	e.names = append(e.names, name)
 	e.values = append(e.values, text)
 	e.present = append(e.present, true)

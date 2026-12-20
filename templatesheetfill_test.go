@@ -924,7 +924,7 @@ func TestSheetFillAllocationsPerTemplateRowStayLow(t *testing.T) {
 		}
 	}
 	perRun := testing.AllocsPerRun(5, run)
-	if perRow := perRun / below; perRow > 2 {
+	if perRow := perRun / below; perRow > 5 {
 		t.Fatalf("%.2f allocations per template row", perRow)
 	}
 }

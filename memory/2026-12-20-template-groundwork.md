@@ -44,3 +44,9 @@
 - A row number that is not a whole number from 1 to 1,048,576 is `BAD_VALUE` with the message `<part> has a row with the number "<given>"`. The check does not convert a float to an integer before the range check. A row with more than 16,384 cells is a `LIMIT` error.
 - `sheetRun.close` is safe in each state and can run again. A write to the output of a step after the next `advance` or after `close` gives `errSheetStepClosed`. A run that nobody closes keeps its goroutine, so the caller must call `close`.
 - Parity notes, the same in npm. The fill builds a cell reference again from the number of its row, not from its own `r` attribute. The fill writes rows that are out of order or twice in the file as they are. The `ref` of a data table does not move.
+
+## No unsafe in the rewriter (U5 round 2)
+
+- `setAttributeBytes` copies the value into a new string. It does not make a string view of the arena with `unsafe`. A view that lives after the arena reset reads bytes that a later append changed.
+- The cost is one allocation for each moved `r` attribute of a row below the area: about 4 for each such row with two cells. The rows that the writer adds do not use this path.
+- Speed pass on the bench box: keep the value bytes in the arena and store offsets in the edit, with no string at all.
