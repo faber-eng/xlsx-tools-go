@@ -895,10 +895,6 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 }
 
 func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
-	xml = append(xml, `<c r="`...)
-	xml = append(xml, w.columnName(columnIndex)...)
-	xml = append(xml, w.rowText...)
-	xml = append(xml, `" s="`...)
 	style := &cell.style
 	if columnIndex < len(w.sheet.columnOverrides) {
 		if _, err := w.styles.indexOf(*style); err != nil {
@@ -911,31 +907,41 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	if err != nil {
 		return xml, err
 	}
-	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
 	if cell.listFormula != "" {
 		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2, cell.listLastRow)
 	}
 	if cell.formula != "" {
 		w.hasFormulas = true
-		return appendFormulaCell(xml, cell), nil
+	}
+	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+}
+
+func appendCellXML(xml []byte, column, row []byte, styleIndex int, cell *gridCell, numbers *rowNumbers, columnIndex int) []byte {
+	xml = append(xml, `<c r="`...)
+	xml = append(xml, column...)
+	xml = append(xml, row...)
+	xml = append(xml, `" s="`...)
+	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
+	if cell.formula != "" {
+		return appendFormulaCell(xml, cell)
 	}
 	switch {
 	case cell.kind == kindEmpty:
-		return append(xml, `"/>`...), nil
+		return append(xml, `"/>`...)
 	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
 		xml = append(xml, `"><v>`...)
-		if text, found := w.numbers.lookup(columnIndex); found {
+		if text, found := numbers.lookup(columnIndex); found {
 			xml = append(xml, text...)
 		} else {
 			xml = appendJSNumber(xml, cell.number)
 		}
-		return append(xml, "</v></c>"...), nil
+		return append(xml, "</v></c>"...)
 	case cell.kind == kindBoolean:
-		return appendBooleanValue(xml, cell.flag), nil
+		return appendBooleanValue(xml, cell.flag)
 	}
 	xml = append(xml, `" t="inlineStr"><is><t xml:space="preserve">`...)
 	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
-	return append(xml, "</t></is></c>"...), nil
+	return append(xml, "</t></is></c>"...)
 }
 
 func (s *openSheet) setColumnList(columnIndex int, formula string, firstRow, lastRow int) {
