@@ -137,6 +137,7 @@ func hostileInlineRow(row int, keys ...string) string {
 }
 
 func TestHostileZipBombWithTrueSizesIsALimitErrorAtTheInflateLimit(t *testing.T) {
+	skipUnderRace(t)
 	data := hostileBombZip(t, nil)
 	if len(data) > 1<<20 {
 		t.Fatalf("the bomb is %d bytes", len(data))
@@ -203,6 +204,7 @@ func TestHostileMoreThan20000EntriesIsALimitError(t *testing.T) {
 }
 
 func TestHostileTemplateWith19990PartsFillsAndKeepsEveryPart(t *testing.T) {
+	skipUnderRace(t)
 	base := tplOneSheet(`<row r="5">`+tplInline("A5", "{{x}}")+`</row>`, tplSheetOptions{})
 	for index := 0; index < 19990; index++ {
 		base.parts[fmt.Sprintf("xl/extra/part%d.dat", index)] = fmt.Sprintf("p%d", index)
