@@ -454,6 +454,22 @@ for (const [label, description, tail, active] of [
 }
 scenario('other-namespace-row-after-sheet-data-opens', rawSheetPackage(`${SHEET_OPEN}${MARKER_ROW}</sheetData><row xmlns="urn:other" r="9"/></worksheet>`), { open: {}, values: {}, rows: { default: 2 }, description: 'A row of another namespace after the sheet data is not a sheet row.' })
 
+const ncnameCases = [
+    ['element-digit', 'The local name of an element starts with a digit after the colon.', nameRow('<q:1b xmlns:q="urn:q"/>')],
+    ['attribute-digit', 'The local name of an attribute starts with a digit after the colon.', nameRow('<row r="2" xmlns:q="urn:q" q:1b="1"/>')],
+    ['element-hyphen', 'The local name of an element starts with a hyphen after the colon.', nameRow('<q:-b xmlns:q="urn:q"/>')],
+    ['attribute-dot', 'The local name of an attribute starts with a dot after the colon.', nameRow('<row r="2" xmlns:q="urn:q" q:.b="1"/>')],
+    ['end-tag-digit', 'An end tag with a digit after the colon: the end tag text applies.', nameRow('<q:a xmlns:q="u"></q:1a>')],
+    ['element-colon-only', 'An element name with nothing after the colon.', nameRow('<q:/>')],
+    ['double-colon', 'An attribute name with a double colon.', nameRow('<row r="2" xmlns:q="urn:q" q::b="1"/>')],
+    ['after-70kb', 'The bad name comes after 70 KB of content.', nameRow(`<row r="2">${inline('A2', 'x'.repeat(70000))}</row><q:1b xmlns:q="urn:q"/>`)]
+]
+for (const [label, description, input] of ncnameCases) {
+    scenario(`error-ncname-${label}`, input, { open: {}, values: {}, rows: {}, description })
+}
+scenario('ncname-q1-b-fills', nameRow('<q1:b xmlns:q1="urn:q1" q1:c-1.d="1"/>'), { open: {}, values: {}, rows: { default: 2 }, description: 'A prefix with a digit, and a local name with a hyphen, a dot and a digit after its first character, pass.' })
+scenario('ncname-non-ascii-and-underscore-fills', nameRow('<q:\u00e9 xmlns:q="urn:q" q:_b="1"/>'), { open: {}, values: {}, rows: { default: 2 }, description: 'A local name that starts with a non-ASCII letter or an underscore passes.' })
+
 function nestedNamespacePackage(depth, declarations) {
     let declared = ''
     for (let index = 0; index < declarations; index++) declared += ` xmlns:p${index}="urn:z"`
