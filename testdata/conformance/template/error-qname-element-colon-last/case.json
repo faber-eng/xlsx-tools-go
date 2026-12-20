@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-element-colon-last",
+ "description": "An element name that ends with a colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

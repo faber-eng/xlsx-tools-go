@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-above-10ffff-f4-90-80-80",
+ "description": "A sequence above U+10FFFF in a text node.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

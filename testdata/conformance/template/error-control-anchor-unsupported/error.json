@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "TemplateError",
+ "code": "UNSUPPORTED_FEATURE",
+ "message": "The sheet \"Data\" has an object (controls) such as an OLE object or a form control. The library cannot move it when it adds rows. Remove it, or put it on another sheet."
+}

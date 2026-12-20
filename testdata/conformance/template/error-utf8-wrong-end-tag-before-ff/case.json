@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-wrong-end-tag-before-ff",
+ "description": "A wrong end tag before a byte 0xFF.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

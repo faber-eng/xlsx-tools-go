@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-end-tag-colon-last",
+ "description": "An end tag name that ends with a colon: an end tag must equal the open element name, so the end tag text applies.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

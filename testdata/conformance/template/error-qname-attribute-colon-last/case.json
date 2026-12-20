@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-attribute-colon-last",
+ "description": "An attribute name that ends with a colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

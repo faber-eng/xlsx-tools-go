@@ -1,0 +1,7 @@
+{
+ "name": "error-xmlchar-sheet-namespace-value",
+ "description": "A namespace value with the control characters 00 01 00 00.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

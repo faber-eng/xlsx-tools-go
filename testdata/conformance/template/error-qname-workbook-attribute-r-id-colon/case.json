@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-workbook-attribute-r-id-colon",
+ "description": "The fuzz finding: the attribute r:id: in workbook.xml.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

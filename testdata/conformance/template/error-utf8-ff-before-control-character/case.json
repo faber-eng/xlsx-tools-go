@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-ff-before-control-character",
+ "description": "A byte 0xFF before a control character: the first problem in byte order wins.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

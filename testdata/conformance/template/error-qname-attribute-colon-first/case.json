@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-attribute-colon-first",
+ "description": "An attribute name that starts with a colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

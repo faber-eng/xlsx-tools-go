@@ -1,0 +1,12 @@
+{
+ "name": "error-utf8-fuzz-mutated-real-sheet",
+ "description": "The mutated real worksheet of the second fuzz finding with its bad bytes: they come before the wrong end tag.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

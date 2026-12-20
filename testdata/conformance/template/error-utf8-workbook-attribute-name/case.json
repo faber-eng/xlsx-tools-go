@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-workbook-attribute-name",
+ "description": "The attribute name sheetId in workbook.xml has bytes that are not UTF-8.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

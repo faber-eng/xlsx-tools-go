@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-element-double-colon",
+ "description": "An element name with a double colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

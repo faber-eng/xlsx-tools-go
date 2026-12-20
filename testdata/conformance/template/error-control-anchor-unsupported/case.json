@@ -1,0 +1,12 @@
+{
+ "name": "error-control-anchor-unsupported",
+ "description": "A form control with an xdr:row in its anchor on the area sheet.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}

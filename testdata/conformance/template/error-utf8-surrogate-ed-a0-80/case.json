@@ -1,0 +1,7 @@
+{
+ "name": "error-utf8-surrogate-ed-a0-80",
+ "description": "An encoded surrogate ED A0 80 in a text node.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

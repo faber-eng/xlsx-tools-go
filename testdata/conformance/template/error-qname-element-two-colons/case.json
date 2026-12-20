@@ -1,0 +1,7 @@
+{
+ "name": "error-qname-element-two-colons",
+ "description": "An element name with two colons.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

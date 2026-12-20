@@ -1,0 +1,7 @@
+{
+ "name": "error-unbound-prefix-closed-sibling",
+ "description": "The binding is on a sibling that is closed.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

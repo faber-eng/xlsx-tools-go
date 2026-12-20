@@ -1,0 +1,7 @@
+{
+ "name": "error-unbound-prefix-root-no-binding",
+ "description": "The worksheet root has a prefix and no binding at all.",
+ "open": {},
+ "values": {},
+ "writes": []
+}
