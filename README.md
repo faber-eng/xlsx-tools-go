@@ -112,7 +112,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
-| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. Flat memory. | [Fill a template](#fill-a-template) |
+| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU: 0.45 s, peak memory 10 MB. | [Fill a template](#fill-a-template) |
 | Objects | `WriteObjects`, `WriteObjectSeq` | `ReadObjects` | The keys come from the header row. | [Write objects](#write-objects) |
 | Rows without HTML | `WriteRows`, `WriteSeq` | `ReadRows` | `WriteSeq` takes an `iter.Seq[Row]`. | [Write rows without HTML](#write-rows-without-html) |
 | Outputs | A file (`CreateFile`), any `io.Writer`, a `*io.PipeWriter` with `CloseWithError` | | | [Write a large table](#write-a-large-table) |
@@ -2212,6 +2212,28 @@ These numbers are for 1,000,000 rows at 1 CPU.
 | With 4 charts | 3.87 s | 3.88 s | 14 MB |
 
 A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB. See `bench/images` and `bench/charts`.
+
+### Fill a template
+
+This run is separate from the runs above. The versions are xlsx-tools-go v0.18.0 and excelize v2.11.1 (range mode). The setup is the same: 1 CPU, a 2 GB memory limit, no swap, the median of 5 runs. The program fills a template with a table, a chart and a totals row below the data. "Time" is the fill time that the program reports. It does not include the start of the process. The numbers in brackets are the fastest and the slowest of the 5 runs.
+
+| Rows | Library | Time | CPU | Peak memory |
+|---|---|---|---|---|
+| 10,000 | **xlsx-tools-go, `WriteValues`** | **0.04 s (0.04-0.27)** | **0.05 s** | **9 MB** |
+| 10,000 | **xlsx-tools-go, `WriteObjects`** | **0.06 s (0.05-0.19)** | **0.07 s** | **9 MB** |
+| 10,000 | excelize (range mode) | 0.36 s (0.32-1.09) | 0.37 s | 64 MB |
+| 100,000 | **xlsx-tools-go, `WriteValues`** | **0.45 s (0.42-0.68)** | **0.45 s** | **10 MB** |
+| 100,000 | **xlsx-tools-go, `WriteObjects`** | **0.56 s (0.45-1.23)** | **0.56 s** | **10 MB** |
+| 100,000 | excelize (range mode) | 3.59 s (3.37-5.91) | 3.65 s | 537 MB |
+| 1,000,000 | **xlsx-tools-go, `WriteValues`** | **5.18 s (4.23-7.34)** | **5.08 s** | **11 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteObjects`** | **6.76 s (5.26-7.35)** | **6.51 s** | **10 MB** |
+| 1,000,000 | excelize (range mode) | - | - | Out of memory at 2 GB |
+
+At 100,000 rows, `WriteValues` fills the template in 0.45 s of CPU time with 10 MB peak memory on 1 CPU. `WriteObjects` takes 0.56 s. Peak memory stays between 8 MB and 11 MB from 1,000 to 1,000,000 rows. excelize v2.11.1 (range mode) takes 3.59 s and 537 MB at 100,000 rows. At 1,000,000 rows it is out of memory at 2 GB.
+
+The npm 0.28.3 reader checked the output files of the first run. The xlsx-tools-go files keep the values, the row formulas, the totals range, the styles, the date format, the table range and the chart series. In the excelize files, the chart series stays at `Data!$C$2:$C$2`.
+
+Some runs were slower than the others, also in CPU time, and other programs on the host used almost no CPU at that time. The cause is not known. Use the medians.
 
 ### How memory stays flat
 
