@@ -1,0 +1,6 @@
+{
+ "stage": "write",
+ "class": "TemplateError",
+ "code": "BAD_AREA",
+ "message": "The template has 2 areas (sales, costs). Fix: use writer.area(name).writeRows(...), writeObjects or writeChunk."
+}

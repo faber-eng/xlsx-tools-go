@@ -681,3 +681,37 @@ func TestRawCopyAcceptsAValidNonASCIIName(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTheZipEntryKeyOfABadNameEqualsTheKeyOfNpm(t *testing.T) {
+	if got := zipEntryKey("a\xe2\x82"); got != "a\uFFFD" {
+		t.Fatalf("got %q", got)
+	}
+	if got := zipEntryKey("A\xff\xfeB"); got != "a\uFFFD\uFFFDb" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestABadNameAndItsReplacementNameAreOneDuplicate(t *testing.T) {
+	archive := openRawZip(t, buildRawZip([]rawSpec{{name: "a\xe2\x82"}, {name: "A\uFFFD"}}, false))
+	if !archive.hasDuplicate {
+		t.Fatal("no duplicate found")
+	}
+}
+
+func TestTheNotValidUTF8MessageCutsTheNameToEightyUnits(t *testing.T) {
+	var failure *ReadError
+	check := func(name, shown string) {
+		t.Helper()
+		if !errors.As(refuseUnsafeZipName(name), &failure) {
+			t.Fatal("no error")
+		}
+		want := "The zip entry name \"" + shown + "\" is not valid UTF-8. Save the file again in Excel."
+		if failure.Message != want {
+			t.Fatalf("got %s", failure.Message)
+		}
+	}
+	check(strings.Repeat("a", 79)+"\U0001F600tail\xff", strings.Repeat("a", 79)+"\\ud83d")
+	check(strings.Repeat("b", 100)+"\xff", strings.Repeat("b", 80))
+	check(strings.Repeat("\U0001F600", 41)+"\xff", strings.Repeat("\U0001F600", 40))
+	check("short\xff", "short\uFFFD")
+}

@@ -1,0 +1,42 @@
+{
+ "areas": [
+  {
+   "name": "default",
+   "sheet": "Data",
+   "row": 5,
+   "firstColumn": 1,
+   "lastColumn": 5,
+   "keys": [
+    "date",
+    "item",
+    "qty"
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "key": "customer",
+   "area": null,
+   "sheet": "Data",
+   "cell": "C2"
+  },
+  {
+   "key": "date",
+   "area": null,
+   "sheet": "Data",
+   "cell": "A5"
+  },
+  {
+   "key": "item",
+   "area": null,
+   "sheet": "Data",
+   "cell": "B5"
+  },
+  {
+   "key": "qty",
+   "area": null,
+   "sheet": "Data",
+   "cell": "C5"
+  }
+ ]
+}

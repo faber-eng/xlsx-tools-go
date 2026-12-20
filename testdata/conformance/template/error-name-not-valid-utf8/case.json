@@ -1,0 +1,7 @@
+{
+ "name": "error-name-not-valid-utf8",
+ "description": "A zip entry name that is not valid UTF-8.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

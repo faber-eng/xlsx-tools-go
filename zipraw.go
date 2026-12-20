@@ -66,6 +66,29 @@ func replaceBadUTF8(name string) string {
 	return string(repaired)
 }
 
+const shownNameUnits = 80
+
+func jsonQuoteCutName(name string) string {
+	name = replaceBadUTF8(name)
+	units := 0
+	for index, character := range name {
+		width := 1
+		if character > 0xFFFF {
+			width = 2
+		}
+		if units+width > shownNameUnits {
+			quoted := jsonQuoteName(name[:index])
+			if units < shownNameUnits {
+				high := 0xD800 + ((character - 0x10000) >> 10)
+				quoted = quoted[:len(quoted)-1] + fmt.Sprintf("\\u%04x", high) + "\""
+			}
+			return quoted
+		}
+		units += width
+	}
+	return jsonQuoteName(name)
+}
+
 func jsonQuoteName(name string) string {
 	if !utf8.ValidString(name) {
 		name = replaceBadUTF8(name)
@@ -101,7 +124,7 @@ func jsonQuoteName(name string) string {
 
 func refuseUnsafeZipName(name string) error {
 	if !utf8.ValidString(name) {
-		return readError(CodeBadZip, fmt.Sprintf("The zip entry name %s is not valid UTF-8. Save the file again in Excel.", jsonQuoteName(name)))
+		return readError(CodeBadZip, fmt.Sprintf("The zip entry name %s is not valid UTF-8. Save the file again in Excel.", jsonQuoteCutName(name)))
 	}
 	length := len(name)
 	segmentStart := 0

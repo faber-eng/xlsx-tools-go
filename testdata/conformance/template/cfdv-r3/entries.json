@@ -1,0 +1,82 @@
+[
+ {
+  "name": "_rels/.rels",
+  "method": 8,
+  "crc32": 590370229,
+  "compressedSize": 244,
+  "size": 588,
+  "compressedSha256": "3e4f9cfb1e1af1f288d732cc14042a178543412934e2473256842dbde2ed6777"
+ },
+ {
+  "name": "xl/theme/theme1.xml",
+  "method": 8,
+  "crc32": 3188725697,
+  "compressedSize": 1870,
+  "size": 8390,
+  "compressedSha256": "a43872e1502ed0da58775819d0e50ec0433d001c72dd3e65c2acbe1879ac5eff"
+ },
+ {
+  "name": "xl/sharedStrings.xml",
+  "method": 8,
+  "crc32": 721591855,
+  "compressedSize": 249,
+  "size": 524,
+  "compressedSha256": "590df73de82e5d50cd0498b6b1d7df5b10691d9070734115f46c0e3baa7bbe8a"
+ },
+ {
+  "name": "docProps/core.xml",
+  "method": 8,
+  "crc32": 3148594509,
+  "compressedSize": 331,
+  "size": 627,
+  "compressedSha256": "22d1ff44029f2a4fe9804e751facfed072dbd13c137a409d8857c027d1b176d0"
+ },
+ {
+  "name": "docProps/app.xml",
+  "method": 8,
+  "crc32": 2140590198,
+  "compressedSize": 395,
+  "size": 789,
+  "compressedSha256": "cf4d94a5aaeca057f50f257b885c58e91155919345d4193e0ab5db35e4ebaacb"
+ },
+ {
+  "name": "xl/worksheets/sheet1.xml",
+  "method": 8,
+  "crc32": 3068120211,
+  "compressedSize": 1138,
+  "size": 3030,
+  "compressedSha256": "8a2db626d75ccdc6b35bdbc2ec49a93de58705c94c46797ec01298ffa4b89e49"
+ },
+ {
+  "name": "[Content_Types].xml",
+  "method": 8,
+  "crc32": 1755180642,
+  "compressedSize": 341,
+  "size": 1168,
+  "compressedSha256": "3d9d31ea6df9044ce02a03d7d9fb5da87c74f68a278a1b5de27cd1c16ddc491b"
+ },
+ {
+  "name": "xl/_rels/workbook.xml.rels",
+  "method": 8,
+  "crc32": 2543074945,
+  "compressedSize": 241,
+  "size": 698,
+  "compressedSha256": "955cf36ffd2b1b34f3a5188d475e7802a6fa4a3b49bab701fb606da4702274e9"
+ },
+ {
+  "name": "xl/workbook.xml",
+  "method": 8,
+  "crc32": 2939257939,
+  "compressedSize": 773,
+  "size": 1786,
+  "compressedSha256": "2d1c7496f34d6598fd3abbabb94bd6edb42120c68c66cb6d6da1e0a1796294b2"
+ },
+ {
+  "name": "xl/styles.xml",
+  "method": 8,
+  "crc32": 4057379377,
+  "compressedSize": 841,
+  "size": 2381,
+  "compressedSha256": "14d7a44aeee3398295ffb61f9443a5bbd825078564a043bb4016cd20a2e3dbcb"
+ }
+]

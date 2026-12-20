@@ -1,0 +1,36 @@
+{
+ "name": "full-r3",
+ "description": "A template with a table, a chart, merges, validations, names and a second sheet. Single values. 3 rows.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {
+  "customer": "PT Maju"
+ },
+ "writes": [
+  {
+   "area": null,
+   "count": 3,
+   "objects": [
+    {
+     "date": 45001,
+     "item": "item-1",
+     "qty": 1
+    },
+    {
+     "date": 45002,
+     "item": "item-2",
+     "qty": 2
+    },
+    {
+     "date": 45003,
+     "item": "item-3",
+     "qty": 3
+    }
+   ]
+  }
+ ]
+}

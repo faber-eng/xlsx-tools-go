@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="14" uniqueCount="14"><si><t>Sales report</t></si><si><t>Grand total</t></si><si><t>{{customer}}</t></si><si><t>Date</t></si><si><t>Item</t></si><si><t>Qty</t></si><si><t>Price</t></si><si><t>Amount</t></si><si><t>{{date}}</t></si><si><t>{{item}}</t></si><si><t>{{qty}}</t></si><si><t>{{price}}</t></si><si><t>Total</t></si><si><t>Average</t></si></sst>

@@ -1,0 +1,7 @@
+{
+ "name": "error-no-area",
+ "description": "A sheet without a key cell.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

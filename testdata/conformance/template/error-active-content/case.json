@@ -1,0 +1,12 @@
+{
+ "name": "error-active-content",
+ "description": "A chart with an external link.",
+ "open": {
+  "area": {
+   "sheet": "Data",
+   "cell": "A5"
+  }
+ },
+ "values": {},
+ "writes": []
+}
