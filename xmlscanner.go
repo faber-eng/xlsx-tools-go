@@ -63,22 +63,23 @@ type xmlHandler interface {
 
 type xmlScanner struct {
 	strictXMLState
-	strict     bool
-	handler    xmlHandler
-	part       string
-	depth      int
-	attributes xmlAttributes
-	scratch    []byte
-	raw        func(destination, source []byte) []byte
-	rawBuffer  []byte
-	origin     int64
-	start      int64
-	finish     int64
-	skipName   []byte
-	skipDepth  int
-	sizeHint   int
-	minFill    int
-	chars      xmlCharChecker
+	strict        bool
+	handler       xmlHandler
+	part          string
+	depth         int
+	attributes    xmlAttributes
+	scratch       []byte
+	raw           func(destination, source []byte) []byte
+	rawBuffer     []byte
+	origin        int64
+	start         int64
+	finish        int64
+	skipName      []byte
+	skipDepth     int
+	sizeHint      int
+	minFill       int
+	chars         xmlCharChecker
+	documentStart int64
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -100,6 +101,10 @@ func (s *xmlScanner) skipToClose(name string) {
 
 func (s *xmlScanner) tooDeep() error {
 	return readError(CodeLimit, fmt.Sprintf("%s has elements nested more than %d levels deep.", s.part, maxXMLDepth))
+}
+
+func isByteOrderMarkPrefix(head []byte) bool {
+	return bytes.HasPrefix([]byte{0xef, 0xbb, 0xbf}, head)
 }
 
 func isXMLSpace(code byte) bool {
@@ -136,7 +141,7 @@ func (s *xmlScanner) scan(source io.Reader) error {
 	for {
 		fresh := 0
 		atEnd := false
-		for !atEnd && fresh < minFill {
+		for !atEnd && (fresh < minFill || (!checkedMark && filled < 3 && isByteOrderMarkPrefix(buffer[:filled]))) {
 			if filled == len(buffer) {
 				larger := make([]byte, len(buffer)*2)
 				copy(larger, buffer[:filled])
@@ -178,6 +183,7 @@ func (s *xmlScanner) scan(source io.Reader) error {
 			if filled >= 3 && buffer[0] == 0xef && buffer[1] == 0xbb && buffer[2] == 0xbf {
 				start = 3
 			}
+			s.documentStart = s.origin + int64(start)
 		}
 		position, processErr := s.process(buffer[:limit], min(start, limit))
 		if processErr != nil {
@@ -230,8 +236,13 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 			if next < 0 {
 				break
 			}
-			if s.strict && s.depth == 0 {
-				if err := s.checkOutsideRoot(buffer[position : position+next]); err != nil {
+			if s.strict {
+				if s.depth == 0 {
+					if err := s.checkOutsideRoot(buffer[position : position+next]); err != nil {
+						return position, err
+					}
+				}
+				if err := s.checkUntil(buffer[position:position+next], "]]>", "text has the characters ]]>"); err != nil {
 					return position, err
 				}
 			}
@@ -398,6 +409,11 @@ func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
 		if end < 0 {
 			return -1, nil
 		}
+		if s.strict {
+			if err := s.checkInstruction(buffer, position, position+2+end); err != nil {
+				return -1, err
+			}
+		}
 		return position + 2 + end + 2, nil
 	case '!':
 		return s.scanDeclaration(buffer, position)
@@ -414,6 +430,11 @@ func (s *xmlScanner) scanDeclaration(buffer []byte, position int) (int, error) {
 		end := bytes.Index(rest[4:], []byte("-->"))
 		if end < 0 {
 			return -1, nil
+		}
+		if s.strict {
+			if hyphens := bytes.Index(rest[4:], []byte("--")); hyphens >= 0 && hyphens < end {
+				return -1, s.fail("a comment has two hyphens together")
+			}
 		}
 		return position + 4 + end + 3, nil
 	}
@@ -483,6 +504,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 				if err := s.checkPrefixesBound(qualified); err != nil {
 					return -1, err
 				}
+				if err := s.checkExpandedNames(); err != nil {
+					return -1, err
+				}
 			}
 			s.finish = s.origin + int64(index) + 1
 			return index + 1, s.handler.open(name, attributes)
@@ -504,6 +528,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 					return -1, err
 				}
 				if err := s.checkPrefixesBound(qualified); err != nil {
+					return -1, err
+				}
+				if err := s.checkExpandedNames(); err != nil {
 					return -1, err
 				}
 			}
@@ -558,15 +585,25 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 		}
 		closing += index + 1
 		if s.strict {
+			rawValue := buffer[index+1 : closing]
 			if err := s.checkAttributeTwice(attributeName); err != nil {
 				return -1, err
 			}
+			if err := s.checkUntil(rawValue, "<", "an attribute value has the character <"); err != nil {
+				return -1, err
+			}
+			if closing+1 >= length {
+				return -1, nil
+			}
+			if after := buffer[closing+1]; after != '>' && after != '/' && !isXMLSpace(after) {
+				return -1, s.fail("attributes are not separated by white space")
+			}
 			if isNamespaceDeclaration(attributeName) {
-				if err := s.declare(attributeName, buffer[index+1:closing]); err != nil {
+				if err := s.declare(attributeName, rawValue); err != nil {
 					return -1, err
 				}
 			} else if colon := bytes.IndexByte(attributeName, ':'); colon > 0 {
-				s.attrPrefixes = append(s.attrPrefixes, attributeName[:colon])
+				s.attrNames = append(s.attrNames, attributeName)
 			}
 		}
 		if !bytes.HasPrefix(attributeName, []byte("xmlns")) {
@@ -635,6 +672,9 @@ func (s *xmlScanner) appendDecoded(destination, text []byte) ([]byte, error) {
 		ampersand := last + offset
 		semicolon := bytes.IndexByte(text[ampersand:], ';')
 		if semicolon < 0 || semicolon > 10 {
+			if s.strict {
+				return destination, s.fail(invalidReferenceMessage)
+			}
 			return destination, s.fail("a character reference is not complete")
 		}
 		semicolon += ampersand
@@ -653,6 +693,9 @@ func (s *xmlScanner) appendDecoded(destination, text []byte) ([]byte, error) {
 			destination = append(destination, '\'')
 		default:
 			codePoint, ok := numericReference(reference)
+			if s.strict && (!ok || !isXMLChar(codePoint)) {
+				return destination, s.fail(invalidReferenceMessage)
+			}
 			switch {
 			case !ok:
 				return destination, s.refuse(reference)

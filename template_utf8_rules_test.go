@@ -252,11 +252,16 @@ func TestTemplateSheetEncodings(t *testing.T) {
 	for label, text := range map[string]string{"UTF-16 LE": utf16(false), "UTF-16 BE": utf16(true), "ISO-8859-1 with E9": latin} {
 		t.Run(label, func(t *testing.T) {
 			_, err := tplOpen(t, singleSheetPackage(t, text), TemplateOptions{})
+			if label == "ISO-8859-1 with E9" {
+				expectBadXML(t, err, malformedPart+" is not valid XML: the XML declaration names an encoding that is not UTF-8")
+				return
+			}
 			expectBadXML(t, err, malformedPart+utf8Tail)
 		})
 	}
 	ascii := `<?xml version="1.0" encoding="ISO-8859-1"?><worksheet xmlns="` + tplMainNS + `"><sheetData>` + rows
-	fillAndReadBack(t, singleSheetPackage(t, ascii))
+	_, err := tplOpen(t, singleSheetPackage(t, ascii), TemplateOptions{})
+	expectBadXML(t, err, malformedPart+" is not valid XML: the XML declaration names an encoding that is not UTF-8")
 	fillAndReadBack(t, singleSheetPackage(t, "\xef\xbb\xbf"+body))
 	later := sheetOpenText + `<row r="1">` + tplInline("A1", "{{m}}") + tplInline("B1", "a\ufeffb") + `</row></sheetData></worksheet>`
 	fillAndReadBack(t, singleSheetPackage(t, later))

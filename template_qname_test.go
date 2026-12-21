@@ -239,5 +239,5 @@ func TestSavedQNameFuzzFailureGivesTheNameText(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = OpenTemplateReader(bytes.NewReader(data), int64(len(data)), TemplateOptions{})
-	expectBadXML(t, err, "xl/workbook.xml"+nameTail)
+	expectBadXML(t, err, "xl/workbook.xml is not valid XML: the XML declaration is not at the start of the part")
 }
