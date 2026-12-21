@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-an-encoding-name-with-a-space",
+ "description": "The strict scan refuses this XML declaration: an encoding name with a space.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

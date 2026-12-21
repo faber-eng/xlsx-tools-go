@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-a-comment-with-a-single-hyphen",
+ "description": "The strict scan accepts a comment with a single hyphen.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

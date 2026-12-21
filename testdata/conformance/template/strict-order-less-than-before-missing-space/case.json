@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-less-than-before-missing-space",
+ "description": "The first problem in byte order wins: less-than-before-missing-space.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-an-unknown-named-reference-in-text",
+ "description": "The strict scan refuses an unknown named reference in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

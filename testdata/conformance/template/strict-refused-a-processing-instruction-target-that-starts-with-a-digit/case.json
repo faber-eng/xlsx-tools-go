@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-processing-instruction-target-that-starts-with-a-digit",
+ "description": "The strict scan refuses a processing instruction target that starts with a digit.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-encoding-windows-1252-in-single-quotes",
+ "description": "The strict scan refuses this XML declaration: encoding windows-1252 in single quotes.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-processing-instruction-target-with-a-bad-character",
+ "description": "The strict scan refuses a processing instruction target with a bad character.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

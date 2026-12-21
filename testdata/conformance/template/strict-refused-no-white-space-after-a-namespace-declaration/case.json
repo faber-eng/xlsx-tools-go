@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-no-white-space-after-a-namespace-declaration",
+ "description": "The strict scan refuses no white space after a namespace declaration.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-after-the-colon-of-an-element-name",
+ "description": "The strict scan refuses $ after the colon of an element name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

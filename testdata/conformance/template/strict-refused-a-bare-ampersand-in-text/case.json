@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-bare-ampersand-in-text",
+ "description": "The strict scan refuses a bare ampersand in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

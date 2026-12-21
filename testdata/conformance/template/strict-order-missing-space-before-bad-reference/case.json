@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-missing-space-before-bad-reference",
+ "description": "The first problem in byte order wins: missing-space-before-bad-reference.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

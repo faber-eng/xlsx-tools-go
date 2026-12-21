@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-a-declaration-with-no-version",
+ "description": "The strict scan refuses this XML declaration: a declaration with no version.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

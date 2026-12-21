@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-long-reference-attribute",
+ "description": "The first problem in byte order wins: long-reference-attribute.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

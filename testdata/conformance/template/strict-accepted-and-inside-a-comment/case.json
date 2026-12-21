@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-and-inside-a-comment",
+ "description": "The strict scan accepts & and < inside a comment.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

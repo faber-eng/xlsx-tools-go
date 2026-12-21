@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-white-space-before-the-declaration",
+ "description": "The strict scan refuses this XML declaration: white space before the declaration.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

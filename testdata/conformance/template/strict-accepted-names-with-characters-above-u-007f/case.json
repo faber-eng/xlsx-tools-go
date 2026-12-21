@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-names-with-characters-above-u-007f",
+ "description": "The strict scan accepts names with characters above U+007F.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

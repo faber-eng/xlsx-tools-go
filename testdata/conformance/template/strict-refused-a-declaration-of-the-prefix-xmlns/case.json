@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-declaration-of-the-prefix-xmlns",
+ "description": "The strict scan refuses a declaration of the prefix xmlns.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

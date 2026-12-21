@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-the-default-namespace-bound-to-the-xml-namespace",
+ "description": "The strict scan refuses the default namespace bound to the XML namespace.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-no-white-space-between-attributes",
+ "description": "The strict scan refuses no white space between attributes.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

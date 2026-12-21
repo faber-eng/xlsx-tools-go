@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-two-attributes-with-the-same-expanded-name",
+ "description": "The strict scan refuses two attributes with the same expanded name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

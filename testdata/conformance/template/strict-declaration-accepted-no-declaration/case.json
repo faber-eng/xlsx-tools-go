@@ -1,0 +1,17 @@
+{
+ "name": "strict-declaration-accepted-no-declaration",
+ "description": "The strict scan accepts this XML declaration: no declaration.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

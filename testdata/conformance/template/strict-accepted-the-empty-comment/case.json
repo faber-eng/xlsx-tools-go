@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-empty-comment",
+ "description": "The strict scan accepts the empty comment.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

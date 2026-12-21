@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-processing-instruction-target-xml-in-upper-case",
+ "description": "The strict scan refuses a processing instruction target XML in upper case.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

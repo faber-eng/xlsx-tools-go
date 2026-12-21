@@ -1,0 +1,17 @@
+{
+ "name": "strict-declaration-accepted-version-1-1",
+ "description": "The strict scan accepts this XML declaration: version 1.1.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

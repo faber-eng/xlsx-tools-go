@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-a-prefix-bound-again-in-a-child",
+ "description": "The strict scan accepts a prefix bound again in a child.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

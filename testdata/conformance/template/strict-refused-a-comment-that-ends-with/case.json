@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-comment-that-ends-with",
+ "description": "The strict scan refuses a comment that ends with --->.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

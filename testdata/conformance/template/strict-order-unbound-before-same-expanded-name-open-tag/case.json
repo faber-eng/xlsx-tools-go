@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-unbound-before-same-expanded-name-open-tag",
+ "description": "The first problem in byte order wins: unbound-before-same-expanded-name-open-tag.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

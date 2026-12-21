@@ -74,6 +74,10 @@ const goodFile = buildXlsx(simpleSheet)
 const trailingSheet = '<?xml version="1.0"?><worksheet xmlns="' + MAIN + '"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>' + '<!-- ' + 'y'.repeat(200000) + ' --></worksheet>'
 
 const bigSheet = sheetXml(Array.from({ length: 300 }, (unused, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${index}</v></c></row>`).join(''))
+const damageFiller = Array.from({ length: 8000 }, (unused, index) => `<row r="${index + 3}"><c r="A${index + 3}"><v>${index}</v></c></row>`).join('')
+const damageBadRowSheet = sheetXml('<row r="1"><c r="A1"><v>1</v></c></row><row r="99999999"><c r="A2"><v>1</v></c></row>' + damageFiller)
+const damageBadRowFile = buildXlsx(damageBadRowSheet)
+const damageBadCrc = patchCentralEntry(damageBadRowFile, 'xl/worksheets/sheet1.xml', 16, 4, 0x12345678)
 const budgetLimitHeader = patchCentralEntry(buildXlsx(simpleSheet), 'xl/worksheets/sheet1.xml', 24, 4, 50000000)
 
 const rawBytes = text => Buffer.from(text, 'latin1')
@@ -116,6 +120,10 @@ const badFiles = {
     'bad-budget-zero': { bytes: goodFile, options: { maxUncompressedBytes: 0 } },
     'bad-budget-sheet-above-rest': { bytes: buildXlsx(bigSheet), options: { maxUncompressedBytes: 2000 } },
     'bad-budget-declared-size': { bytes: budgetLimitHeader, options: { maxUncompressedBytes: 1000000 } },
+    'bad-damage-bad-row-good-crc': { bytes: damageBadRowFile },
+    'bad-damage-bad-row-bad-crc': { bytes: damageBadCrc },
+    'bad-damage-bad-crc-only': { bytes: patchCentralEntry(buildXlsx(sheetXml('<row r="1"><c r="A1"><v>1</v></c></row>' + damageFiller)), 'xl/worksheets/sheet1.xml', 16, 4, 0x12345678) },
+    'bad-damage-bad-row-bad-crc-small-size': { bytes: patchCentralEntry(damageBadCrc, 'xl/worksheets/sheet1.xml', 24, 4, 196608) },
     'bad-crc-after-sheet-data': { bytes: patchCentralEntry(buildXlsx(trailingSheet), 'xl/worksheets/sheet1.xml', 16, 4, 0x12345678) },
 }
 

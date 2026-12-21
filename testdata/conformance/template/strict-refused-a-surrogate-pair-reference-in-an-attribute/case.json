@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-surrogate-pair-reference-in-an-attribute",
+ "description": "The strict scan refuses a surrogate pair reference in an attribute.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

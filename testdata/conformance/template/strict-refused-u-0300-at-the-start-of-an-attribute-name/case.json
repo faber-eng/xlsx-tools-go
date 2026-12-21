@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-u-0300-at-the-start-of-an-attribute-name",
+ "description": "The strict scan refuses U+0300 at the start of an attribute name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-the-prefix-xml-bound-to-another-uri",
+ "description": "The strict scan refuses the prefix xml bound to another URI.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

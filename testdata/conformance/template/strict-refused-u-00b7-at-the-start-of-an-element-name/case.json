@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-u-00b7-at-the-start-of-an-element-name",
+ "description": "The strict scan refuses U+00B7 at the start of an element name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_XML",
+ "message": "xl/worksheets/sheet1.xml is not valid XML: an attribute value has the character <"
+}

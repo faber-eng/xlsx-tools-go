@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-bad-reference-before-less-than",
+ "description": "The first problem in byte order wins: bad-reference-before-less-than.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

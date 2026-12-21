@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-xml-lang-and-a-prefix-bound-to-the-xml-namespace-through-another-name",
+ "description": "The strict scan refuses xml:lang and a prefix bound to the XML namespace through another name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,6 @@
+{
+ "stage": "open",
+ "class": "XlsxReadError",
+ "code": "BAD_ZIP",
+ "message": "The zip entry xl/worksheets/sheet1.xml is damaged. Its CRC-32 check failed."
+}

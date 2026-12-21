@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-bad-reference-in-same-expanded-name",
+ "description": "The first problem in byte order wins: bad-reference-in-same-expanded-name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-two-prefixes-with-different-uris-and-the-same-local-name",
+ "description": "The strict scan accepts two prefixes with different URIs and the same local name.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

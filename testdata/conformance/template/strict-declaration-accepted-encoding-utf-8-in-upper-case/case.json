@@ -1,0 +1,17 @@
+{
+ "name": "strict-declaration-accepted-encoding-utf-8-in-upper-case",
+ "description": "The strict scan accepts this XML declaration: encoding UTF-8 in upper case.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

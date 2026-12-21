@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-bad-reference-in-a-namespace-declaration",
+ "description": "The strict scan refuses a bad reference in a namespace declaration.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

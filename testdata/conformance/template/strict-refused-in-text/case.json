@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-in-text",
+ "description": "The strict scan refuses ]]> in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,17 @@
+{
+ "name": "strict-declaration-accepted-a-byte-order-mark-before-the-declaration",
+ "description": "The strict scan accepts this XML declaration: a byte order mark before the declaration.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

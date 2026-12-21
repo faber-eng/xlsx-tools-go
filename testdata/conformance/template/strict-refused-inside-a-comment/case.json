@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-inside-a-comment",
+ "description": "The strict scan refuses -- inside a comment.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

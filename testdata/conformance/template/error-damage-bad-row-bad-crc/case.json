@@ -1,0 +1,7 @@
+{
+ "name": "error-damage-bad-row-bad-crc",
+ "description": "A bad row in an entry with a bad CRC-32 gives BAD_ZIP.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

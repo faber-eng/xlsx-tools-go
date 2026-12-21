@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-encoding-utf-16",
+ "description": "The strict scan refuses this XML declaration: encoding UTF-16.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

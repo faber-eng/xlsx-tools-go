@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-inside-cdata",
+ "description": "The strict scan accepts & inside CDATA.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

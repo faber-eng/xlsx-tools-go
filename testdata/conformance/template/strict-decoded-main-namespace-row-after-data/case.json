@@ -1,0 +1,7 @@
+{
+ "name": "strict-decoded-main-namespace-row-after-data",
+ "description": "A row after the sheet data, with the main namespace declared with a reference.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

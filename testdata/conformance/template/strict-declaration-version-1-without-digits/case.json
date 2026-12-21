@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-version-1-without-digits",
+ "description": "The strict scan refuses this XML declaration: version 1. without digits.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

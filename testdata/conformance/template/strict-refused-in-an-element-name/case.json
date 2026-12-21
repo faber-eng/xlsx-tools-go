@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-in-an-element-name",
+ "description": "The strict scan refuses $ in an element name.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

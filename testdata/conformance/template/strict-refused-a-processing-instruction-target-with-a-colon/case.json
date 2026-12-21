@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-processing-instruction-target-with-a-colon",
+ "description": "The strict scan refuses a processing instruction target with a colon.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

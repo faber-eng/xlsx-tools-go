@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-five-named-references",
+ "description": "The strict scan accepts the five named references.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}
