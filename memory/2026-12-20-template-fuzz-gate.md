@@ -13,7 +13,7 @@
   - The dump folder has a new file.
 - Each run reports the number of worker process IDs (`pid`) in the tally. A run with fewer workers than expected does not count.
 - Each fill output goes through `strictOutputProblem` (`encoding/xml` with `Strict` on) beside the read-back check. The check covers each XML part that the output changed. It needs one root, no text outside the root, and no attribute twice.
-- The check does not cover problems of single characters. Examples: a bad reference, a `<` in an attribute value and a bad XML declaration. The scanner accepts these as the npm package does. `scrubCharacters` replaces them before the check.
+- Since 0.18.2, the strict scan refuses a bad reference, a `<` in an attribute value and a bad XML declaration. `strictRulesProblem` checks these in the output. The harness does not use `scrubCharacters` now. See `2026-12-22-strict-template-xml.md`.
 - The gate found on 2026-12-21 that the open accepted bytes that are not UTF-8 and characters that XML does not allow. The fill copied them. The strict scan now refuses both (`xmlchars.go`). The harness does not scrub these bytes and characters any more, and `strictOutputProblem` checks each output part for them.
 - `TestTemplateSavedFuzzFailures` reads the packages in `testdata/template-fuzz`. A name that starts with `badxml-` must give `CodeBadXML` at open.
 - In the 0.18.0 gate run, `FuzzTemplateOpen` got only about 0.02% of its inputs past the zip layer. That is 1,618 of at least 9,371,500 inputs.
