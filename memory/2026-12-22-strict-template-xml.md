@@ -1,6 +1,6 @@
 # Strict template XML and damaged entries
 
-**Date:** 2026-12-22 · **Version:** 0.18.2 · **npm:** 0.28.7 (`memory/2026-12-22-strict-template-xml.md` of the npm package)
+**Date:** 2026-12-21 · **Version:** 0.18.2 · **npm:** 0.28.7 (`memory/2026-12-22-strict-template-xml.md` of the npm package)
 
 **Context:** The strict scan of the template open accepted XML that a namespace-aware XML 1.0 parser refuses. The fill then copied it into the output. A damaged zip entry with a content error also gave the content error, not `CodeBadZip`.
 
