@@ -19,4 +19,5 @@
 - In the 0.18.0 gate run, `FuzzTemplateOpen` got only about 0.02% of its inputs past the zip layer. That is 1,618 of at least 9,371,500 inputs.
 - A mutator that knows the structure of a template is an item for 1.0. It must keep the zip valid and change the XML inside the parts.
 - Keep the fuzz corpus of the bench box between runs.
+- In the 0.18.1 gate run of 2026-12-21, `FuzzTemplateOpen` got 35.0% of its inputs past the zip layer: 1,578,479 of at least 4,511,000. The run started with the corpus of the earlier runs. The other cause of the change is not known.
 - The smoke run of 2026-12-21 found the attribute `r:id:` (two colons are not a name). The strict scanner now needs at most one colon, not at an end, and a name-start character after the colon. It also needs a binding for each prefix (`xml` always has one). `strictOutputProblem` checks both.
