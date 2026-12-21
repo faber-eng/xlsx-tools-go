@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.18.2 (2026-12-22)
+
+This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.7 for templates. The conformance tests still use the npm package 0.28.6. They will use 0.28.7 after npm publishes it.
+
+### Fixed
+
+- A template part with XML that a strict parser refuses opened, and the fill copied it into a file that Excel cannot open. Now the open gives a `*ReadError` with the code `CodeBadXML` and a message that names the part and the problem. These parts fail:
+  - a reference that is not `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` or the number of a character that XML allows (`&#1;`, `&#xD83D;&#xDE00;`, `&nbsp;` and a bare `&` fail): `a reference is not valid`.
+  - a `<` in an attribute value: `an attribute value has the character <`.
+  - the characters `]]>` in text: `text has the characters ]]>`.
+  - two hyphens together in a comment, also `--->` at the end: `a comment has two hyphens together`.
+  - a processing instruction with a name that is not valid, such as `<?1a?>` or `<?XML?>`: `a processing instruction has a name that is not valid`.
+  - an XML declaration that is not at the start of the part, that is not valid, or that names an encoding that is not UTF-8.
+  - a namespace declaration that binds a prefix to an empty name, declares the prefix `xmlns`, or uses the names of the `xml` and `xmlns` namespaces: `a namespace declaration is not valid`.
+  - two attributes with the same namespace and the same local name: `an element has the same attribute twice`.
+  - no white space between two attributes: `attributes are not separated by white space`.
+  - a name with a character that is not a name character of XML 1.0 Fifth Edition, such as `a$b` or `a×b`.
+- A part that declares the encoding ISO-8859-1 with only ASCII text opened. Now it fails with `the XML declaration names an encoding that is not UTF-8`.
+- A zip entry with a bad CRC-32 and also a problem in its data gave the error of the data. An example is `CodeBadValue` for a bad row number. Now a damaged entry gives `CodeBadZip`, whatever else is wrong in its data. After an error in the data, the library reads the rest of the entry to check it. This applies to the template open and to the readers. A size limit during this read keeps the error of the data. When the caller stops, or you close the workbook, the library does not read the rest.
+- The first problem in the file wins. The check of the prefixes and the check of two attributes with the same namespace run at the end of a start tag. The readers do not change.
+- A byte order mark that came in two reads was not removed when the first read gave fewer than 3 bytes. The scanner now waits for 3 bytes.
+- The library decodes the references of a namespace name before it compares the name. This applies to the main namespace too.
+
 ## 0.18.1 (2026-12-21)
 
 This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.6 for templates. The conformance tests use this npm version.
