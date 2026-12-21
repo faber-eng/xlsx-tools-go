@@ -112,7 +112,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
-| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.45 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
+| Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.52 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
 | Objects | `WriteObjects`, `WriteObjectSeq` | `ReadObjects` | The keys come from the header row. | [Write objects](#write-objects) |
 | Rows without HTML | `WriteRows`, `WriteSeq` | `ReadRows` | `WriteSeq` takes an `iter.Seq[Row]`. | [Write rows without HTML](#write-rows-without-html) |
 | Outputs | A file (`CreateFile`), any `io.Writer`, a `*io.PipeWriter` with `CloseWithError` | | | [Write a large table](#write-a-large-table) |
@@ -208,7 +208,7 @@ xlsx-tools convert orders.xlsx orders.csv
 
 ## Examples
 
-The [`examples`](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples) folder has 9 programs that you can run. They use the same data as the examples of the npm package. Each example reads rows in pages, as from a database.
+The [`examples`](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples) folder has 26 programs that you can run. They use the same data as the examples of the npm package. Each example reads rows in pages, as from a database.
 
 ```sh
 go run ./examples/01-flat-table
@@ -225,6 +225,23 @@ go run ./examples/01-flat-table
 | [07-numbers-and-dates](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/07-numbers-and-dates) | Number, date and true/false columns with Excel formats. |
 | [08-images](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/08-images) | Pictures in cells and a logo on the sheet. |
 | [09-charts](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/09-charts) | Column, line and pie charts, also on a summary sheet. |
+| [10-merged-header-and-groups](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/10-merged-header-and-groups) | A title row, a header with two levels and groups of order lines. |
+| [11-sales-charts](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/11-sales-charts) | A column chart and a pie chart on a summary sheet. |
+| [12-product-catalog-pictures](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/12-product-catalog-pictures) | A photo in each row of a catalog and a logo on the sheet. |
+| [13-order-form-with-lists](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/13-order-form-with-lists) | An order sheet with a drop-down list and a total on a second sheet. |
+| [14-split-across-sheets](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/14-split-across-sheets) | Rows that continue on a new sheet when the sheet is full. |
+| [15-xlsx-to-buffer](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/15-xlsx-to-buffer) | A workbook in memory, for an e-mail attachment and a Lambda response. |
+| [16-import-objects](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/16-import-objects) | Read rows as records, check each value and insert in batches. |
+| [17-read-bank-export](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/17-read-bank-export) | Read `.xls` exports that are not real Excel files. |
+| [18-convert-old-xls](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/18-convert-old-xls) | Convert an Excel 97-2003 file (`.xls`) to `.xlsx`. |
+| [19-list-sheets](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/19-list-sheets) | List the sheets. Read a sheet by name or by index. |
+| [20-formulas-round-trip](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/20-formulas-round-trip) | Read formulas, write them again, and remove formulas that are not on an allowlist. |
+| [21-workbook-to-json](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/21-workbook-to-json) | Convert a sheet to JSON or NDJSON, also in an HTTP response. |
+| [22-json-to-xlsx](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/22-json-to-xlsx) | Convert JSON and NDJSON to `.xlsx`, and handle the errors. |
+| [23-stop-export-on-timeout](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/23-stop-export-on-timeout) | Stop an export when a `context.Context` ends and leave no partial file. |
+| [24-web-frameworks](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/24-web-frameworks) | Send an `.xlsx` file as an HTTP download with `net/http`, Gin or Echo. |
+| [25-command-line-job](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/25-command-line-job) | A small tool that converts CSV to `.xlsx`, with flags and exit codes. |
+| [26-fill-template](https://github.com/faber-eng/xlsx-tools-go/tree/main/examples/26-fill-template) | Fill an invoice template: single values, a row of lines, a total below and a total above the lines. |
 
 ## Guides
 
@@ -2220,25 +2237,23 @@ A test writes 200,000 rows with 4 charts, and the heap changes by less than 4 MB
 
 ### Fill a template
 
-This run is separate from the runs above. The versions are xlsx-tools-go v0.18.0 and excelize v2.11.1 (range mode). The setup is the same: 1 CPU, a 2 GB memory limit, no swap, the median of 5 runs. The program fills a template with a table, a chart and a totals row below the data. "Time" is the fill time that the program reports. It does not include the start of the process. The numbers in brackets are the fastest and the slowest of the 5 runs.
+This run is separate from the runs above. The versions are xlsx-tools-go v0.18.0 and excelize v2.11.1 (range mode). The limits are 1 CPU, a 2 GB memory limit and no swap. Each number is the median of 9 runs, from the run of 2026-12-20. The program fills a template with a table, a chart and a totals row below the data. "Time" is the fill time that the program reports, without the start of the process. The numbers in brackets are the fastest and the slowest of the 9 runs.
 
 | Rows | Library | Time | CPU | Peak memory |
 |---|---|---|---|---|
-| 10,000 | **xlsx-tools-go, `WriteValues`** | **0.04 s (0.04-0.27)** | **0.05 s** | **9 MB** |
-| 10,000 | **xlsx-tools-go, `WriteObjects`** | **0.06 s (0.05-0.19)** | **0.07 s** | **9 MB** |
-| 10,000 | excelize (range mode) | 0.36 s (0.32-1.09) | 0.37 s | 64 MB |
-| 100,000 | **xlsx-tools-go, `WriteValues`** | **0.45 s (0.42-0.68)** | **0.45 s** | **10 MB** |
-| 100,000 | **xlsx-tools-go, `WriteObjects`** | **0.56 s (0.45-1.23)** | **0.56 s** | **10 MB** |
-| 100,000 | excelize (range mode) | 3.59 s (3.37-5.91) | 3.65 s | 537 MB |
-| 1,000,000 | **xlsx-tools-go, `WriteValues`** | **5.18 s (4.23-7.34)** | **5.08 s** | **11 MB** |
-| 1,000,000 | **xlsx-tools-go, `WriteObjects`** | **6.76 s (5.26-7.35)** | **6.51 s** | **10 MB** |
+| 10,000 | **xlsx-tools-go, `WriteValues`** | **0.06 s (0.04-0.20)** | **0.06 s** | **9 MB** |
+| 10,000 | **xlsx-tools-go, `WriteObjects`** | **0.05 s (0.04-0.58)** | **0.07 s** | **9 MB** |
+| 10,000 | excelize (range mode) | 0.41 s (0.31-0.99) | 0.41 s | 65 MB |
+| 100,000 | **xlsx-tools-go, `WriteValues`** | **0.52 s (0.40-0.73)** | **0.52 s** | **10 MB** |
+| 100,000 | **xlsx-tools-go, `WriteObjects`** | **0.53 s (0.49-1.11)** | **0.54 s** | **10 MB** |
+| 100,000 | excelize (range mode) | 3.83 s (3.36-5.66) | 3.84 s | 534 MB |
+| 1,000,000 | **xlsx-tools-go, `WriteValues`** | **4.22 s (3.95-5.99)** | **4.22 s** | **10 MB** |
+| 1,000,000 | **xlsx-tools-go, `WriteObjects`** | **5.55 s (5.00-6.25)** | **5.51 s** | **10 MB** |
 | 1,000,000 | excelize (range mode) | - | - | Out of memory at 2 GB |
 
-At 100,000 rows, `WriteValues` fills the template in 0.45 s of CPU time with 10 MB peak memory on 1 CPU. `WriteObjects` takes 0.56 s. Peak memory stays between 8 MB and 11 MB from 1,000 to 1,000,000 rows. excelize v2.11.1 (range mode) takes 3.59 s and 537 MB at 100,000 rows. At 1,000,000 rows it is out of memory at 2 GB.
+At 100,000 rows, `WriteValues` fills the template in 0.52 s of CPU time with 10 MB peak memory on 1 CPU. `WriteObjects` takes 0.54 s. Peak memory stays between 8 MB and 11 MB from 1,000 to 1,000,000 rows. excelize v2.11.1 (range mode) takes 3.84 s of CPU time and 534 MB at 100,000 rows. At 1,000,000 rows it is out of memory at 2 GB.
 
 The npm 0.28.3 reader checked the output files of the first run. The xlsx-tools-go files keep the values, the row formulas, the totals range, the styles, the date format, the table range and the chart series. In the excelize files, the chart series stays at `Data!$C$2:$C$2`.
-
-Some runs were slower than the others, also in CPU time, and other programs on the host used almost no CPU at that time. The cause is not known. Use the medians.
 
 ### How memory stays flat
 
