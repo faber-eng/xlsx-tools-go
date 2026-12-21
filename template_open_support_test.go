@@ -25,6 +25,7 @@ type tplPackage struct {
 	mainType  string
 	rootExtra string
 	rootType  string
+	deflate   bool
 }
 
 func (p tplPackage) build(t testing.TB) []byte {
@@ -65,7 +66,7 @@ func (p tplPackage) build(t testing.TB) []byte {
 	var buffer bytes.Buffer
 	writer := zip.NewWriter(&buffer)
 	for _, name := range names {
-		entry, err := writer.Create(name)
+		entry, err := writer.CreateHeader(&zip.FileHeader{Name: name, Method: p.method()})
 		if err != nil {
 			panic(err)
 		}
@@ -77,6 +78,13 @@ func (p tplPackage) build(t testing.TB) []byte {
 		panic(err)
 	}
 	return buffer.Bytes()
+}
+
+func (p tplPackage) method() uint16 {
+	if p.deflate {
+		return zip.Deflate
+	}
+	return zip.Store
 }
 
 func tplRels(extra string) string {

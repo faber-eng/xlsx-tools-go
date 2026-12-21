@@ -407,7 +407,7 @@ func (w *Workbook) scanPart(entry zipEntry, handler xmlHandler) error {
 	}
 	defer reader.Close()
 	if err := newXMLScanner(handler, entry.name).scan(reader); err != nil {
-		return err
+		return preferDamage(reader, err)
 	}
 	return nil
 }
@@ -744,7 +744,7 @@ func (w *Workbook) readFormatRows(options ReadOptions, yield func(ReadRow, error
 	case errors.Is(err, errSheetEnded):
 		return drain(reader)
 	case err != nil:
-		return err
+		return preferDamage(reader, err)
 	case !handler.finished:
 		return readError(CodeBadXML, part+" ends before the end of the sheet data")
 	}
