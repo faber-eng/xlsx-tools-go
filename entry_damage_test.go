@@ -459,3 +459,22 @@ func TestTheUnboundPrefixCheckComesBeforeTheExpandedNameCheckAlsoInAnOpenTag(t *
 		t.Fatalf("got %q", got)
 	}
 }
+
+type emptyReadSource struct{ reads int }
+
+func (s *emptyReadSource) Read([]byte) (int, error) {
+	s.reads++
+	return 0, nil
+}
+
+func TestTheReadOfTheRestStopsWhenTheEntryGivesOnlyEmptyReads(t *testing.T) {
+	source := &emptyReadSource{}
+	reader := &entryReader{name: "x", source: source, closed: new(atomic.Bool), expected: 10}
+	failure := readError(CodeBadValue, "x")
+	if got := preferDamage(reader, failure); got != failure {
+		t.Fatalf("got %v", got)
+	}
+	if source.reads != maxEmptyXMLReads+1 {
+		t.Fatalf("reads %d", source.reads)
+	}
+}

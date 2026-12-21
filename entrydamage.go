@@ -26,9 +26,18 @@ func preferDamage(reader *entryReader, failure error) error {
 		return failure
 	}
 	block := make([]byte, drainBlockBytes)
+	emptyReads := 0
 	for {
-		_, err := reader.Read(block)
+		count, err := reader.Read(block)
 		if err == nil {
+			if count > 0 {
+				emptyReads = 0
+				continue
+			}
+			emptyReads++
+			if emptyReads > maxEmptyXMLReads {
+				return failure
+			}
 			continue
 		}
 		var damage *ReadError
