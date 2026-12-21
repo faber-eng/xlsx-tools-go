@@ -1,0 +1,7 @@
+{
+ "name": "error-damage-bad-row-good-crc",
+ "description": "A bad row in an entry with a good CRC-32 gives the error of the row.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

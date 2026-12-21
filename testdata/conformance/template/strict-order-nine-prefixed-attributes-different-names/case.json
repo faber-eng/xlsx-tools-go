@@ -1,0 +1,17 @@
+{
+ "name": "strict-order-nine-prefixed-attributes-different-names",
+ "description": "The first problem in byte order wins: nine-prefixed-attributes-different-names.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

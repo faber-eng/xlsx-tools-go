@@ -1,0 +1,17 @@
+{
+ "name": "strict-declaration-accepted-single-quotes-and-white-space-around-the-equals-sign",
+ "description": "The strict scan accepts this XML declaration: single quotes and white space around the equals sign.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

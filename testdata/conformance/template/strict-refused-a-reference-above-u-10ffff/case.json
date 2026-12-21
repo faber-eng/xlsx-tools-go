@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-reference-above-u-10ffff",
+ "description": "The strict scan refuses a reference above U+10FFFF.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

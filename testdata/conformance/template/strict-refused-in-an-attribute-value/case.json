@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-in-an-attribute-value",
+ "description": "The strict scan refuses < in an attribute value.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

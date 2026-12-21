@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-brackets-before-bad-reference",
+ "description": "The first problem in byte order wins: brackets-before-bad-reference.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

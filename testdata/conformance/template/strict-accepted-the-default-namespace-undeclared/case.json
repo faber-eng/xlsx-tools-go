@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-default-namespace-undeclared",
+ "description": "The strict scan accepts the default namespace undeclared.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

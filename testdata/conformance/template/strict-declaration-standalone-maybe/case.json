@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-standalone-maybe",
+ "description": "The strict scan refuses this XML declaration: standalone maybe.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

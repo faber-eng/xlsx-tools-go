@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-prefix-xml-bound-to-its-own-uri",
+ "description": "The strict scan accepts the prefix xml bound to its own URI.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

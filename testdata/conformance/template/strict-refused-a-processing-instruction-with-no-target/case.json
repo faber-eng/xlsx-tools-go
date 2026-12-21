@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-processing-instruction-with-no-target",
+ "description": "The strict scan refuses a processing instruction with no target.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

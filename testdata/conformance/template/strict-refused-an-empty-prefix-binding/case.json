@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-an-empty-prefix-binding",
+ "description": "The strict scan refuses an empty prefix binding.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

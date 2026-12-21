@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-corpus-quotes-in-namespace",
+ "description": "The first problem in byte order wins: corpus-quotes-in-namespace.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

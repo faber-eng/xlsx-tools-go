@@ -1,0 +1,17 @@
+{
+ "name": "strict-order-prefix-declared-after-use",
+ "description": "The first problem in byte order wins: prefix-declared-after-use.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

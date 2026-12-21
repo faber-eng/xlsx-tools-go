@@ -36,7 +36,7 @@ func scanArchivePart(archive *zipArchive, closed *atomic.Bool, name string, hand
 	}
 	defer reader.Close()
 	if err := newStrictXMLScanner(handler, entry.name).scan(reader); err != nil {
-		return false, err
+		return false, preferDamage(reader, err)
 	}
 	if complete, ok := handler.(interface{ assertComplete() error }); ok {
 		if err := complete.assertComplete(); err != nil {

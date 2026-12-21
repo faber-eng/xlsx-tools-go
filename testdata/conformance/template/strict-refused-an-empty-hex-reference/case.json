@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-an-empty-hex-reference",
+ "description": "The strict scan refuses an empty hex reference.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

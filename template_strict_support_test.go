@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -68,6 +66,14 @@ func strictXMLProblem(data []byte) error {
 	return nil
 }
 
+func structureProblem(content []byte) error {
+	err := strictXMLProblem(withPlainDeclaration(content))
+	if err != nil && strings.Contains(err.Error(), "invalid XML name") {
+		return nil
+	}
+	return err
+}
+
 func isXMLPartName(name string) bool {
 	return strings.HasSuffix(name, ".xml") || strings.HasSuffix(name, ".rels")
 }
@@ -97,87 +103,16 @@ func isXMLCharacter(code rune) bool {
 	return code == '\t' || code == '\n' || code == '\r' || code >= 0x20 && code <= 0xd7ff || code >= 0xe000 && code <= 0xfffd || code >= 0x10000 && code <= 0x10ffff
 }
 
-var validReferencePattern = regexp.MustCompile(`^&(amp|lt|gt|quot|apos|#[0-9]{1,7}|#x[0-9a-fA-F]{1,6});`)
-
-func processingTarget(body []byte) string {
-	end := bytes.IndexAny(body, " \t\r\n?")
+func withPlainDeclaration(data []byte) []byte {
+	body := bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	if !bytes.HasPrefix(body, []byte("<?xml ")) {
+		return data
+	}
+	end := bytes.Index(body, []byte("?>"))
 	if end < 0 {
-		return string(body)
+		return data
 	}
-	return string(body[:end])
-}
-
-func validReference(text []byte) bool {
-	match := validReferencePattern.Find(text)
-	if match == nil {
-		return false
-	}
-	body := string(match[2 : len(match)-1])
-	if match[1] != '#' {
-		return true
-	}
-	base := 10
-	if strings.HasPrefix(body, "x") {
-		base = 16
-		body = body[1:]
-	}
-	value, err := strconv.ParseInt(body, base, 32)
-	return err == nil && isXMLCharacter(rune(value))
-}
-
-func scrubCharacters(data []byte) []byte {
-	clean := data
-	scrubbed := make([]byte, 0, len(clean))
-	inTag := false
-	var quote byte
-	for position := 0; position < len(clean); position++ {
-		code := clean[position]
-		if !inTag && code == '<' {
-			skipped := false
-			for _, pair := range [][2]string{{"<!--", "-->"}, {"<![CDATA[", "]]>"}, {"<?", "?>"}} {
-				if bytes.HasPrefix(clean[position:], []byte(pair[0])) {
-					end := bytes.Index(clean[position+len(pair[0]):], []byte(pair[1]))
-					if end >= 0 {
-						stop := position + len(pair[0]) + end + len(pair[1])
-						switch {
-						case pair[0] == "<?" && processingTarget(clean[position+2:stop]) == "xml" && position == 0:
-							scrubbed = append(scrubbed, `<?xml version="1.0"?>`...)
-						case pair[0] == "<?" && (processingTarget(clean[position+2:stop]) == "xml" || !isXMLName([]byte(processingTarget(clean[position+2:stop])))):
-							scrubbed = append(scrubbed, "<?x?>"...)
-						default:
-							scrubbed = append(scrubbed, clean[position:stop]...)
-						}
-						position = stop - 1
-						skipped = true
-					}
-					break
-				}
-			}
-			if !skipped {
-				inTag = true
-				scrubbed = append(scrubbed, code)
-			}
-			continue
-		}
-		switch {
-		case code == '&' && !validReference(clean[position:min(len(clean), position+12)]):
-			scrubbed = append(scrubbed, "\u00e9"...)
-		case inTag && quote != 0 && code == '<':
-			scrubbed = append(scrubbed, "&lt;"...)
-		case inTag && quote == 0 && (code == '"' || code == '\''):
-			quote = code
-			scrubbed = append(scrubbed, code)
-		case inTag && quote == code:
-			quote = 0
-			scrubbed = append(scrubbed, code)
-		case inTag && quote == 0 && code == '>':
-			inTag = false
-			scrubbed = append(scrubbed, code)
-		default:
-			scrubbed = append(scrubbed, code)
-		}
-	}
-	return scrubbed
+	return append([]byte(`<?xml version="1.0"?>`), body[end+2:]...)
 }
 
 func outputCharacterProblem(content []byte) error {
@@ -206,10 +141,13 @@ func strictOutputProblem(source, output []byte) error {
 		if err := outputCharacterProblem(content); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		if err := outputNameProblem(scrubCharacters(content)); err != nil {
+		if err := strictRulesProblem(content); err != nil {
+			return fmt.Errorf("%s breaks a rule of the strict scan: %w", name, err)
+		}
+		if err := outputNameProblem(content); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		if err := strictXMLProblem(scrubCharacters(content)); err != nil {
+		if err := structureProblem(content); err != nil {
 			return fmt.Errorf("%s is not well formed: %w", name, err)
 		}
 	}
@@ -226,7 +164,10 @@ func assertPackageStrict(t testing.TB, output []byte) {
 		if !isXMLPartName(name) {
 			continue
 		}
-		if err := strictXMLProblem(content); err != nil {
+		if err := strictRulesProblem(content); err != nil {
+			t.Fatalf("%s breaks a rule of the strict scan: %v", name, err)
+		}
+		if err := structureProblem(content); err != nil {
 			t.Fatalf("%s is not well formed: %v", name, err)
 		}
 	}

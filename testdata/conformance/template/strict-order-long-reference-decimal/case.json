@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-long-reference-decimal",
+ "description": "The first problem in byte order wins: long-reference-decimal.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-encoding-before-version",
+ "description": "The strict scan refuses this XML declaration: encoding before version.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

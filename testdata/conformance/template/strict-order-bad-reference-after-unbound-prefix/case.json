@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-bad-reference-after-unbound-prefix",
+ "description": "The first problem in byte order wins: bad-reference-after-unbound-prefix.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

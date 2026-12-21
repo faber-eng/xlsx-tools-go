@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-a-name-with-a-combining-mark-after-the-first-character",
+ "description": "The strict scan accepts a name with a combining mark after the first character.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

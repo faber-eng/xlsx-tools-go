@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Strict template XML](memory/2026-12-22-strict-template-xml.md) — The open refuses what a namespace-aware XML 1.0 parser refuses, same texts and order as npm 0.28.7. A damaged zip entry gives `CodeBadZip`: after a content error the consumer reads the rest of the entry.
 - [Template fuzz gate](memory/2026-12-20-template-fuzz-gate.md) — The gate runs with `-fuzzminimizetime=0`. It fails on a non-zero exit, a `Failing input written` line, a `""` key in the tally or a new file in a fresh dump folder. Each fill output passes a strict XML check.
 - [Template groundwork](memory/2026-12-20-template-groundwork.md) — Raw zip copy and its check, the XML rewriter (no pause, a callback), `insertRows` and the npm corpus. The rewriter keeps bytes, npm turns bad UTF-8 into U+FFFD.
 - [Template hardening](memory/2026-12-20-template-hardening.md) — Three fuzz targets, the npm mutation test, hostile inputs and memory tests for templates. A marker cell outside a row is `BAD_XML`.

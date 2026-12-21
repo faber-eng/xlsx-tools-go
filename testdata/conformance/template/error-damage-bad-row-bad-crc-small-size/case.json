@@ -1,0 +1,7 @@
+{
+ "name": "error-damage-bad-row-bad-crc-small-size",
+ "description": "A size limit during the read of the rest keeps the error of the row.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

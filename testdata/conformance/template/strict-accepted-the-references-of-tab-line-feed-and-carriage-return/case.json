@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-references-of-tab-line-feed-and-carriage-return",
+ "description": "The strict scan accepts the references of tab, line feed and carriage return.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

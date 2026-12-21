@@ -3,6 +3,8 @@ package xlsx
 import (
 	"bytes"
 	"fmt"
+	"regexp"
+	"unicode/utf8"
 )
 
 const (
@@ -10,8 +12,14 @@ const (
 	maxNamespaceBindings     = 1024
 	linearAttributeNames     = 8
 	invalidNameMessage       = "an element or attribute name is not valid"
+	invalidReferenceMessage  = "a reference is not valid"
+	invalidTargetMessage     = "a processing instruction has a name that is not valid"
 	spreadsheetMainNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+	xmlNamespace             = "http://www.w3.org/XML/1998/namespace"
+	xmlnsNamespace           = "http://www.w3.org/2000/xmlns/"
 )
+
+var xmlDeclarationPattern = regexp.MustCompile(`^[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"([A-Za-z][A-Za-z0-9._-]*)"|'([A-Za-z][A-Za-z0-9._-]*)'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*$`)
 
 type xmlScannerAttacher interface {
 	attach(scanner *xmlScanner)
@@ -20,6 +28,7 @@ type xmlScannerAttacher interface {
 type namespaceBinding struct {
 	depth  int
 	prefix string
+	uri    string
 	isMain bool
 }
 
@@ -29,14 +38,15 @@ type strictXMLState struct {
 	rootSeen     bool
 	bindings     []namespaceBinding
 	declared     []namespaceBinding
-	bound        map[string][]bool
+	bound        map[string][]namespaceBinding
 	mainPrefixes map[string]uint64
 	mainStamp    uint64
 	seenNames    [][]byte
 	seenSet      map[string]struct{}
 	seenSetUsed  bool
 	tag          []byte
-	attrPrefixes [][]byte
+	attrNames    [][]byte
+	expandedSet  map[string]struct{}
 	decodeBuffer []byte
 }
 
@@ -48,31 +58,60 @@ func newStrictXMLScanner(handler xmlHandler, part string) *xmlScanner {
 	return scanner
 }
 
-func isNameStart(code byte) bool {
-	return code >= 'a' && code <= 'z' || code >= 'A' && code <= 'Z' || code == '_' || code >= 128
+func isNameStartRune(code rune) bool {
+	if code < 128 {
+		return code >= 'a' && code <= 'z' || code >= 'A' && code <= 'Z' || code == '_'
+	}
+	return code >= 0xc0 && code <= 0xd6 || code >= 0xd8 && code <= 0xf6 || code >= 0xf8 && code <= 0x2ff ||
+		code >= 0x370 && code <= 0x37d || code >= 0x37f && code <= 0x1fff || code == 0x200c || code == 0x200d ||
+		code >= 0x2070 && code <= 0x218f || code >= 0x2c00 && code <= 0x2fef || code >= 0x3001 && code <= 0xd7ff ||
+		code >= 0xf900 && code <= 0xfdcf || code >= 0xfdf0 && code <= 0xfffd || code >= 0x10000 && code <= 0xeffff
 }
 
-func isNameChar(code byte) bool {
-	return isNameStart(code) || code >= '0' && code <= '9' || code == '-' || code == '.'
+func isNameCharRune(code rune) bool {
+	if code < 128 {
+		return isNameStartRune(code) || code >= '0' && code <= '9' || code == '-' || code == '.'
+	}
+	return isNameStartRune(code) || code == 0xb7 || code >= 0x300 && code <= 0x36f || code == 0x203f || code == 0x2040
+}
+
+func isXMLChar(code rune) bool {
+	if code >= 0x20 {
+		return code <= 0xd7ff || code >= 0xe000 && code <= 0xfffd || code >= 0x10000 && code <= 0x10ffff
+	}
+	return code == 9 || code == 10 || code == 13
+}
+
+func nextRune(text []byte) (rune, int) {
+	if text[0] < utf8.RuneSelf {
+		return rune(text[0]), 1
+	}
+	return utf8.DecodeRune(text)
 }
 
 func isXMLName(name []byte) bool {
-	if len(name) == 0 || !isNameStart(name[0]) {
+	if len(name) == 0 {
 		return false
 	}
 	colons := 0
-	for index := 1; index < len(name); index++ {
-		code := name[index]
+	for index := 0; index < len(name); {
+		code, size := nextRune(name[index:])
 		if code == ':' {
 			colons++
-			if colons > 1 || index+1 == len(name) || !isNameStart(name[index+1]) {
+			if index == 0 || colons > 1 || index+1 == len(name) {
 				return false
 			}
+			next, _ := nextRune(name[index+1:])
+			if !isNameStartRune(next) {
+				return false
+			}
+			index++
 			continue
 		}
-		if !isNameChar(code) {
+		if index == 0 && !isNameStartRune(code) || !isNameCharRune(code) {
 			return false
 		}
+		index += size
 	}
 	return true
 }
@@ -90,7 +129,7 @@ func (s *xmlScanner) beginStrictTag(qualified []byte) error {
 	}
 	s.declared = s.declared[:0]
 	s.seenNames = s.seenNames[:0]
-	s.attrPrefixes = s.attrPrefixes[:0]
+	s.attrNames = s.attrNames[:0]
 	if s.seenSetUsed {
 		clear(s.seenSet)
 		s.seenSetUsed = false
@@ -159,7 +198,8 @@ func (s *xmlScanner) declare(attributeName, value []byte) error {
 	if len(s.declared) >= maxNamespaceBindings {
 		return readError(CodeLimit, fmt.Sprintf("%s has an element with more than %d namespace declarations", s.part, maxNamespaceBindings))
 	}
-	isMain, err := s.isMainNamespace(value)
+	decoded, err := s.appendDecoded(s.decodeBuffer[:0], s.rawText(value))
+	s.decodeBuffer = decoded
 	if err != nil {
 		return err
 	}
@@ -167,23 +207,118 @@ func (s *xmlScanner) declare(attributeName, value []byte) error {
 	if len(attributeName) > 5 {
 		prefix = string(attributeName[6:])
 	}
-	s.declared = append(s.declared, namespaceBinding{prefix: prefix, isMain: isMain})
+	uri := string(decoded)
+	if !validDeclaration(prefix, uri) {
+		return s.fail("a namespace declaration is not valid")
+	}
+	s.declared = append(s.declared, namespaceBinding{prefix: prefix, uri: uri, isMain: uri == spreadsheetMainNamespace})
 	return nil
 }
 
-func (s *xmlScanner) isMainNamespace(raw []byte) (bool, error) {
-	if string(raw) == spreadsheetMainNamespace {
-		return true, nil
+func validDeclaration(prefix, uri string) bool {
+	if prefix == "xml" {
+		return uri == xmlNamespace
 	}
-	if bytes.IndexByte(raw, '&') < 0 || len(raw) > 8*len(spreadsheetMainNamespace) {
-		return false, nil
+	return prefix != "xmlns" && uri != xmlNamespace && uri != xmlnsNamespace && (uri != "" || prefix == "")
+}
+
+func (s *xmlScanner) checkUntil(text []byte, marker, problem string) error {
+	at := bytes.Index(text, []byte(marker))
+	checked := text
+	if at >= 0 {
+		checked = text[:at]
 	}
-	decoded, err := s.appendDecoded(s.decodeBuffer[:0], s.rawText(raw))
-	s.decodeBuffer = decoded
-	if err != nil {
-		return false, err
+	if bytes.IndexByte(checked, '&') >= 0 {
+		decoded, err := s.appendDecoded(s.scratch[:0], s.rawText(checked))
+		s.scratch = decoded
+		if err != nil {
+			return err
+		}
 	}
-	return string(decoded) == spreadsheetMainNamespace, nil
+	if at >= 0 {
+		return s.fail(problem)
+	}
+	return nil
+}
+
+func (s *xmlScanner) checkInstruction(buffer []byte, position, end int) error {
+	index := position + 2
+	for index < end {
+		code, size := nextRune(buffer[index:end])
+		if code == ':' || !isNameCharRune(code) {
+			break
+		}
+		index += size
+	}
+	target := buffer[position+2 : index]
+	if len(target) == 0 {
+		return s.fail(invalidTargetMessage)
+	}
+	if first, _ := nextRune(target); !isNameStartRune(first) || index < end && !isXMLSpace(buffer[index]) {
+		return s.fail(invalidTargetMessage)
+	}
+	if len(target) != 3 || target[0]|0x20 != 'x' || target[1]|0x20 != 'm' || target[2]|0x20 != 'l' {
+		return nil
+	}
+	if string(target) != "xml" {
+		return s.fail(invalidTargetMessage)
+	}
+	if s.start != s.documentStart {
+		return s.fail("the XML declaration is not at the start of the part")
+	}
+	match := xmlDeclarationPattern.FindSubmatch(buffer[index:end])
+	if match == nil {
+		return s.fail("the XML declaration is not valid")
+	}
+	encoding := match[1]
+	if encoding == nil {
+		encoding = match[2]
+	}
+	if encoding != nil && !bytes.EqualFold(encoding, []byte("utf-8")) {
+		return s.fail("the XML declaration names an encoding that is not UTF-8")
+	}
+	return nil
+}
+
+func (s *xmlScanner) uriOf(prefix []byte) string {
+	if string(prefix) == "xml" {
+		return xmlNamespace
+	}
+	stack := s.bound[string(prefix)]
+	return stack[len(stack)-1].uri
+}
+
+func (s *xmlScanner) checkExpandedNames() error {
+	names := s.attrNames
+	if len(names) < 2 {
+		return nil
+	}
+	if len(names) <= linearAttributeNames {
+		for index := 1; index < len(names); index++ {
+			colon := bytes.IndexByte(names[index], ':')
+			uri := s.uriOf(names[index][:colon])
+			for before := 0; before < index; before++ {
+				other := bytes.IndexByte(names[before], ':')
+				if bytes.Equal(names[index][colon+1:], names[before][other+1:]) && uri == s.uriOf(names[before][:other]) {
+					return s.fail("an element has the same attribute twice")
+				}
+			}
+		}
+		return nil
+	}
+	if s.expandedSet == nil {
+		s.expandedSet = map[string]struct{}{}
+	}
+	clear(s.expandedSet)
+	for _, name := range names {
+		colon := bytes.IndexByte(name, ':')
+		key := s.uriOf(name[:colon]) + "\x00" + string(name[colon+1:])
+		if _, twice := s.expandedSet[key]; twice {
+			return s.fail("an element has the same attribute twice")
+		}
+		s.expandedSet[key] = struct{}{}
+	}
+	return nil
 }
 
 func (s *xmlScanner) commitBindings(depth int) error {
@@ -205,10 +340,10 @@ func (s *xmlScanner) commitBindings(depth int) error {
 func (s *xmlScanner) pushBinding(binding namespaceBinding) {
 	s.bindings = append(s.bindings, binding)
 	if s.bound == nil {
-		s.bound = map[string][]bool{}
+		s.bound = map[string][]namespaceBinding{}
 		s.mainPrefixes = map[string]uint64{}
 	}
-	s.bound[binding.prefix] = append(s.bound[binding.prefix], binding.isMain)
+	s.bound[binding.prefix] = append(s.bound[binding.prefix], binding)
 	s.setMainPrefix(binding.prefix, binding.isMain)
 }
 
@@ -235,13 +370,13 @@ func (s *xmlScanner) dropBindings(depth int) {
 			continue
 		}
 		s.bound[prefix] = stack
-		s.setMainPrefix(prefix, stack[len(stack)-1])
+		s.setMainPrefix(prefix, stack[len(stack)-1].isMain)
 	}
 }
 
 func (s *xmlScanner) isMainBound(prefix string) bool {
 	stack := s.bound[prefix]
-	return len(stack) > 0 && stack[len(stack)-1]
+	return len(stack) > 0 && stack[len(stack)-1].isMain
 }
 
 func (s *xmlScanner) tagName() []byte {
@@ -280,8 +415,8 @@ func (s *xmlScanner) checkPrefixesBound(qualified []byte) error {
 	if colon := bytes.IndexByte(qualified, ':'); colon > 0 && !s.prefixBound(qualified[:colon]) {
 		return readError(CodeBadXML, s.part+unboundPrefixText)
 	}
-	for _, prefix := range s.attrPrefixes {
-		if !s.prefixBound(prefix) {
+	for _, name := range s.attrNames {
+		if !s.prefixBound(name[:bytes.IndexByte(name, ':')]) {
 			return readError(CodeBadXML, s.part+unboundPrefixText)
 		}
 	}

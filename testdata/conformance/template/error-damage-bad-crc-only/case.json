@@ -1,0 +1,7 @@
+{
+ "name": "error-damage-bad-crc-only",
+ "description": "A bad CRC-32 and no other problem gives BAD_ZIP.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

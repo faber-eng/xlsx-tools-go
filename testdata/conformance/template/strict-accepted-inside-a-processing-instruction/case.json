@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-inside-a-processing-instruction",
+ "description": "The strict scan accepts & inside a processing instruction.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

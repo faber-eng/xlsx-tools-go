@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-an-xml-declaration-after-the-start",
+ "description": "The strict scan refuses an XML declaration after the start.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

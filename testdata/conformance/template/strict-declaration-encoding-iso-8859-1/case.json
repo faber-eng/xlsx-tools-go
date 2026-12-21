@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-encoding-iso-8859-1",
+ "description": "The strict scan refuses this XML declaration: encoding ISO-8859-1.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

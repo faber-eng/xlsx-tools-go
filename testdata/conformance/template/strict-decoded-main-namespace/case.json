@@ -1,0 +1,20 @@
+{
+ "name": "strict-decoded-main-namespace",
+ "description": "The main namespace is declared with a reference. The scanner compares the decoded value.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 2,
+   "objects": [
+    {
+     "m": "m-1"
+    },
+    {
+     "m": "m-2"
+    }
+   ]
+  }
+ ]
+}

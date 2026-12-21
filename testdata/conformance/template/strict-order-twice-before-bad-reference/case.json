@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-twice-before-bad-reference",
+ "description": "The first problem in byte order wins: twice-before-bad-reference.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

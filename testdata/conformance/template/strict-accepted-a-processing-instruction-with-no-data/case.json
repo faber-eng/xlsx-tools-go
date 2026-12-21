@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-a-processing-instruction-with-no-data",
+ "description": "The strict scan accepts a processing instruction with no data.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

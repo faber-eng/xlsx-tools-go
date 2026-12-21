@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-reference-to-u-fffe-in-text",
+ "description": "The strict scan refuses a reference to U+FFFE in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

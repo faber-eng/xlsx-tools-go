@@ -5,6 +5,7 @@ import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { openTemplate } from '@faber-eng/xlsx-tools'
+import { ACCEPTED, DECLARATIONS, DECLARATIONS_ACCEPTED, ORDER, REFUSED } from './strict-xml-cases.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', 'testdata', 'conformance', 'template')
@@ -540,6 +541,59 @@ for (const [label, declared, first] of [['x-first', 'xmlns:x', 'x'], ['y-first',
 }
 scenario('error-prefix-unbound-area-row', prefixTemplate(text => text.replace(`<x:worksheet xmlns:x="${MAIN_NS}">`, `<x:worksheet xmlns:x="${MAIN_NS}" xmlns:z="urn:other">`).replace('<x:row r="5">', '<x:row r="5" xmlns:x="urn:other">')), { open: {}, values: {}, rows: {}, description: 'The area row binds its prefix to another namespace, and no other prefix is bound to the main namespace.' })
 scenario('error-prefix-unbound-worksheet', prefixTemplate(text => text.replace(`xmlns:x="${MAIN_NS}"`, 'xmlns:x="urn:other"')), { open: {}, values: {}, rows: {}, description: 'The worksheet prefix is not bound to the main namespace.' })
+
+const strictSheet = (inside, declaration = '<?xml version="1.0"?>') => `${declaration}<worksheet xmlns="${MAIN_NS}"><sheetData>${MARKER_ROW}</sheetData>${inside}</worksheet>`
+const slug = label => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const refusedSlugs = new Set()
+function strictScenario(group, label, sheet, accepted, description) {
+    const name = `strict-${group}-${slug(label)}`
+    if (refusedSlugs.has(name)) throw new Error(`${name} is twice`)
+    refusedSlugs.add(name)
+    scenario(name, rawSheetPackage(sheet), { open: {}, values: {}, rows: accepted ? { default: 1 } : {}, description })
+}
+for (const [label, inside] of REFUSED) strictScenario('refused', label, strictSheet(inside), false, `The strict scan refuses ${label}.`)
+for (const [label, declaration] of DECLARATIONS) strictScenario('declaration', label, strictSheet('', declaration), false, `The strict scan refuses this XML declaration: ${label}.`)
+for (const [label, inside] of ACCEPTED) strictScenario('accepted', label, strictSheet(inside), true, `The strict scan accepts ${label}.`)
+for (const [label, declaration] of DECLARATIONS_ACCEPTED) strictScenario('declaration-accepted', label, strictSheet('', declaration), true, `The strict scan accepts this XML declaration: ${label}.`)
+const acceptedOrder = new Set(['prefix-declared-after-use', 'nine-prefixed-attributes-different-names'])
+for (const [label, inside] of ORDER) strictScenario('order', label, strictSheet(inside), acceptedOrder.has(label), `The first problem in byte order wins: ${label}.`)
+const encodedMain = 'http://schemas.openxmlformats.org/spreadsheetml/2006/m&#x61;in'
+const encodedSheet = `<?xml version="1.0"?><x:worksheet xmlns:x="${encodedMain}"><x:sheetData><x:row r="1"><x:c r="A1" t="inlineStr"><x:is><x:t>{{m}}</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>`
+scenario('strict-decoded-main-namespace', rawSheetPackage(encodedSheet), { open: {}, values: {}, rows: { default: 2 }, description: 'The main namespace is declared with a reference. The scanner compares the decoded value.' })
+scenario('strict-decoded-main-namespace-row-after-data', rawSheetPackage(encodedSheet.replace('</x:sheetData>', '</x:sheetData><x:row/>')), { open: {}, values: {}, rows: {}, description: 'A row after the sheet data, with the main namespace declared with a reference.' })
+
+function damageEntry(buffer, name, { crc = false, size } = {}) {
+    const result = Buffer.from(buffer)
+    for (let offset = 0; offset + 46 <= result.length; offset++) {
+        if (result.readUInt32LE(offset) !== 0x02014b50) continue
+        const nameLength = result.readUInt16LE(offset + 28)
+        if (result.toString('utf8', offset + 46, offset + 46 + nameLength) !== name) continue
+        const local = result.readUInt32LE(offset + 42)
+        if (crc) {
+            const changed = (result.readUInt32LE(offset + 16) ^ 0x5a5a5a5a) >>> 0
+            result.writeUInt32LE(changed, offset + 16)
+            result.writeUInt32LE(changed, local + 14)
+        }
+        if (size !== undefined) {
+            result.writeUInt32LE(size, offset + 24)
+            result.writeUInt32LE(size, local + 22)
+        }
+        return result
+    }
+    throw new Error(`no entry ${name}`)
+}
+
+function damagedSheet(badRow) {
+    let rows = MARKER_ROW
+    if (badRow) rows += '<row r="99999999"><c r="A2"><v>1</v></c></row>'
+    for (let index = 0; index < 8000; index++) rows += `<row r="${index + 3}"><c r="A${index + 3}"><v>${index}</v></c></row>`
+    return `<?xml version="1.0"?><worksheet xmlns="${MAIN_NS}"><sheetData>${rows}</sheetData></worksheet>`
+}
+const SHEET_PART = 'xl/worksheets/sheet1.xml'
+scenario('error-damage-bad-row-good-crc', rawSheetPackage(damagedSheet(true)), { open: {}, values: {}, rows: {}, description: 'A bad row in an entry with a good CRC-32 gives the error of the row.' })
+scenario('error-damage-bad-row-bad-crc', damageEntry(rawSheetPackage(damagedSheet(true)), SHEET_PART, { crc: true }), { open: {}, values: {}, rows: {}, description: 'A bad row in an entry with a bad CRC-32 gives BAD_ZIP.' })
+scenario('error-damage-bad-crc-only', damageEntry(rawSheetPackage(damagedSheet(false)), SHEET_PART, { crc: true }), { open: {}, values: {}, rows: {}, description: 'A bad CRC-32 and no other problem gives BAD_ZIP.' })
+scenario('error-damage-bad-row-bad-crc-small-size', damageEntry(rawSheetPackage(damagedSheet(true)), SHEET_PART, { crc: true, size: 196608 }), { open: {}, values: {}, rows: {}, description: 'A size limit during the read of the rest keeps the error of the row.' })
 
 function collect() {
     const chunks = []

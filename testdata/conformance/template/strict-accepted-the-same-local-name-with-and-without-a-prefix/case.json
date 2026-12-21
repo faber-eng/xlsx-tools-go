@@ -1,0 +1,17 @@
+{
+ "name": "strict-accepted-the-same-local-name-with-and-without-a-prefix",
+ "description": "The strict scan accepts the same local name with and without a prefix.",
+ "open": {},
+ "values": {},
+ "writes": [
+  {
+   "area": null,
+   "count": 1,
+   "objects": [
+    {
+     "m": "m-1"
+    }
+   ]
+  }
+ ]
+}

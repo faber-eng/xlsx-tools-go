@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-low-surrogate-reference-in-text",
+ "description": "The strict scan refuses a low surrogate reference in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

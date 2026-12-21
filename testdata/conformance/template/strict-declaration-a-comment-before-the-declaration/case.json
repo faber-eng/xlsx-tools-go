@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-a-comment-before-the-declaration",
+ "description": "The strict scan refuses this XML declaration: a comment before the declaration.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

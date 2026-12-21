@@ -1,0 +1,7 @@
+{
+ "name": "strict-order-missing-space-before-bad-namespace-split",
+ "description": "The first problem in byte order wins: missing-space-before-bad-namespace-split.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

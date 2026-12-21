@@ -1,0 +1,7 @@
+{
+ "name": "strict-declaration-an-encoding-name-that-starts-with-a-digit",
+ "description": "The strict scan refuses this XML declaration: an encoding name that starts with a digit.",
+ "open": {},
+ "values": {},
+ "writes": []
+}

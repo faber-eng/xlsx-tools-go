@@ -1,0 +1,7 @@
+{
+ "name": "strict-refused-a-reference-to-u-000b-in-text",
+ "description": "The strict scan refuses a reference to U+000B in text.",
+ "open": {},
+ "values": {},
+ "writes": []
+}
