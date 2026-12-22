@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.18.3 (2026-12-22)
+
+This version follows `@faber-eng/xlsx-tools` 0.28.8 for templates. The conformance tests use this npm version.
+
+### Changed
+
+- A template key cannot start or end with an invisible character. The first dot of a key such as `{{items.price}}` cannot have one next to it. Before, a `{{date}}` cell with a zero width space before `date` was a marker with a different key, and the fill left the column empty. Now the cell is plain text, the same as `{{ date }}`. The characters are U+00AD, U+061C, U+180E, U+200B to U+200F, U+202A to U+202E, U+2060 to U+206F and U+FEFF. An invisible character at another place in a key does not change. If the library does not find a marker that looks right, type the cell again.
+- A row with more cells than the area has columns gives a `*TemplateError` with the new code `TemplateTooManyCells`. Before, it was a plain error. The text now starts with a capital letter and ends with a period, as in the npm package.
+- The README says which parts of a template the library checks. The library copies the other parts as they are.
+
 ## 0.18.2 (2026-12-21)
 
 This version follows the fixes of `@faber-eng/xlsx-tools` 0.28.7 for templates. The conformance tests use this npm version.

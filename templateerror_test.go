@@ -12,6 +12,7 @@ func TestTemplateErrorCodesHaveTheNpmStrings(t *testing.T) {
 		TemplateUnknownKeys: "UNKNOWN_KEYS", TemplateUnsupportedFeature: "UNSUPPORTED_FEATURE",
 		TemplateMacros: "MACROS", TemplateActiveContent: "ACTIVE_CONTENT",
 		TemplateMissingValue: "MISSING_VALUE", TemplateAreaOrder: "AREA_ORDER",
+		TemplateTooManyCells: "TOO_MANY_CELLS",
 	}
 	for code, text := range want {
 		if string(code) != text {

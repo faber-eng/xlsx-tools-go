@@ -12,6 +12,7 @@ const (
 	TemplateActiveContent      TemplateErrorCode = "ACTIVE_CONTENT"
 	TemplateMissingValue       TemplateErrorCode = "MISSING_VALUE"
 	TemplateAreaOrder          TemplateErrorCode = "AREA_ORDER"
+	TemplateTooManyCells       TemplateErrorCode = "TOO_MANY_CELLS"
 )
 
 type TemplateError struct {

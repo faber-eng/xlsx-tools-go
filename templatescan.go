@@ -130,10 +130,31 @@ func matchPlaceholder(text string) (string, bool) {
 	}
 	first, _ := utf8.DecodeRuneInString(key)
 	last, _ := utf8.DecodeLastRuneInString(key)
-	if isJSSpace(first) || isJSSpace(last) {
+	if isJSSpace(first) || isInvisibleRune(first) || isJSSpace(last) || isInvisibleRune(last) {
 		return "", false
 	}
+	if area, rest, found := strings.Cut(key, "."); found {
+		before, _ := utf8.DecodeLastRuneInString(area)
+		after, _ := utf8.DecodeRuneInString(rest)
+		if isInvisibleRune(before) || isInvisibleRune(after) {
+			return "", false
+		}
+	}
 	return key, true
+}
+
+func isInvisibleRune(r rune) bool {
+	switch {
+	case r == 0xad || r == 0x61c || r == 0x180e || r == 0xfeff:
+		return true
+	case r >= 0x200b && r <= 0x200f:
+		return true
+	case r >= 0x202a && r <= 0x202e:
+		return true
+	case r >= 0x2060 && r <= 0x206f:
+		return true
+	}
+	return false
 }
 
 type placeholderScan struct {

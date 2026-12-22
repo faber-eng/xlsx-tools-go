@@ -417,9 +417,7 @@ func TestTemplateFillABadRowAbortsTheWriterAndRemovesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = writer.WriteRows([]Row{{Cells: []Cell{{Value: Int(1)}, {Value: Int(2)}, {Value: Int(3)}, {Value: Int(4)}, {Value: Int(5)}}}})
-	if err == nil || !strings.Contains(err.Error(), "the row has 5 cells, but the area has 3 columns (A to C)") {
-		t.Fatalf("got %v", err)
-	}
+	tplExpectTemplateError(t, err, TemplateTooManyCells, "The row has 5 cells, but the area has 3 columns (A to C).")
 	entries, _ := os.ReadDir(folder)
 	if len(entries) != 0 {
 		t.Fatalf("%d files stay", len(entries))
