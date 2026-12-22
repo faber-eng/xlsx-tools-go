@@ -22,3 +22,11 @@
 - Keep the fuzz corpus of the bench box between runs.
 - In the 0.18.1 gate run of 2026-12-21, `FuzzTemplateOpen` got 35.0% of its inputs past the zip layer: 1,578,479 of at least 4,511,000. The run started with the corpus of the earlier runs. The other cause of the change is not known.
 - The smoke run of 2026-12-21 found the attribute `r:id:` (two colons are not a name). The strict scanner now needs at most one colon, not at an end, and a name-start character after the colon. It also needs a binding for each prefix (`xml` always has one). `strictOutputProblem` checks both.
+
+**The 0.18.3 gate run (2026-12-22, commit b6e0be4): FAIL, explained, rerun passed**
+- This was the first full run with 4 targets at the same time, 30 minutes for each target. Six targets passed. `FuzzXlsxWorkbook` and `FuzzXLS` each had one input above the wall time limit of 5 seconds (`fuzzTimeLimit`). There was no panic and no wrong output.
+- `FuzzXlsxWorkbook`, 5.16 s: the input has 2 MB of sheet XML in 3,432 bytes, and the test reads it 5 times. It is slow only with the fuzz instrumentation: approximately 1.8 s, and 3.2 s at most in our runs. A normal build used 0.22 s at most. Thus 5 s of wall time has little margin for it.
+- `FuzzXLS`, 5.13 s: **cause not proved**. The same input used 0.3 s to 1.2 s with the instrumentation in all later runs. The two failures were 30 minutes apart, so one event on the bench box does not explain both.
+- The times of the two inputs are the same in 0.18.2 and 0.18.3 (40 runs each). The convert time of the `.xls` input is linear in the output text.
+- The rerun of both targets for 30 minutes passed, with the two inputs in the corpus. No run was above 3 seconds.
+- To do: the reader targets measure CPU time, as the template targets do. They also keep a wall time limit, because CPU time does not show a wait or a deadlock. Add the two inputs to `testdata/fuzz` in the same change.
