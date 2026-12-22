@@ -121,6 +121,21 @@ func TestTemplateMatchPlaceholder(t *testing.T) {
 	}
 }
 
+func TestTemplateInvisibleKeyEnds(t *testing.T) {
+	for _, hidden := range []rune{0xad, 0x61c, 0x180e, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202e, 0x2060, 0x2064, 0x206f, 0xfeff} {
+		for _, text := range []string{"{{" + string(hidden) + "date}}", "{{date" + string(hidden) + "}}", "{{" + string(hidden) + "}}"} {
+			if key, ok := matchPlaceholder(text); ok {
+				t.Errorf("%+q is a marker with the key %+q", text, key)
+			}
+		}
+	}
+	for _, key := range []string{"a\u200cb", "a\u00adb", "\u00acx\u00ae", "\u2010x\u2027", "\u2070x\u2070", "\U0001f3f4\U000e0067\U000e007f"} {
+		if got, ok := matchPlaceholder("{{" + key + "}}"); !ok || got != key {
+			t.Errorf("%+q: got %+q %v", key, got, ok)
+		}
+	}
+}
+
 func TestTemplateAreaOptionErrors(t *testing.T) {
 	data := tplFullTemplate(tplFullOptions{}).build(t)
 	_, err := tplOpen(t, data, TemplateOptions{Area: TableArea("Nope")})

@@ -162,8 +162,8 @@ func (f *areaFill) extraRows() int {
 
 func (f *areaFill) writeRow(cells []gridCell) error {
 	if len(cells) > f.width {
-		return fmt.Errorf("xlsx: the row has %d cells, but the area has %d columns (%s to %s)",
-			len(cells), f.width, appendColumnName(nil, f.plan.firstColumn-1), appendColumnName(nil, f.plan.lastColumn-1))
+		return templateError(TemplateTooManyCells, fmt.Sprintf("The row has %d cells, but the area has %d columns (%s to %s).",
+			len(cells), f.width, appendColumnName(nil, f.plan.firstColumn-1), appendColumnName(nil, f.plan.lastColumn-1)))
 	}
 	index := f.layout.nextRow
 	if err := f.owner.assertCanWrite(f.index, index+1); err != nil {

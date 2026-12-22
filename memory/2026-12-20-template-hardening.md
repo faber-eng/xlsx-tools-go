@@ -19,3 +19,8 @@
 
 **Saved mutant:** `testdata/template-fuzz/mutant-2953-full-template-type-xml-hostile.xlsx` comes from the `xml-hostile` mutator. It puts a `{{key}}` cell outside a `row` element. Before the `BAD_XML` check in the sheet scan, the open passed. Then the plan returned the plain error "The insert points need rows from 1 to 1,048,576 in strict ascending order".
 - CI: six heavy tests (`TestTemplateMutants`, the 256 MiB zip bomb, the 19,990-part template, the three `TestTemplateMemory` tests) skip under `-race` with `skipUnderRace`. A CI step runs them without `-race`. The race detector changes the heap and makes them slow: with them, one Linux job passed the 30-minute timeout.
+
+**0.18.3 (2026-12-22, npm 0.28.8):**
+- `isInvisibleKeyEnd` in `templatescan.go` has a fixed list, the same as `PLACEHOLDER_PATTERN` of npm. We did not use the Unicode category `Cf`, because its content depends on the Unicode version of Go and Node.js.
+- `TemplateTooManyCells` is a new code. The other named errors of npm 0.28.8 were in Go before.
+- The open does not check the parts that it does not read. The fill copies their compressed bytes.

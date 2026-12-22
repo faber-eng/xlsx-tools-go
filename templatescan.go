@@ -130,10 +130,24 @@ func matchPlaceholder(text string) (string, bool) {
 	}
 	first, _ := utf8.DecodeRuneInString(key)
 	last, _ := utf8.DecodeLastRuneInString(key)
-	if isJSSpace(first) || isJSSpace(last) {
+	if isInvisibleKeyEnd(first) || isInvisibleKeyEnd(last) {
 		return "", false
 	}
 	return key, true
+}
+
+func isInvisibleKeyEnd(r rune) bool {
+	switch {
+	case r == 0xad || r == 0x61c || r == 0x180e:
+		return true
+	case r >= 0x200b && r <= 0x200f:
+		return true
+	case r >= 0x202a && r <= 0x202e:
+		return true
+	case r >= 0x2060 && r <= 0x206f:
+		return true
+	}
+	return isJSSpace(r)
 }
 
 type placeholderScan struct {
