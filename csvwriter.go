@@ -56,13 +56,13 @@ func CreateCSVFile(path string, options CSVWriterOptions) (*CSVWriter, error) {
 	if _, _, err := checkCSVFormat(XlsxToCSVOptions{Delimiter: options.Delimiter, EOL: options.EOL}); err != nil {
 		return nil, err
 	}
-	file, err := os.Create(path)
+	file, err := os.Create(absolutePath(path))
 	if err != nil {
 		return nil, fmt.Errorf("xlsx: create file: %w", err)
 	}
 	writer, err := NewCSVWriter(file, options)
 	if err != nil {
-		return nil, errors.Join(err, file.Close(), os.Remove(path))
+		return nil, errors.Join(err, file.Close(), os.Remove(file.Name()))
 	}
 	writer.file = file
 	return writer, nil

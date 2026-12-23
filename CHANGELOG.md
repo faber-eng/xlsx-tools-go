@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.1 (2026-12-23)
+
+### Fixed
+
+- **A conversion to its own input file lost data.** With the same file as the input and the output, `CSVFileToXlsxFile` could give a file with only a part of the rows and no error. `JSONFileToXlsxFile`, `XlsFileToXlsxFile`, `XlsxFileToCSVFile`, `XlsxFileToJSONFile` and `CreateFile` of a template could destroy the input file. All versions with these functions have this problem. Now each function returns an error before it changes the file.
+- An `Abort` after `os.Chdir` could remove a file with the same name in the new folder, and leave the partial file in the old folder. The writers, `LazyFile` and the option `TempDir` now keep the folder of the start.
+- The command compared only the text of the two paths. It now also finds a link and a different spelling of the same file.
+
+### Changed
+
+- **Behaviour change: the same path as input and output is now always an error.** It is a `*ConvertError` with `ConvertBadOption`, or a `*ReadError` with `CodeIO` for a template. Before, this often worked for a small file, and a larger file lost data. If your code does this, write to a new file, then rename it.
+
 ## 0.19.0 (2026-12-23)
 
 ### Changed

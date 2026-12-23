@@ -76,6 +76,9 @@ func (w *Workbook) summaryFor(options ReadOptions, rows int) ConvertSummary {
 }
 
 func (w *Workbook) convertText(dst io.Writer, options ReadOptions, maxBytes int64, write func(*textOutput) (int, error)) (ConvertSummary, error) {
+	if err := w.refuseAsOutput(dst); err != nil {
+		return ConvertSummary{}, err
+	}
 	output := newTextOutput(dst)
 	output.limit, output.byDefault = fieldLimit(maxBytes, w.defaultOutput, defaultMaxOutputBytes)
 	rows, err := write(output)

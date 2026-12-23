@@ -185,7 +185,7 @@ func CreateFile(path string, options Options) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.Create(path)
+	file, err := os.Create(absolutePath(path))
 	if err != nil {
 		return nil, fmt.Errorf("xlsx: create file: %w", err)
 	}

@@ -178,7 +178,7 @@ type resolvedImageOptions struct {
 
 func resolveImageOptions(options Options) (resolvedImageOptions, error) {
 	resolved := resolvedImageOptions{
-		tempDir:            options.TempDir,
+		tempDir:            absolutePath(options.TempDir),
 		maxImageBytes:      defaultMaxImageBytes,
 		maxImages:          defaultMaxImages,
 		maxImageFiles:      defaultMaxImageFiles,

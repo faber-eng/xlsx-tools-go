@@ -16,13 +16,14 @@ import (
 	"time"
 
 	xlsx "github.com/faber-eng/xlsx-tools-go"
+	"github.com/faber-eng/xlsx-tools-go/internal/samefile"
 )
 
 const (
 	exitOK              = 0
 	exitConversionError = 1
 	exitUsageError      = 2
-	fallbackVersion     = "0.19.0"
+	fallbackVersion     = "0.19.1"
 )
 
 const help = `xlsx-tools: convert .xlsx files, .xls files, HTML tables, SpreadsheetML 2003 files and tab-separated text to and from CSV and JSON. Memory use stays flat.
@@ -457,7 +458,18 @@ func sameFile(input, output string) bool {
 	}
 	first, firstErr := filepath.Abs(input)
 	second, secondErr := filepath.Abs(output)
-	return firstErr == nil && secondErr == nil && first == second
+	if firstErr == nil && secondErr == nil && first == second {
+		return true
+	}
+	if info, err := os.Stat(input); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	file, err := os.Open(input)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	return samefile.IsOpenFile(file, output)
 }
 
 type destination struct {

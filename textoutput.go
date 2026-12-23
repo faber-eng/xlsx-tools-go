@@ -71,7 +71,7 @@ type LazyFile struct {
 }
 
 func NewLazyFile(path string) *LazyFile {
-	return &LazyFile{path: path}
+	return &LazyFile{path: absolutePath(path)}
 }
 
 func (f *LazyFile) Write(data []byte) (int, error) {
