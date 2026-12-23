@@ -11,17 +11,10 @@ import (
 
 func checkMutantWithinBounds(t *testing.T, data []byte, seed templateSeed) mutantOutcome {
 	t.Helper()
-	started := processCPUTime()
 	countFuzzExec()
-	outcome, problem := exerciseTemplate(data, seed)
-	elapsed := processCPUTime() - started
+	outcome, times, problem := runMutant(templateRun(data, seed))
 	tallyFuzzOutcome(outcome)
-	if problem != nil {
-		t.Fatalf("%s: %v", dumpMutant(t.Name(), data), problem)
-	}
-	if elapsed >= mutantCPULimit {
-		t.Fatalf("%s: took %s of CPU time", dumpMutant(t.Name(), data), elapsed)
-	}
+	checkMutantRuns(t, t.Name(), data, times, problem)
 	return outcome
 }
 
@@ -132,15 +125,8 @@ func TestTemplateMutants(t *testing.T) {
 		for _, kind := range made.kinds {
 			kindCounts[kind]++
 		}
-		started := processCPUTime()
-		outcome, problem := exerciseTemplate(made.data, seed)
-		elapsed := processCPUTime() - started
-		if problem != nil {
-			t.Fatalf("%s saved to %s: %v", label, dumpMutant(label, made.data), problem)
-		}
-		if elapsed >= mutantCPULimit {
-			t.Fatalf("%s saved to %s: took %s of CPU time", label, dumpMutant(label, made.data), elapsed)
-		}
+		outcome, times, problem := runMutant(templateRun(made.data, seed))
+		checkMutantRuns(t, label, made.data, times, problem)
 		if outcome.filled {
 			filled++
 		} else {
