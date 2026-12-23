@@ -82,6 +82,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `smlformulas.go` | The SpreadsheetML side: `ss:Formula` and `ss:ArrayRange`. |
 | `sharedstrings.go`, `readstyles.go`, `readvalues.go` | The shared string table, the date styles, and date, number and escape rules. |
 | `openoptions.go` | `OpenOption`, `WithEncoding` (a label that the reader does not know is an error at once), `WithMaxUncompressedBytes` (one budget of bytes for a workbook). `WithMaxSourceBytes` (the size of the source). `WithMaxTextBytes` and `WithMaxTextChars` give one counter of cell text for a workbook. `WithMaxCells` gives one counter of cell slots for a workbook. |
+| `limits.go` | The default limits and `cellAllowance`, the cell counter of the writer for HTML, `CSVToXlsx` and `JSONToXlsx`. Read `memory/2026-12-23-default-limits.md`. |
 | `converterror.go` | `ConvertError` and its codes. |
 | `templateerror.go`, `templateoptions.go` | `TemplateError` and its nine codes. `TemplateOptions`, `TableArea`, `CellArea`, and the template defaults of the open limits (64 MiB source, 256 MiB inflated) unless the caller passes `WithMaxSourceBytes` or `WithMaxUncompressedBytes`. |
 | `templateparts.go` | The rewrites of the parts that are not the area sheet: content types, workbook relationships, workbook, styles, tables, charts, drawings, and `styleDeriver`. |

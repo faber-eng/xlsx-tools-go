@@ -22,6 +22,7 @@ type CSVToXlsxOptions struct {
 	NoTypes        bool
 	KeepEmptyLines bool
 	SheetOverflow  SheetOverflow
+	MaxCells       int64
 }
 
 func checkDelimiter(delimiter string) (string, error) {
@@ -361,6 +362,10 @@ func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, 
 	if err := checkConversionOptions(options.Writer); err != nil {
 		return Result{}, err
 	}
+	allowance, err := newConversionAllowance(options.MaxCells, options.Writer.defaultCells)
+	if err != nil {
+		return Result{}, err
+	}
 	hasHeader := !options.NoHeader
 	types := !options.NoTypes
 	writerOptions := options.Writer
@@ -369,12 +374,16 @@ func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, 
 		writerOptions.FreezeRows = 1
 	}
 	target := newXlsxTarget(dst, writerOptions, overflow)
+	target.cells = &allowance
 	source := csvSource{reader: src, delimiter: delimiter, encoding: encoding, skipEmpty: !options.KeepEmptyLines}
 
 	var header *Row
 	var cells []Cell
 	onRecord := func(parser *csvParser) error {
 		if hasHeader && header == nil {
+			if err := target.claim(parser.fieldCount()); err != nil {
+				return err
+			}
 			row := csvHeaderRow(parser)
 			header = &row
 			return target.writeHeader(row)
@@ -387,6 +396,9 @@ func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, 
 			if err := target.nextSheet(header); err != nil {
 				return err
 			}
+		}
+		if err := target.claim(parser.fieldCount()); err != nil {
+			return err
 		}
 		cells = csvBodyRow(cells, parser, types)
 		return target.writeRow(Row{Cells: cells})

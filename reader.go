@@ -247,6 +247,7 @@ type Workbook struct {
 	styles            *dateStyleFlags
 	text              *textBudget
 	cells             *cellBudget
+	defaultOutput     int64
 	book              textBook
 	textFile          *textFile
 }
@@ -329,7 +330,7 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	if err != nil {
 		return nil, err
 	}
-	workbook := &Workbook{format: detected.format, file: file, temporary: temporary, text: limits.text, cells: limits.cells}
+	workbook := &Workbook{format: detected.format, file: file, temporary: temporary, text: limits.text, cells: limits.cells, defaultOutput: limits.outputBytes}
 	switch detected.format {
 	case formatXLS:
 		if err := workbook.openXLS(source, size, limits); err != nil {
@@ -695,7 +696,7 @@ func (w *Workbook) readRows(options ReadOptions, yield func(ReadRow, error) bool
 		if err != nil {
 			return yield(row, err)
 		}
-		if w.cells.used.Add(int64(len(row.Values))) > w.cells.limit {
+		if !w.cells.spend(max(len(row.Values), 1)) {
 			failure = w.cells.exceeded()
 			return false
 		}

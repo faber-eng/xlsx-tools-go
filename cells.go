@@ -89,6 +89,10 @@ type arrayFormula struct {
 	errorResult bool
 }
 
+func (c *gridCell) isBlank() bool {
+	return c.kind == kindEmpty && c.style == (Style{}) && c.formula == "" && c.image == nil
+}
+
 func emptyCell(style Style) gridCell {
 	return gridCell{kind: kindEmpty, style: style}
 }

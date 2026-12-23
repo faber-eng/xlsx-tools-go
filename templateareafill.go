@@ -416,15 +416,22 @@ func (f *areaFill) checkKnownKeys(object map[string]any) error {
 		listedKeys(objectKeys, maxListedObjectKeys), f.plan.name, listedKeys(f.plan.keys, maxListedAreaKeys), fix))
 }
 
+func (f *areaFill) addHTMLRow(row Row) error {
+	f.layout.allowance = &f.owner.htmlCells
+	err := f.addRow(row)
+	f.layout.allowance = nil
+	return err
+}
+
 func (f *areaFill) addHTMLText(text string) error {
-	if _, err := parseHTMLText(text, f.owner.styles, f.addRow); err != nil {
+	if _, err := parseHTMLText(text, f.owner.styles, f.addHTMLRow); err != nil {
 		return err
 	}
 	return f.owner.checkMerges(f.plan.sheetIndex)
 }
 
 func (f *areaFill) addHTMLReader(input io.Reader) error {
-	if _, err := parseHTMLRows(input, f.owner.styles, maxHTMLTagBytes, maxHTMLTagBytes, f.addRow); err != nil {
+	if _, err := parseHTMLRows(input, f.owner.styles, maxHTMLTagBytes, maxHTMLTagBytes, f.addHTMLRow); err != nil {
 		return err
 	}
 	return f.owner.checkMerges(f.plan.sheetIndex)

@@ -27,15 +27,28 @@ func xlsCell(value Value, location *time.Location, bold bool) Cell {
 	return cell
 }
 
-func xlsRow(values []Value, location *time.Location, header bool) Row {
+func xlsHeaderRow(values []Value, location *time.Location) Row {
 	if len(values) == 0 {
 		return Row{Cells: []Cell{{}}, Sparse: true}
 	}
 	cells := make([]Cell, len(values))
 	for index := range values {
-		cells[index] = xlsCell(values[index], location, header)
+		cells[index] = xlsCell(values[index], location, true)
 	}
 	return Row{Cells: cells, Sparse: true}
+}
+
+func (r *packedRow) fill(values []Value, location *time.Location) {
+	r.cells = r.cells[:0]
+	r.columns = r.columns[:0]
+	r.width = max(len(values), 1)
+	for index := range values {
+		if values[index].kind == ValueEmpty {
+			continue
+		}
+		r.cells = append(r.cells, xlsCell(values[index], location, false))
+		r.columns = append(r.columns, index)
+	}
 }
 
 func (w *Workbook) sourceSheetName(options XlsToXlsxOptions, index int) (string, error) {
@@ -89,11 +102,12 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	readOptions.BlankRows = false
 	var header *Row
 	nextNumber := 1
+	var body packedRow
 	for row, err := range w.Rows(readOptions) {
 		if err != nil {
 			return Result{}, joinAbort(err, target.abort(err))
 		}
-		if err := w.copyRow(target, row, &header, &nextNumber, location, hasHeader); err != nil {
+		if err := w.copyRow(target, row, &body, &header, &nextNumber, location, hasHeader); err != nil {
 			return Result{}, joinAbort(err, target.abort(err))
 		}
 	}
@@ -104,9 +118,9 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	return result, nil
 }
 
-func (w *Workbook) copyRow(target *xlsxTarget, row ReadRow, header **Row, nextNumber *int, location *time.Location, hasHeader bool) error {
+func (w *Workbook) copyRow(target *xlsxTarget, row ReadRow, body *packedRow, header **Row, nextNumber *int, location *time.Location, hasHeader bool) error {
 	if hasHeader && *header == nil && row.Number == 1 {
-		built := xlsRow(row.Values, location, true)
+		built := xlsHeaderRow(row.Values, location)
 		*header = &built
 		*nextNumber = 2
 		return target.writeHeader(built)
@@ -123,9 +137,9 @@ func (w *Workbook) copyRow(target *xlsxTarget, row ReadRow, header **Row, nextNu
 		}
 		gap = 0
 	}
-	body := xlsRow(row.Values, location, false)
-	body.SkipRows = gap
-	return target.writeRow(body)
+	body.fill(row.Values, location)
+	body.skipRows = gap
+	return target.writePacked(body)
 }
 
 func XlsToXlsx(src io.Reader, dst io.Writer, options XlsToXlsxOptions) (Result, error) {

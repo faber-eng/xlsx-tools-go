@@ -232,6 +232,7 @@ type openSheet struct {
 	merges          mergeList
 	sampleRows      [][]gridCell
 	sampleIndexes   []int
+	samplePacked    []packedShape
 	sampleCells     int
 	sampleChars     int
 	sampling        bool
@@ -319,6 +320,11 @@ type workbook struct {
 	columnNames   [][]byte
 }
 
+type packedShape struct {
+	columns []int
+	width   int
+}
+
 type numberSpan struct {
 	start, end int
 }
@@ -333,6 +339,14 @@ func (n *rowNumbers) reset(columns int) {
 	n.spans = n.spans[:0]
 	for range columns {
 		n.spans = append(n.spans, numberSpan{})
+	}
+}
+
+func (n *rowNumbers) resetPacked(shape packedShape) {
+	n.text = n.text[:0]
+	n.spans = slices.Grow(n.spans[:0], shape.width)[:shape.width]
+	for _, columnIndex := range shape.columns {
+		n.spans[columnIndex] = numberSpan{}
 	}
 }
 
@@ -545,27 +559,51 @@ func (w *workbook) openSheetForWrite() (*openSheet, error) {
 }
 
 func (w *workbook) writeRow(cells []gridCell) error {
-	sheet, err := w.openSheetForWrite()
+	sheet, err := w.startRow()
 	if err != nil {
 		return err
 	}
-	if err := w.assertCanWrite(1); err != nil {
+	if sheet.sampling {
+		return w.sampleRow(sheet, cells, packedShape{width: len(cells)})
+	}
+	return w.appendRow(cells, sheet.record.rows-1)
+}
+
+func (w *workbook) writePackedRow(cells []gridCell, shape packedShape) error {
+	sheet, err := w.startRow()
+	if err != nil {
 		return err
+	}
+	if sheet.sampling {
+		shape.columns = append(make([]int, 0, len(cells)), shape.columns...)
+		return w.sampleRow(sheet, cells, shape)
+	}
+	return w.appendPackedRow(cells, sheet.record.rows-1, shape)
+}
+
+func (w *workbook) startRow() (*openSheet, error) {
+	sheet, err := w.openSheetForWrite()
+	if err != nil {
+		return nil, err
+	}
+	if err := w.assertCanWrite(1); err != nil {
+		return nil, err
 	}
 	sheet.record.rows++
 	w.totalRows++
+	return sheet, nil
+}
 
-	if sheet.sampling {
-		sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
-		sheet.sampleIndexes = append(sheet.sampleIndexes, sheet.record.rows-1)
-		sheet.sampleCells += len(cells)
-		sheet.sampleChars += sampleCharacters(cells)
-		if len(sheet.sampleRows) >= w.options.widthSampleRows || sheet.sampleCells >= widthSampleCells || sheet.sampleChars >= widthSampleChars {
-			return w.startSheetData(sheet)
-		}
-		return nil
+func (w *workbook) sampleRow(sheet *openSheet, cells []gridCell, shape packedShape) error {
+	sheet.sampleRows = append(sheet.sampleRows, slices.Clone(cells))
+	sheet.sampleIndexes = append(sheet.sampleIndexes, sheet.record.rows-1)
+	sheet.samplePacked = append(sheet.samplePacked, shape)
+	sheet.sampleCells += shape.width
+	sheet.sampleChars += sampleCharacters(cells)
+	if len(sheet.sampleRows) >= w.options.widthSampleRows || sheet.sampleCells >= widthSampleCells || sheet.sampleChars >= widthSampleChars {
+		return w.startSheetData(sheet)
 	}
-	return w.appendRow(cells, sheet.record.rows-1)
+	return nil
 }
 
 func (w *workbook) skipRows(count int) error {
@@ -786,7 +824,9 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 func (w *workbook) startSheetData(sheet *openSheet) error {
 	rows := sheet.sampleRows
 	indexes := sheet.sampleIndexes
+	shapes := sheet.samplePacked
 	sheet.sampleRows = nil
+	sheet.samplePacked = nil
 	sheet.sampleIndexes = nil
 	sheet.sampleCells = 0
 	sheet.sampleChars = 0
@@ -794,7 +834,7 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 
 	widths := sheet.fixedWidths
 	if widths == nil {
-		widths = mergedWidths(columnWidths(rows, sheet.maxCharacters), sheet.fixedOverrides)
+		widths = mergedWidths(columnWidths(rows, shapes, sheet.maxCharacters), sheet.fixedOverrides)
 	}
 	sheet.widths = widths
 	if sheet.widthAware {
@@ -824,7 +864,13 @@ func (w *workbook) startSheetData(sheet *openSheet) error {
 	}
 	sheet.pending = append(sheet.pending, "<sheetData>"...)
 	for index, row := range rows {
-		if err := w.appendRow(row, indexes[index]); err != nil {
+		var err error
+		if shapes[index].columns == nil {
+			err = w.appendRow(row, indexes[index])
+		} else {
+			err = w.appendPackedRow(row, indexes[index], shapes[index])
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -843,6 +889,38 @@ func sampleCharacters(cells []gridCell) int {
 		}
 	}
 	return characters
+}
+
+func (w *workbook) appendPackedRow(cells []gridCell, rowIndex int, shape packedShape) error {
+	sheet := w.sheet
+	sheet.columnCount = max(sheet.columnCount, shape.width)
+	w.numbers.resetPacked(shape)
+	height := packedRowHeight(sheet, cells, shape.columns, &w.numbers)
+	w.rowText = strconv.AppendInt(w.rowText[:0], int64(rowIndex+1), 10)
+	xml := sheet.pending
+	xml = append(xml, `<row r="`...)
+	xml = append(xml, w.rowText...)
+	xml = append(xml, `" ht="`...)
+	xml = appendJSNumber(xml, height)
+	xml = append(xml, `" customHeight="1">`...)
+	for index := range cells {
+		var err error
+		xml, err = w.appendCell(xml, &cells[index], rowIndex, shape.columns[index])
+		if err != nil {
+			return err
+		}
+		if len(xml) >= rowPieceLength {
+			sheet.pending = xml
+			w.flushPending()
+			if w.failure != nil {
+				return w.failure
+			}
+			xml = sheet.pending
+		}
+	}
+	sheet.pending = append(xml, "</row>"...)
+	w.flushWhenFull(sheet)
+	return w.failure
 }
 
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
@@ -1239,6 +1317,36 @@ func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, li
 	return math.Min(height, limit)
 }
 
+func packedRowHeight(sheet *openSheet, cells []gridCell, columns []int, numbers *rowNumbers) float64 {
+	height := float64(minRowHeight)
+	for index := range cells {
+		cell := &cells[index]
+		columnIndex := columns[index]
+		length := displayLength(cell, numbers, columnIndex)
+		if length == 0 {
+			continue
+		}
+		lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
+		lines := 1.0
+		if !sheet.widthAware {
+			if cell.style.Wrap != WrapOff {
+				lines = math.Ceil(float64(length) / charactersPerLine)
+			}
+		} else if cell.kind == kindText && cellWraps(cell, sheet.columnOverrides, columnIndex) {
+			width := defaultColumnWidth
+			if columnIndex < len(sheet.rowWidths) && sheet.rowWidths[columnIndex] != 0 {
+				width = sheet.rowWidths[columnIndex]
+			}
+			lines = wrappedLineCount(cell.text, math.Max(1, math.Floor(width)))
+		}
+		height = max(height, lines*lineHeight)
+		if height >= sheet.maxRowHeight {
+			return sheet.maxRowHeight
+		}
+	}
+	return min(height, sheet.maxRowHeight)
+}
+
 func mergedWidths(calculated, fixed []float64) []float64 {
 	if fixed == nil {
 		return calculated
@@ -1254,10 +1362,20 @@ func mergedWidths(calculated, fixed []float64) []float64 {
 	return widths
 }
 
-func columnWidths(rows [][]gridCell, maxCharacters float64) []float64 {
+func columnWidths(rows [][]gridCell, shapes []packedShape, maxCharacters float64) []float64 {
 	var longest []int
 	var calculator widthCalculator
-	for _, row := range rows {
+	for rowNumber, row := range rows {
+		if shape := shapes[rowNumber]; shape.columns != nil {
+			for len(longest) < shape.width {
+				longest = append(longest, 0)
+			}
+			for index := range row {
+				columnIndex := shape.columns[index]
+				longest[columnIndex] = max(longest[columnIndex], calculator.cellWidth(&row[index]))
+			}
+			continue
+		}
 		for columnIndex := range row {
 			for len(longest) <= columnIndex {
 				longest = append(longest, 0)

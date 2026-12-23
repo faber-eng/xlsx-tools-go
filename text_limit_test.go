@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -77,9 +78,11 @@ func TestMaxTextLimitStopsAHostileFileQuickly(t *testing.T) {
 				t.Errorf("%s %s: %v", name, optionName, time.Since(began))
 			}
 		}
-		count, err := drainRows(openWith(t, file))
+		_, err := drainRows(openWith(t, file))
+		expectCodeLimit(t, name+" without the option", err, "more than 1073741824 bytes", "default of WithMaxTextBytes")
+		count, err := drainRows(openWith(t, file, WithMaxTextBytes(math.MaxInt64)))
 		if err != nil || count != hostileCells {
-			t.Errorf("%s without the option: %d rows, %v", name, count, err)
+			t.Errorf("%s with no limit: %d rows, %v", name, count, err)
 		}
 	}
 }

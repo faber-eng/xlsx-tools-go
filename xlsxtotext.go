@@ -12,6 +12,7 @@ type XlsxToCSVOptions struct {
 	EOL            string
 	BOM            bool
 	EscapeFormulas bool
+	MaxOutputBytes int64
 }
 
 type XlsxToJSONOptions struct {
@@ -19,6 +20,8 @@ type XlsxToJSONOptions struct {
 	Open   []OpenOption
 	Format JSONFormat
 	Rows   RowShape
+
+	MaxOutputBytes int64
 }
 
 type RowShape string
@@ -33,7 +36,17 @@ type ConvertSummary struct {
 	Sheet string
 }
 
+func checkMaxOutputBytes(limit int64) error {
+	if limit < 0 {
+		return convertError(ConvertBadOption, 0, "The MaxOutputBytes option must be a number of bytes, 0 or more")
+	}
+	return nil
+}
+
 func checkCSVFormat(options XlsxToCSVOptions) (string, string, error) {
+	if err := checkMaxOutputBytes(options.MaxOutputBytes); err != nil {
+		return "", "", err
+	}
 	delimiter := options.Delimiter
 	if delimiter == "" {
 		delimiter = ","
@@ -62,8 +75,9 @@ func (w *Workbook) summaryFor(options ReadOptions, rows int) ConvertSummary {
 	return ConvertSummary{Rows: rows, Sheet: name}
 }
 
-func (w *Workbook) convertText(dst io.Writer, options ReadOptions, write func(*textOutput) (int, error)) (ConvertSummary, error) {
+func (w *Workbook) convertText(dst io.Writer, options ReadOptions, maxBytes int64, write func(*textOutput) (int, error)) (ConvertSummary, error) {
 	output := newTextOutput(dst)
+	output.limit, output.byDefault = fieldLimit(maxBytes, w.defaultOutput, defaultMaxOutputBytes)
 	rows, err := write(output)
 	if err == nil {
 		err = output.flush()
@@ -84,7 +98,7 @@ func (w *Workbook) ToCSV(dst io.Writer, options XlsxToCSVOptions) (ConvertSummar
 		location = time.Local
 	}
 	fields := newCSVFieldWriter(delimiter, eol, options.EscapeFormulas, location)
-	return w.convertText(dst, options.ReadOptions, func(output *textOutput) (int, error) {
+	return w.convertText(dst, options.ReadOptions, options.MaxOutputBytes, func(output *textOutput) (int, error) {
 		if options.BOM {
 			output.pending = append(output.pending, byteOrderMark...)
 		}
@@ -224,11 +238,14 @@ func (w *Workbook) ToJSON(dst io.Writer, options XlsxToJSONOptions) (ConvertSumm
 	if err != nil {
 		return ConvertSummary{}, err
 	}
+	if err := checkMaxOutputBytes(options.MaxOutputBytes); err != nil {
+		return ConvertSummary{}, err
+	}
 	location := options.Location
 	if location == nil {
 		location = time.Local
 	}
-	return w.convertText(dst, options.ReadOptions, func(output *textOutput) (int, error) {
+	return w.convertText(dst, options.ReadOptions, options.MaxOutputBytes, func(output *textOutput) (int, error) {
 		writer := &jsonRowWriter{ndjson: ndjson, location: location}
 		if arrays {
 			for row, err := range w.Rows(options.ReadOptions.withoutFormulas()) {

@@ -30,6 +30,7 @@ type JSONToXlsxOptions struct {
 	Types          bool
 	MaxRecordBytes int
 	SheetOverflow  SheetOverflow
+	MaxCells       int64
 }
 
 func checkJSONInputFormat(format JSONFormat) (jsonFormat, error) {
@@ -214,12 +215,17 @@ func JSONToXlsx(src io.Reader, dst io.Writer, options JSONToXlsxOptions) (Result
 	if err != nil {
 		return Result{}, err
 	}
+	allowance, err := newConversionAllowance(options.MaxCells, options.Writer.defaultCells)
+	if err != nil {
+		return Result{}, err
+	}
 	writerOptions := options.Writer
 	writerOptions.DetectNumbers = options.Types
 	if writerOptions.FreezeRows == 0 {
 		writerOptions.FreezeRows = 1
 	}
 	target := newXlsxTarget(dst, writerOptions, overflow)
+	target.cells = &allowance
 	convert := &jsonConversion{
 		target:    target,
 		options:   options,
@@ -316,6 +322,9 @@ func (c *jsonConversion) startColumns() error {
 			c.known[active[index].Key] = struct{}{}
 		}
 	}
+	if err := c.target.claim(len(active)); err != nil {
+		return err
+	}
 	header := objectHeaderRow(active)
 	c.header = &header
 	return c.target.writeHeader(header)
@@ -337,6 +346,9 @@ func (c *jsonConversion) add() error {
 		if err := c.target.nextSheet(c.header); err != nil {
 			return err
 		}
+	}
+	if err := c.target.claim(len(c.builder.columns)); err != nil {
+		return err
 	}
 	return c.target.writeRow(Row{Cells: c.builder.build(&c.record)})
 }

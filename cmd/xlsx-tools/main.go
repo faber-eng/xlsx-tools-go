@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -75,7 +76,13 @@ From a workbook file:
   --max-source-bytes <number>
                              The largest input in bytes. Stops a huge file or a huge stream on standard input.
   --max-text-chars <number>  The most text that the reader gives out, in UTF-16 characters. Stops a file that repeats one long string.
+                             The default is 1073741824 bytes of UTF-8 text.
   --max-cells <number>       The most cell slots that the reader gives out. A row has one slot for each column up to its last cell. Stops a file of far-right cells.
+                             The default is 500000000.
+  --max-output-bytes <number>
+                             The most bytes of CSV or JSON output. The default is 4294967296.
+
+Each --max- option of a limit also takes the value none, for no limit. --max-column-width is not a limit of this kind.
 
 To .xlsx:
   --no-header                The first CSV record is data, not a header.
@@ -83,6 +90,7 @@ To .xlsx:
   --types                    JSON input: also write numbers and dates in strings as typed cells.
   --no-auto-width            Do not calculate the column widths. The tool then holds back no rows, so the first rows reach the file sooner.
   --max-column-width <n>     The largest calculated column width, in characters, from 1 to 255. The default is 50.
+  --max-cells <number>       CSV or JSON input: the most cells that the tool writes, with the padding cells. The least value is 1. The default is 500000000.
 
 From a workbook file to .xlsx:
   The tool copies the values of one sheet. It copies no formulas, styles or other sheets.
@@ -119,6 +127,7 @@ var optionSpecs = map[string]optionSpec{
 	"max-source-bytes":       {takesValue: true},
 	"max-text-chars":         {takesValue: true},
 	"max-cells":              {takesValue: true},
+	"max-output-bytes":       {takesValue: true},
 	"sheet-overflow":         {takesValue: true},
 	"extra-keys":             {takesValue: true},
 	"encoding":               {takesValue: true},
@@ -343,6 +352,9 @@ func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) 
 	if !found {
 		return 0, false, nil
 	}
+	if value == "none" {
+		return math.MaxInt64, true, nil
+	}
 	number, err := strconv.ParseInt(value, 10, 64)
 	if !allDigits(value) || err != nil {
 		unit := "bytes"
@@ -352,9 +364,17 @@ func byteLimitOf(arguments parsedArguments, option string) (int64, bool, error) 
 		case "max-cells":
 			unit = "cells"
 		}
-		return 0, false, usagef("--%s must be a number of %s, 0 or more", option, unit)
+		return 0, false, usagef("--%s must be a number of %s, 0 or more, or none", option, unit)
 	}
 	return number, true, nil
+}
+
+func fieldLimitOf(arguments parsedArguments, option string) (int64, error) {
+	limit, found, err := byteLimitOf(arguments, option)
+	if err == nil && found && limit == 0 {
+		return 0, usagef("--%s must be 1 or more, or none, for this conversion", option)
+	}
+	return limit, err
 }
 
 func encodingOptionOf(arguments parsedArguments) ([]xlsx.OpenOption, error) {
@@ -518,6 +538,10 @@ func (c conversion) fromXlsx() error {
 	if err != nil {
 		return err
 	}
+	maxOutputBytes, err := fieldLimitOf(c.arguments, "max-output-bytes")
+	if err != nil {
+		return err
+	}
 	sheetValue, hasSheet := c.arguments.value("sheet")
 	sheet, err := sheetOf(c.input, sheetValue, hasSheet, encodingOptions)
 	if err != nil {
@@ -535,7 +559,7 @@ func (c conversion) fromXlsx() error {
 				delimiter = "\t"
 			}
 		}
-		options := xlsx.XlsxToCSVOptions{ReadOptions: read, Delimiter: delimiter, BOM: c.arguments.flags["bom"], EscapeFormulas: c.arguments.flags["escape-formulas"]}
+		options := xlsx.XlsxToCSVOptions{ReadOptions: read, Delimiter: delimiter, BOM: c.arguments.flags["bom"], EscapeFormulas: c.arguments.flags["escape-formulas"], MaxOutputBytes: maxOutputBytes}
 		eol, hasEOL, err := choice(c.arguments, "eol", "lf", "crlf")
 		if err != nil {
 			return err
@@ -560,7 +584,7 @@ func (c conversion) fromXlsx() error {
 		return err
 	}
 	read.HeaderRow = headerRow
-	options := xlsx.XlsxToJSONOptions{ReadOptions: read, Format: xlsx.JSONFormat(format), Rows: xlsx.RowsAsObjects}
+	options := xlsx.XlsxToJSONOptions{ReadOptions: read, Format: xlsx.JSONFormat(format), Rows: xlsx.RowsAsObjects, MaxOutputBytes: maxOutputBytes}
 	if c.arguments.flags["arrays"] {
 		options.Rows = xlsx.RowsAsArrays
 	}
@@ -632,6 +656,10 @@ func (c conversion) toXlsx() error {
 	if err != nil {
 		return err
 	}
+	maxCells, err := fieldLimitOf(c.arguments, "max-cells")
+	if err != nil {
+		return err
+	}
 	sheetName, _ := c.arguments.value("sheet")
 	writer := xlsx.Options{SheetName: sheetName, Location: c.location(), AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth}
 	source, closeSource, err := openSource(c.input, c.env)
@@ -659,6 +687,7 @@ func (c conversion) toXlsx() error {
 			NoHeader:      c.arguments.flags["no-header"],
 			NoTypes:       c.arguments.flags["no-types"],
 			SheetOverflow: overflow,
+			MaxCells:      maxCells,
 		})
 		return target.finish(err)
 	}
@@ -676,6 +705,7 @@ func (c conversion) toXlsx() error {
 		Types:         c.arguments.flags["types"],
 		ExtraKeys:     xlsx.ExtraKeys(extraKeys),
 		SheetOverflow: overflow,
+		MaxCells:      maxCells,
 	})
 	return target.finish(err)
 }
@@ -747,11 +777,14 @@ func runSheets(arguments parsedArguments, env environment) error {
 func describe(err error) string {
 	var converted *xlsx.ConvertError
 	var read *xlsx.ReadError
+	var limited *xlsx.WorkbookLimitError
 	switch {
 	case errors.As(err, &converted):
 		return fmt.Sprintf("%s [%s]", converted.Message, converted.Code)
 	case errors.As(err, &read):
 		return fmt.Sprintf("%s [%s]", read.Message, read.Code)
+	case errors.As(err, &limited):
+		return fmt.Sprintf("%s [%s]", limited.Message, limited.Code)
 	}
 	return strings.TrimPrefix(err.Error(), "xlsx: ")
 }

@@ -22,6 +22,9 @@ type openSettings struct {
 	hasMaxCells          bool
 	encoding             string
 	hasEncoding          bool
+	defaultText          int64
+	defaultCells         int64
+	defaultOutput        int64
 }
 
 func WithMaxUncompressedBytes(limit int64) OpenOption {
@@ -61,6 +64,14 @@ func WithMaxCells(limit int64) OpenOption {
 	}
 }
 
+func withDefaultLimits(textBytes, cells, outputBytes int64) OpenOption {
+	return func(settings *openSettings) {
+		settings.defaultText = textBytes
+		settings.defaultCells = cells
+		settings.defaultOutput = outputBytes
+	}
+}
+
 func WithEncoding(label string) OpenOption {
 	return func(settings *openSettings) {
 		settings.encoding = label
@@ -76,6 +87,7 @@ type openLimits struct {
 	text         *textBudget
 	maxSource    int64
 	hasMaxSource bool
+	outputBytes  int64
 }
 
 func resolveOpenOptions(options []OpenOption) (openLimits, error) {
@@ -100,18 +112,27 @@ func resolveOpenOptions(options []OpenOption) (openLimits, error) {
 		limits.maxSource = settings.maxSourceBytes
 		limits.hasMaxSource = true
 	}
-	if settings.hasMaxText {
-		if settings.maxText < 0 {
-			return limits, errors.New("xlsx: MaxTextBytes and MaxTextChars must be a number of 0 or more")
-		}
-		limits.text = &textBudget{limit: settings.maxText, unit: settings.textUnit}
+	text, textByDefault := settings.maxText, !settings.hasMaxText
+	if textByDefault {
+		text = defaultOr(settings.defaultText, defaultMaxTextBytes)
 	}
-	if settings.hasMaxCells {
-		if settings.maxCells < 0 {
-			return limits, errors.New("xlsx: MaxCells must be a number of cells, 0 or more")
-		}
-		limits.cells = &cellBudget{limit: settings.maxCells}
+	if text < 0 {
+		return limits, errors.New("xlsx: MaxTextBytes and MaxTextChars must be a number of 0 or more")
 	}
+	if text != math.MaxInt64 {
+		limits.text = newTextBudget(text, settings.textUnit, textByDefault)
+	}
+	cells, cellsByDefault := settings.maxCells, !settings.hasMaxCells
+	if cellsByDefault {
+		cells = defaultOr(settings.defaultCells, defaultMaxCells)
+	}
+	if cells < 0 {
+		return limits, errors.New("xlsx: MaxCells must be a number of cells, 0 or more")
+	}
+	if cells != math.MaxInt64 {
+		limits.cells = newCellBudget(cells, cellsByDefault)
+	}
+	limits.outputBytes = settings.defaultOutput
 	if settings.hasEncoding {
 		encoding, found := lookupTextEncoding(settings.encoding)
 		if !found {
@@ -185,16 +206,23 @@ const (
 )
 
 type textBudget struct {
-	limit int64
-	used  atomic.Int64
-	unit  textUnit
+	limit     int64
+	remaining atomic.Int64
+	unit      textUnit
+	byDefault bool
+}
+
+func newTextBudget(limit int64, unit textUnit, byDefault bool) *textBudget {
+	budget := &textBudget{limit: limit, unit: unit, byDefault: byDefault}
+	budget.remaining.Store(limit)
+	return budget
 }
 
 func (b *textBudget) exceeded() error {
 	if b.unit == unitUTF16 {
 		return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d characters of cell text. This is the MaxTextChars limit.", b.limit))
 	}
-	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d bytes of cell text. This is the MaxTextBytes limit.", b.limit))
+	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d bytes of cell text. %s", b.limit, limitReason("MaxTextBytes", "WithMaxTextBytes", b.byDefault)))
 }
 
 func (b *textBudget) spend(text string) error {
@@ -205,17 +233,28 @@ func (b *textBudget) spend(text string) error {
 	if b.unit == unitUTF16 {
 		count = int64(utf16Length(text))
 	}
-	if b.used.Add(count) > b.limit {
+	if b.remaining.Add(-count) < 0 {
 		return b.exceeded()
 	}
 	return nil
 }
 
 type cellBudget struct {
-	limit int64
-	used  atomic.Int64
+	limit     int64
+	remaining atomic.Int64
+	byDefault bool
+}
+
+func newCellBudget(limit int64, byDefault bool) *cellBudget {
+	budget := &cellBudget{limit: limit, byDefault: byDefault}
+	budget.remaining.Store(limit)
+	return budget
+}
+
+func (b *cellBudget) spend(count int) bool {
+	return b.remaining.Add(-int64(count)) >= 0
 }
 
 func (b *cellBudget) exceeded() error {
-	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d cell slots. This is the MaxCells limit.", b.limit))
+	return readError(CodeLimit, fmt.Sprintf("The workbook gave more than %d cell slots. %s", b.limit, limitReason("MaxCells", "WithMaxCells", b.byDefault)))
 }
