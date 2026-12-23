@@ -29,7 +29,7 @@
 - `FuzzXLS`, 5.13 s: **cause not proved**. The same input used 0.3 s to 1.2 s with the instrumentation in all later runs. The two failures were 30 minutes apart, so one event on the bench box does not explain both.
 - The times of the two inputs are the same in 0.18.2 and 0.18.3 (40 runs each). The convert time of the `.xls` input is linear in the output text.
 - The rerun of both targets for 30 minutes passed, with the two inputs in the corpus. No run was above 3 seconds.
-- To do: the reader targets measure CPU time, as the template targets do. They also keep a wall time limit, because CPU time does not show a wait or a deadlock. Add the two inputs to `testdata/fuzz` in the same change.
+- Since 2026-12-23, the reader targets have a limit of 5 s of CPU time and a limit of 10 s of wall time. CPU time does not show a wait or a deadlock, so the wall limit stays. The repeat rule and the log are the same as for the templates. The limits are in `reader_fuzz_time_test.go`, and the two inputs are in `testdata/fuzz`.
 
 **The 0.19.0 gate run (2026-12-23, commit 261e313): FAIL, accepted with an explanation**
 - Seven of eight targets passed. `FuzzTemplateOpen` had one 5 KB input with 2.24 s of CPU time. The same input uses 10 ms in a normal build.
