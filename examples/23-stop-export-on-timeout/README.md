@@ -20,7 +20,7 @@ The program runs the same export 4 times:
 | Deadline in the past | `context deadline exceeded`. |
 
 - **Check the context for each page.** `ctx.Err()` runs before each page. A cancel stops the export at the next page.
-- **Abort.** `writer.Abort(err)` removes the partial file. The program joins the error and the abort result with `errors.Join`.
+- **Abort.** `writer.Abort(err)` removes the new data. An old file at the path does not change. The program joins the error and the abort result with `errors.Join`.
 - **No partial file.** After each stopped run, the program checks the path. The file does not exist.
 - **Page size.** A small page stops the export soon. A page of 1,000 rows is a good size for a real export.
 

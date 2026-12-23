@@ -131,19 +131,11 @@ The function `exportOrders` is your code. It writes all rows, calls `Abort` on a
 
 ## Write to a file
 
-`CreateFile` calls `os.Create`. It truncates an existing file at once. If the export fails, `Abort` removes the file, and the old file is gone. Write to a `.part` file and rename it when the export is complete:
+`CreateFile` writes to a temporary file in the folder of the output. `Close` renames it over the output. If the export fails, call `Abort`. The old file then does not change. Do not write to a `.part` file yourself.
 
-```go
-func exportFile(path string, pages [][]Order) error {
-	partPath := path + ".part"
-	if err := writeOrders(partPath, pages); err != nil {
-		return err
-	}
-	return os.Rename(partPath, path)
-}
-```
-
-`Close` and `Abort` remove the `.part` file when the export fails. On Windows, `os.Rename` replaces the target file.
+- The new file does not keep the access list of the old file. For a private report, limit the folder.
+- The user must have the right to make files in the folder. In a container, mount the folder and not one file.
+- To write directly into a file, open it with `os.Create` and pass it to `NewWriter`. A failed export then destroys the old file.
 
 ## Context and cancel
 
@@ -302,7 +294,7 @@ func addPictureAndChart(writer *xlsx.Writer) error {
 - `Values` and `Categories` are a column letter (`"B"`, all data rows), a range of one column or one row (`"B2:B13"`, capital letters, no sheet name). `Key` and `CategoriesKey` give the column of a `WriteObjects` key.
 - The data sheet (`DataSheet`, default the open sheet) must be open or complete. Write the data sheet first. Then call `AddSheet("Summary", xlsx.AtPosition(0))` and add the charts with `DataSheet: "Sheet1"`.
 - The file has no cached chart values. Excel, LibreOffice and Google Sheets draw the chart. macOS Quick Look and Numbers show an empty chart.
-- A bad chart returns `*xlsx.ChartError` with `CodeBadRange`, `CodeBadSheet`, `CodeBadOption`, `CodeTooManySeries` or `CodeTooManyCharts`. The limits are 255 series, 64 charts on a sheet and 4,096 in a workbook. The error stops the writer: it removes the partial file, and each later call fails, also `Close`. A key is ambiguous when it is in two columns, or when a different key is in its column. Use a column letter then.
+- A bad chart returns `*xlsx.ChartError` with `CodeBadRange`, `CodeBadSheet`, `CodeBadOption`, `CodeTooManySeries` or `CodeTooManyCharts`. The limits are 255 series, 64 charts on a sheet and 4,096 in a workbook. The error stops the writer. An old file at the path does not change, and each later call fails, also `Close`. A key is ambiguous when it is in two columns, or when a different key is in its column. Use a column letter then.
 
 ## Read files
 
@@ -420,7 +412,7 @@ summary, err := csvFile.Close()
 ```
 
 - `NewCSVWriter(output io.Writer, options)` writes to a stream. `WriteRows([][]xlsx.Value)` writes a batch. `RowCount()` counts the rows.
-- A write error, a bad value or a row of more than 16,384 values stops the writer and removes the partial file. After that, each call returns an error. `Abort(cause)` also removes the file, or calls `CloseWithError(cause)` on a pipe. `Abort` after `Close` does nothing, so `defer csvFile.Abort(nil)` is safe.
+- A write error, a bad value or a row of more than 16,384 values stops the writer. An old file at the path does not change. After that, each call returns an error. `Abort(cause)` does the same, or calls `CloseWithError(cause)` on a pipe. `Abort` after `Close` does nothing, so `defer csvFile.Abort(nil)` is safe.
 - `CSVWriterOptions`: `Delimiter` (one character), `EOL` (`"\r\n"` or `"\n"`), `NoBOM`, `NoEscapeFormulas` and `Location`. The byte order mark and the formula escape (a `'` before a text that starts with `=`, `+`, `-`, `@`, a tab or a CR) are on by default.
 - The text of each value is the same as in `XlsxToCSV`. The memory is flat: the writer keeps no rows.
 

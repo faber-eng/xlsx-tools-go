@@ -29,7 +29,7 @@ Output: `examples/output/26-invoice.xlsx`
 - **Rows below move.** The total row was row 9. With 23 lines it is row 31. `=SUM(B8:B8)` becomes `=SUM(B8:B30)`.
 - **A total above the lines.** The grand total in row 5 is above the area. The library writes it before it knows how many lines you write. It writes a hidden name, `_fill_1`, and defines the name after the last line: `'Invoice'!$D$8:$D$30`. The formula bar shows `=SUM(_fill_1)`. The same is true for `=D8/$D$9` in the area row. This formula becomes `=D8/_fill_2` in the first line, `=D9/_fill_2` in the next line, and so on. `_fill_2` is `'Invoice'!$D$31`.
 - **Pages.** The program reads the lines in pages of 10, as an application reads rows from a database. Only one page is in memory at a time.
-- **A clean stop.** `Abort` removes the output file when your own code fails. When a call of the writer fails, the writer aborts itself and removes the file.
+- **A clean stop.** Call `Abort` when your own code fails. When a call of the writer fails, the writer aborts itself. In both cases, an old output file does not change.
 
 ## Rules
 

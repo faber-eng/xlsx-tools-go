@@ -2,6 +2,8 @@ package xlsx
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +92,36 @@ func TestTimedFuzzRunMeasuresAWaitAsWallTime(t *testing.T) {
 	sample := timedFuzzRun(func() { time.Sleep(60 * time.Millisecond) })()
 	if sample.wall < 50*time.Millisecond || sample.cpu >= sample.wall {
 		t.Fatalf("a wait of 60 ms gave %v", sample)
+	}
+}
+
+func TestSlowFirstFuzzRunGoesToTheFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "slow.txt")
+	t.Setenv("TEMPLATE_FUZZ_SLOW_FILE", path)
+	samples := []fuzzSample{{cpu: readerFuzzCPULimit}, {}}
+	calls := 0
+	failures := failuresOf(func(recorder testing.TB) {
+		checkFuzzTime(recorder, "label", []byte("input"), func() fuzzSample {
+			calls++
+			return samples[calls-1]
+		})
+	})
+	data, err := os.ReadFile(path)
+	if err != nil || len(failures) != 0 || calls != 2 {
+		t.Fatalf("%d runs, failures %q, %v", calls, failures, err)
+	}
+	if strings.Count(string(data), "\n") != 1 || !strings.Contains(string(data), "label") {
+		t.Fatalf("the file has %q", data)
+	}
+}
+
+func TestTimedFuzzRunMeasuresTheProcessorTime(t *testing.T) {
+	const busy = 300 * time.Millisecond
+	sample := timedFuzzRun(func() {
+		for started := processCPUTime(); processCPUTime()-started < busy; {
+		}
+	})()
+	if sample.cpu < busy {
+		t.Fatalf("a busy loop of %v gave %v", busy, sample)
 	}
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A failed export keeps the old output file.** This applies to each function that writes to a path: `CreateFile`, `CreateCSVFile`, `LazyFile`, the file conversions, `CreateFile` of a template and the command. The library makes a temporary file in the same folder and renames it at the end. Before, a failed export or an `Abort` removed the old file. What you must know:
+  - **The new file can give more people access than the old file**, because it does not keep access lists. If you limit who can read a report, limit the folder, or open the file with `os.Create` and pass it to `NewWriter`. See "The output file" in the README.
+  - An export now fails when the user cannot make a file in the folder. It also fails when a container mounts only the output file. Mount the folder, or pass a stream.
+  - On Windows, `Close` fails when another program has the old file open. Before, the library could overwrite the file in some of these cases.
+  - The old and the new file need disk space at the same time. A stopped process can leave a file with the name `.xlsx-tools-<16 hex characters>.tmp`.
+  - The output path has no file that grows. A program that watches the size of the file sees nothing until the end.
+- An `Abort` of a template writer during `Close` has one clear result. `Close` returns the error and the old file stays, or `Close` reports success and the new file is complete.
+
+### Fixed
+
+- A failed export to a device or a pipe tried to remove the device or the pipe.
+
 ## 0.19.1 (2026-12-23)
 
 ### Fixed

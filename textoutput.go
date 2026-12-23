@@ -1,11 +1,12 @@
 package xlsx
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
+
+	"github.com/faber-eng/xlsx-tools-go/internal/outfile"
 )
 
 const textFlushBytes = 65536
@@ -64,27 +65,33 @@ func (o *textOutput) abort(cause error) error {
 }
 
 type LazyFile struct {
-	path    string
-	file    *os.File
-	created bool
-	closed  bool
+	path   string
+	file   *outfile.File
+	closed bool
 }
 
 func NewLazyFile(path string) *LazyFile {
 	return &LazyFile{path: absolutePath(path)}
 }
 
+func (f *LazyFile) open() error {
+	if f.file != nil {
+		return nil
+	}
+	file, err := outfile.Open(f.path)
+	if err != nil {
+		return err
+	}
+	f.file = file
+	return nil
+}
+
 func (f *LazyFile) Write(data []byte) (int, error) {
 	if f.closed {
 		return 0, os.ErrClosed
 	}
-	if f.file == nil {
-		file, err := os.Create(f.path)
-		if err != nil {
-			return 0, err
-		}
-		f.file = file
-		f.created = true
+	if err := f.open(); err != nil {
+		return 0, err
 	}
 	return f.file.Write(data)
 }
@@ -93,19 +100,11 @@ func (f *LazyFile) Close() error {
 	if f.closed {
 		return nil
 	}
-	if f.file == nil {
-		file, err := os.Create(f.path)
-		if err != nil {
-			f.closed = true
-			return err
-		}
-		f.file = file
-		f.created = true
-	}
 	f.closed = true
-	file := f.file
-	f.file = nil
-	return file.Close()
+	if err := f.open(); err != nil {
+		return err
+	}
+	return f.file.Commit(nil)
 }
 
 func (f *LazyFile) CloseWithError(error) error {
@@ -113,17 +112,8 @@ func (f *LazyFile) CloseWithError(error) error {
 		return nil
 	}
 	f.closed = true
-	var closeErr error
-	if f.file != nil {
-		closeErr = f.file.Close()
-		f.file = nil
+	if f.file == nil {
+		return nil
 	}
-	if !f.created {
-		return closeErr
-	}
-	removeErr := os.Remove(f.path)
-	if errors.Is(removeErr, os.ErrNotExist) {
-		removeErr = nil
-	}
-	return errors.Join(closeErr, removeErr)
+	return f.file.Discard()
 }

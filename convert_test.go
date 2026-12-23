@@ -200,8 +200,8 @@ func TestCSVToXlsxFileDoesNotTouchTheOutputOnABadInput(t *testing.T) {
 	if !errors.As(err, &converted) || converted.Code != ConvertBadCSV {
 		t.Fatalf("got %v", err)
 	}
-	if _, statErr := os.Stat(output); statErr == nil {
-		t.Error("the partial output file must be removed")
+	if content, _ := os.ReadFile(output); string(content) != "keep me" {
+		t.Errorf("the output changed: %q", content)
 	}
 }
 

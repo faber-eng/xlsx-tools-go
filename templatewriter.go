@@ -6,7 +6,6 @@ import (
 	"io"
 	"iter"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/faber-eng/xlsx-tools-go/internal/outfile"
 	"github.com/faber-eng/xlsx-tools-go/internal/samefile"
 )
 
@@ -217,7 +217,7 @@ type TemplateWriter struct {
 	typing      typingOptions
 	maxRows     int
 	target      io.Writer
-	file        *os.File
+	file        *outfile.File
 	names       []string
 	handles     []*TemplateAreaWriter
 	fills       []*areaFill
@@ -228,6 +228,7 @@ type TemplateWriter struct {
 	stopping    atomic.Bool
 	stopMu      sync.Mutex
 	stopCause   error
+	committed   bool
 
 	out          *templateOutput
 	archive      *zipArchive
@@ -268,7 +269,7 @@ func (w *TemplateWriter) closedError() error {
 
 func (w *TemplateWriter) requestStop(cause error) {
 	w.stopMu.Lock()
-	if !w.stopping.Load() {
+	if !w.committed && !w.stopping.Load() {
 		w.stopCause = cause
 		w.stopping.Store(true)
 	}
@@ -287,6 +288,13 @@ func (w *TemplateWriter) stoppedError() error {
 		return readError(CodeClosed, "The writer is closed")
 	}
 	return readErrorCause(CodeClosed, "The writer is closed: "+cause.Error(), cause)
+}
+
+func (w *TemplateWriter) commitOutput() error {
+	w.stopMu.Lock()
+	w.committed = !w.stopping.Load()
+	w.stopMu.Unlock()
+	return w.checkStop()
 }
 
 func (w *TemplateWriter) checkStop() error {
@@ -585,26 +593,14 @@ func (w *TemplateWriter) closeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	if err := file.Close(); err != nil {
-		return errors.Join(err, os.Remove(file.Name()))
-	}
-	return nil
+	return w.file.Commit(w.commitOutput)
 }
 
 func (w *TemplateWriter) removeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	closeErr := file.Close()
-	removeErr := os.Remove(file.Name())
-	if errors.Is(removeErr, os.ErrNotExist) {
-		removeErr = nil
-	}
-	return errors.Join(closeErr, removeErr)
+	return w.file.Discard()
 }
 
 func (w *TemplateWriter) result() TemplateResult {
@@ -679,7 +675,7 @@ func (w *TemplateWriter) ensureStarted() error {
 		if err := w.template.refuseAsOutput(w.path); err != nil {
 			return err
 		}
-		file, err := os.Create(w.path)
+		file, err := outfile.Open(w.path)
 		if err != nil {
 			return fmt.Errorf("xlsx: create file: %w", err)
 		}
