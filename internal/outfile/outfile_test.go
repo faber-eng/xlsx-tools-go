@@ -133,6 +133,33 @@ func TestRefusedCommitKeepsTheOldFile(t *testing.T) {
 	expectNoTemporaryFile(t, folder)
 }
 
+func TestFailedWriteStopsTheCommit(t *testing.T) {
+	folder := t.TempDir()
+	path := putFile(t, filepath.Join(folder, "out"), "old", 0o600)
+	file := mustOpen(t, path)
+	mustWrite(t, file, "half")
+	working := file.file
+	readOnly, err := os.Open(file.temporary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.file = readOnly
+	_, failure := file.Write([]byte("lost"))
+	file.file = working
+	readOnly.Close()
+	if failure == nil {
+		t.Fatal("the write gave no error")
+	}
+	if _, err := file.Write([]byte("later")); err != failure {
+		t.Fatalf("a write after the failure: %v", err)
+	}
+	if err := file.Commit(nil); !errors.Is(err, failure) {
+		t.Fatalf("%v", err)
+	}
+	expectText(t, path, "old")
+	expectNoTemporaryFile(t, folder)
+}
+
 func TestFailedRenameKeepsWhatIsAtThePath(t *testing.T) {
 	folder := t.TempDir()
 	path := filepath.Join(folder, "out")

@@ -202,3 +202,27 @@ func TestLazyFileWithoutAWrite(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestAdvisedDirectWriteOverALongerFileOpens(t *testing.T) {
+	path := keepOutputInput(t.TempDir(), "report.xlsx", bytes.Repeat([]byte("x"), 200000))
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, err := NewWriter(file, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteValues([][]Value{{Text("a")}}); err != nil {
+		t.Fatal(err)
+	}
+	_, closeErr := writer.Close()
+	if err := errors.Join(closeErr, file.Close()); err != nil {
+		t.Fatal(err)
+	}
+	workbook, err := OpenWorkbook(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workbook.Close()
+}

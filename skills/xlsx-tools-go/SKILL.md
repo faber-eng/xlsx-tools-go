@@ -135,7 +135,7 @@ The function `exportOrders` is your code. It writes all rows, calls `Abort` on a
 
 - The new file does not keep the access list of the old file. For a private report, limit the folder.
 - The user must have the right to make files in the folder. In a container, mount the folder and not one file.
-- To write directly into a file, open it with `os.OpenFile` and pass it to `NewWriter`. A failed export then destroys the old file.
+- To write directly into a file, open it with `os.Create` and pass it to `NewWriter`. A failed export then destroys the old file.
 
 ## Context and cancel
 

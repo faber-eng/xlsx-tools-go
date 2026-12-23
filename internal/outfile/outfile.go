@@ -18,7 +18,7 @@ const (
 	maxNameAttempts = 5
 	retryTime       = 2 * time.Second
 	retryDelay      = 50 * time.Millisecond
-	streamAdvice    = "To write directly into the file, open it with os.OpenFile and pass it to NewWriter. A failed export then destroys the old file"
+	streamAdvice    = "To write directly into the file, open it with os.Create and pass it to NewWriter. A failed export then destroys the old file"
 )
 
 var ErrTemporaryFileStays = errors.New("the temporary file stays on the disk")
@@ -30,6 +30,7 @@ type File struct {
 	file      *os.File
 	direct    bool
 	access    *access
+	failure   error
 	settled   bool
 }
 
@@ -92,7 +93,12 @@ func (f *File) Write(data []byte) (int, error) {
 	if f.file == nil {
 		return 0, os.ErrClosed
 	}
-	return f.file.Write(data)
+	if f.failure != nil {
+		return 0, f.failure
+	}
+	written, err := f.file.Write(data)
+	f.failure = err
+	return written, err
 }
 
 func (f *File) Commit(approve func() error) error {
@@ -107,6 +113,9 @@ func (f *File) Commit(approve func() error) error {
 }
 
 func (f *File) commit(approve func() error) error {
+	if f.failure != nil {
+		return f.failure
+	}
 	if !f.direct {
 		if err := f.refreshAccess(); err != nil {
 			return err
