@@ -15,7 +15,6 @@ import (
 const (
 	fuzzInputLimit      = 4 << 20
 	fuzzSeedFileLimit   = 600 << 10
-	fuzzTimeLimit       = 5 * time.Second
 	fuzzAllocationLimit = 512 << 20
 	fuzzHangLimit       = 20 * time.Second
 )
@@ -88,11 +87,13 @@ func abortOnHang() {
 
 func exerciseXls(t *testing.T, data []byte) {
 	t.Helper()
-	watchdog := time.AfterFunc(fuzzHangLimit, abortOnHang)
-	defer watchdog.Stop()
+	checkFuzzTime(t, t.Name(), data, timedFuzzRun(func() { exerciseXlsOnce(t, data) }))
+}
+
+func exerciseXlsOnce(t *testing.T, data []byte) {
+	t.Helper()
 	var before runtime.MemStats
 	runtime.ReadMemStats(&before)
-	started := time.Now()
 	workbook, err := OpenWorkbookReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		expectOnlyReadError(t, err, "open")
@@ -106,9 +107,6 @@ func exerciseXls(t *testing.T, data []byte) {
 			}
 		}
 	}
-	readTime := time.Since(started)
-	var afterRead runtime.MemStats
-	runtime.ReadMemStats(&afterRead)
 	if workbook != nil {
 		if _, err := workbook.ToXlsx(io.Discard, XlsToXlsxOptions{}); err != nil {
 			expectOnlyReadError(t, err, "convert")
@@ -119,10 +117,6 @@ func exerciseXls(t *testing.T, data []byte) {
 	}
 	var after runtime.MemStats
 	runtime.ReadMemStats(&after)
-	if elapsed := time.Since(started); elapsed > fuzzTimeLimit {
-		t.Fatalf("took %v: read %v with %d bytes allocated, convert %v with %d bytes allocated, %d garbage collections, %d bytes of input", elapsed, readTime,
-			afterRead.TotalAlloc-before.TotalAlloc, elapsed-readTime, after.TotalAlloc-afterRead.TotalAlloc, after.NumGC-before.NumGC, len(data))
-	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzAllocationLimit {
 		t.Fatalf("allocated %d bytes", allocated)
 	}

@@ -2,10 +2,10 @@ package xlsx
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
-	"time"
 )
 
 var csvFuzzEncodings = []string{
@@ -14,18 +14,17 @@ var csvFuzzEncodings = []string{
 
 func exerciseCSV(t *testing.T, data []byte, choice uint8) {
 	t.Helper()
-	watchdog := time.AfterFunc(fuzzHangLimit, abortOnHang)
-	defer watchdog.Stop()
-	started := time.Now()
+	checkFuzzTime(t, fmt.Sprintf("%s choice=%d", t.Name(), choice), data, timedFuzzRun(func() { exerciseCSVOnce(t, data, choice) }))
+}
+
+func exerciseCSVOnce(t *testing.T, data []byte, choice uint8) {
+	t.Helper()
 	options := CSVToXlsxOptions{Encoding: csvFuzzEncodings[int(choice)%len(csvFuzzEncodings)]}
 	if _, err := CSVToXlsx(strings.NewReader(string(data)), io.Discard, options); err != nil {
 		var converted *ConvertError
 		if !errors.As(err, &converted) {
 			t.Fatalf("%v is not a ConvertError", err)
 		}
-	}
-	if elapsed := time.Since(started); elapsed > fuzzTimeLimit {
-		t.Fatalf("took %v for %d bytes", elapsed, len(data))
 	}
 }
 

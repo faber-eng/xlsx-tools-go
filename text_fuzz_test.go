@@ -3,6 +3,7 @@ package xlsx
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"math/rand"
 	"os"
@@ -74,11 +75,13 @@ func encodedFuzzSeeds() (seeds [][]byte, choices []uint8) {
 
 func exerciseText(t *testing.T, data []byte, choice uint8) {
 	t.Helper()
-	watchdog := time.AfterFunc(fuzzHangLimit, abortOnHang)
-	defer watchdog.Stop()
+	checkFuzzTime(t, fmt.Sprintf("%s choice=%d", t.Name(), choice), data, timedFuzzRun(func() { exerciseTextOnce(t, data, choice) }))
+}
+
+func exerciseTextOnce(t *testing.T, data []byte, choice uint8) {
+	t.Helper()
 	var before runtime.MemStats
 	runtime.ReadMemStats(&before)
-	started := time.Now()
 	open := []OpenOption{WithMaxCells(textFuzzCellLimit)}
 	if label := fuzzEncodingLabels[int(choice)%len(fuzzEncodingLabels)]; label != "" {
 		open = append(open, WithEncoding(label))
@@ -110,9 +113,6 @@ func exerciseText(t *testing.T, data []byte, choice uint8) {
 			}
 		}
 	}
-	readTime := time.Since(started)
-	var afterRead runtime.MemStats
-	runtime.ReadMemStats(&afterRead)
 	if workbook != nil {
 		workbook.ToXlsx(io.Discard, XlsToXlsxOptions{})
 		if err := workbook.Close(); err != nil {
@@ -121,9 +121,6 @@ func exerciseText(t *testing.T, data []byte, choice uint8) {
 	}
 	var after runtime.MemStats
 	runtime.ReadMemStats(&after)
-	if elapsed := time.Since(started); elapsed > fuzzTimeLimit {
-		t.Fatalf("took %v: read %v with %d bytes allocated, %d bytes of input", elapsed, readTime, afterRead.TotalAlloc-before.TotalAlloc, len(data))
-	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzAllocationLimit {
 		t.Fatalf("allocated %d bytes", allocated)
 	}

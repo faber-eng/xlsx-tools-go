@@ -2,6 +2,7 @@ package xlsx
 
 import (
 	"bytes"
+	"fmt"
 	"math/rand"
 	"reflect"
 	"runtime"
@@ -130,12 +131,14 @@ func checkFormulaText(t testing.TB, text string) {
 
 func exerciseFormula(t *testing.T, mode byte, data []byte) {
 	t.Helper()
+	checkFuzzTime(t, fmt.Sprintf("%s mode=%d", t.Name(), mode), data, timedFuzzRun(func() { exerciseFormulaOnce(t, mode, data) }))
+}
+
+func exerciseFormulaOnce(t *testing.T, mode byte, data []byte) {
+	t.Helper()
 	checkFormulaText(t, string(data))
-	watchdog := time.AfterFunc(fuzzHangLimit, abortOnHang)
-	defer watchdog.Stop()
 	var before runtime.MemStats
 	runtime.ReadMemStats(&before)
-	started := time.Now()
 	file := formulaFuzzFile(t, mode, data)
 	open := func() *Workbook {
 		workbook, err := OpenWorkbookReader(bytes.NewReader(file), int64(len(file)), WithMaxTextBytes(formulaFuzzTextLimit), WithMaxCells(2000000))
@@ -179,9 +182,6 @@ func exerciseFormula(t *testing.T, mode byte, data []byte) {
 	}
 	var after runtime.MemStats
 	runtime.ReadMemStats(&after)
-	if elapsed := time.Since(started); elapsed > fuzzTimeLimit {
-		t.Fatalf("took %v for %d bytes of input", elapsed, len(data))
-	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzAllocationLimit {
 		t.Fatalf("allocated %d bytes", allocated)
 	}
