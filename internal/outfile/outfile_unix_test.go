@@ -70,6 +70,19 @@ func TestTemporaryFileOfAPrivateReportIsPrivate(t *testing.T) {
 	if got := modeOf(t, file.temporary); got != 0o600 {
 		t.Fatalf("mode %o", got)
 	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	made, err := createTemporary(target{path: path, old: info}, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(made.Name())
+	defer made.Close()
+	if got := modeOf(t, made.Name()); got != 0o600 {
+		t.Fatalf("mode %o before the access rights are set", got)
+	}
 }
 
 func TestModeThatChangesDuringTheExport(t *testing.T) {
@@ -207,11 +220,7 @@ func TestLinkOfADifferentUserInAStickyFolder(t *testing.T) {
 	if err := os.Lchown(link, 1000, 1000); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := requireTrustedLink(link, info); !errors.Is(err, syscall.EACCES) {
+	if _, err := linkTarget(link); !errors.Is(err, syscall.EACCES) {
 		t.Fatalf("%v", err)
 	}
 	if _, err := Open(link); err == nil {
@@ -221,7 +230,7 @@ func TestLinkOfADifferentUserInAStickyFolder(t *testing.T) {
 	if err := os.Chown(shared, 1000, 1000); err != nil {
 		t.Fatal(err)
 	}
-	if err := requireTrustedLink(link, info); err != nil {
+	if _, err := linkTarget(link); err != nil {
 		t.Fatalf("the owner of the folder owns the link: %v", err)
 	}
 }

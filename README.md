@@ -125,7 +125,7 @@ Not supported: formula calculation, rich text, comments, protection, conditional
 | Item | Value |
 |---|---|
 | Runtime | Go 1.26 or later (`go 1.26.0` in `go.mod`). |
-| Tested in CI | Go 1.26 and 1.27, on Ubuntu, Windows and macOS. |
+| Tested in CI | Go 1.26 and 1.27 on Ubuntu and Windows. Go 1.27 on macOS. |
 | Dependencies | None. The library uses only the Go standard library. |
 | Package | A Go module. The command is in `cmd/xlsx-tools`. |
 
@@ -364,7 +364,7 @@ if err := writer.AddSheet("Lookup", xlsx.WithSheetState(xlsx.SheetHidden)); err 
 
 Rules:
 
-- At least one sheet must stay visible. If all sheets are hidden, `Close` returns an error, and `CreateFile` removes the partial file.
+- At least one sheet must stay visible. If all sheets are hidden, `Close` returns an error, and an old file at the path does not change.
 - When the first tab is not visible, the writer makes the first visible tab the active tab. A workbook with a visible first tab has the same bytes as before.
 - `AddSheet` before the first row names the first sheet. Its `WithSheetState` has priority over `Options.SheetState`.
 - A sheet that `SheetOverflow` adds is always visible. The conversions `CSVToXlsx`, `JSONToXlsx` and `XlsToXlsx` write one visible sheet. They refuse `Writer.SheetState` with `ConvertBadOption`.
@@ -672,7 +672,7 @@ The file has no cached chart values. Excel, LibreOffice and Google Sheets read t
 
 #### Rules
 
-The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `. An error stops the export, like other errors of the writer. The writer removes the partial file, and each later call fails, also `Close`. You cannot skip a bad chart and continue.
+The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `. An error stops the export, like other errors of the writer. An old file at the path does not change, and each later call fails, also `Close`. You cannot skip a bad chart and continue.
 
 - A chart and a picture on the same sheet share one drawing. A workbook with charts and no pictures makes no picture store. `Result.Images` is 0.
 - The reader ignores charts. `ReadRows` gives the same rows with and without charts.
@@ -731,7 +731,7 @@ After 1,000 lines, the file looks like this:
 | 6 to 1005 | Your 1,000 lines. Each line has the style of row 6, and the formula `=B6*C6` becomes `=B7*C7`, `=B8*C8` and so on. |
 | 1006 | `Total`, `=SUM(B6:B1005)` and `=SUM(D6:D1005)`. This row was row 7 in the template. |
 
-One `OpenTemplate` call can serve many writers. Each `NewWriter` or `CreateFile` call makes one file. Call `template.Close()` when you finish. If your own code fails before `Close`, call `Abort(err)` on the writer. It removes the output file. If a call of the writer fails, the writer aborts itself and removes the file.
+One `OpenTemplate` call can serve many writers. Each `NewWriter` or `CreateFile` call makes one file. Call `template.Close()` when you finish. If your own code fails before `Close`, call `Abort(err)` on the writer. An old file at the path does not change. If a call of the writer fails, the writer aborts itself.
 
 The template can come from a path (`OpenTemplate`), from an `io.ReaderAt` with a size (`OpenTemplateReader`) or from an `io.Reader` (`OpenTemplateStream`). The stream goes to a temporary file, and `template.Close()` removes the file. Use any `.xlsx` or `.xltx` file that you save in Excel.
 
@@ -903,8 +903,8 @@ These rules are for the code that calls a `TemplateWriter`:
 
 - **One call at a time.** Call the write methods and `Close` from one goroutine, one at a time. The writer has no lock that can block. A write call or `Close` that starts while another call of the writer runs returns an error with the text "the template writer is busy" (`errWriterBusy`). This is also true in a callback of the writer: the iterator of `WriteObjectSeq` and the `Logger`. The `Logger` runs with no lock held.
 - **Counters.** `RowCount` and `RemainingRows` are safe at any time, also from a callback.
-- **Stop.** `Abort(cause)` is safe from any goroutine and from any callback, and it never waits. It stops the writer. It also closes an output that has `CloseWithError`, such as an `*io.PipeWriter`, so a write call that waits on that output returns. A write call that runs at that time stops the writer, removes the file and returns an error. Go cannot stop a write that waits on an output with no `CloseWithError`. To stop it, close that output yourself.
-- **The file.** `CreateFile` makes the file at the first write call, not at the call of `CreateFile`. A writer that stops before that call leaves an old file as it is. This is true for `Abort`, for `template.Close()` and for a refused call. A fill that fails after the start removes the file that this writer made. The output cannot be the template file. `CreateFile` then returns a `*ReadError` with `CodeIO` and does not change the template.
+- **Stop.** `Abort(cause)` is safe from any goroutine and from any callback, and it never waits. It stops the writer. It also closes an output that has `CloseWithError`, such as an `*io.PipeWriter`, so a write call that waits on that output returns. A write call that runs at that time stops the writer, removes the temporary file and returns an error. `Close` reports success or the error of the stop, never both. The output can still change until `Close` returns. Go cannot stop a write that waits on an output with no `CloseWithError`. To stop it, close that output yourself.
+- **The file.** A fill that stops or fails leaves an old file as it is. The new file is at the path only after `Close`. See [The output file](#the-output-file). The output cannot be the template file. `CreateFile` then returns a `*ReadError` with `CodeIO` and does not change the template.
 - **A panic.** A panic in the iterator of `WriteObjectSeq` aborts the writer. The file handle closes and the new file goes away. Then the panic goes on.
 - **After the end.** After `Close` or `Abort`, the write methods and `Close` return a `*ReadError` with `CodeClosed`. `Abort` after `Close` does nothing. `template.Close()` stops each open writer and removes its file.
 
@@ -1351,7 +1351,7 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 - A conversion to CSV or JSON writes 4 GiB at most. Set `MaxOutputBytes` to change this limit. The function counts the bytes before they go to `dst`, so it never writes more than the limit. It writes blocks of approximately 64 KiB, so the output can stop before the limit. Past the limit, the error is a `*ReadError` with the code `CodeLimit`. A path function removes the output file. A `dst` with `CloseWithError` gets the error. Another `dst` keeps the bytes that it already has.
 - `CSVToXlsx` and `JSONToXlsx` write 500,000,000 cells at most. The count includes the empty cells that fill a short row, the header rows and all sheets. The function checks a row before it builds the cells. Set `MaxCells` to change the limit. Past the limit, the error is a `*WorkbookLimitError` with the code `LIMIT`. A path function removes the output file. A `dst` with `CloseWithError` gets the error. Another `dst` can keep a part of a file that does not open.
 - The functions do not close `dst`. On an error, they call `CloseWithError(err)` on `dst` when it has this method, for example an `*io.PipeWriter`. Thus the reader of the pipe gets an error, not a partial file.
-- A path function opens the output file when it writes the first byte. A missing or bad input does not replace an existing output file. When an error happens after the first byte, the function removes the file. An empty result makes an empty file. `LazyFile` (`NewLazyFile(path)`) is this output. You can use it with the other functions.
+- A path function opens the output file when it writes the first byte. A missing or bad input does not replace an existing output file. When an error happens after the first byte, an old file also stays. See [The output file](#the-output-file). An empty result makes an empty file. `LazyFile` (`NewLazyFile(path)`) is this output. You can use it with the other functions.
 - **The output cannot be the input file.** When both paths are the same file, the function returns a `*ConvertError` with `ConvertBadOption` and does not change the file. It also finds a link to the file and a different spelling of the path. Write to a new file. When the new file is complete, rename it to the old name if necessary. The function can do this check only for an `*os.File` input with a `*LazyFile` output, and the path functions use these. For other readers and writers, make sure that the files are different.
 - `XlsxToCSVOptions`, `XlsxToJSONOptions` and `XlsToXlsxOptions` have the field `Open []OpenOption` for `WithMaxUncompressedBytes`, `WithMaxSourceBytes`, `WithMaxTextBytes` and `WithMaxCells`.
 - The functions that read a workbook accept an `.xlsx` file, an `.xls` file, an HTML table file, a SpreadsheetML 2003 file and a tab-separated text file. They find the format from the first bytes. `ReadOptions.NoTypes` gives text for HTML and tab-separated cells.
@@ -1434,7 +1434,7 @@ fmt.Println(summary.Rows, summary.Bytes)
 - `WriteRow(values)` writes one row. `WriteRows(rows)` writes the rows of a batch in order. The writer does not keep your slices, so you can fill them again after the call.
 - `Close` sends the last bytes and returns a `CSVSummary` with `Rows` and `Bytes`. `Bytes` includes the byte order mark.
 - After `Close`, after `Abort` and after an error, each call returns an error. An error of a write or of a value stops the writer, and the writer calls `Abort`.
-- `Abort(cause)` stops the export. For a file, it removes the partial file. For an output with `CloseWithError`, for example an `*io.PipeWriter`, it calls `CloseWithError(cause)`, so that the reader gets an error and not a complete file. A `nil` cause gives `ErrExportStopped`. `Abort` after a successful `Close` does nothing and keeps the complete file. So you can use `defer writer.Abort(nil)` as a safety net.
+- `Abort(cause)` stops the export. An old file at the path does not change. For an output with `CloseWithError`, for example an `*io.PipeWriter`, it calls `CloseWithError(cause)`, so that the reader gets an error and not a complete file. A `nil` cause gives `ErrExportStopped`. `Abort` after a successful `Close` does nothing and keeps the complete file. So you can use `defer writer.Abort(nil)` as a safety net.
 - `RowCount()` is the number of rows that the writer wrote so far.
 - The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
 - A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
@@ -1482,9 +1482,40 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `ReadError`, `ConvertError`, `ImageError`, `ChartError`, `TemplateError`, `SheetRowLimitError`, `WorkbookLimitError` | Error type | The errors of the library. | [Errors](#errors) |
 | `ErrNoTable`, `ErrSheetRowLimit`, `ErrExportStopped` | Error value | Errors that you test with `errors.Is`. | [Errors](#errors) |
 
+### The output file
+
+**Private reports: read this first.** The new file can give more people access than the old file. Access lists are the cause. On Windows, the new file gets the access list of the folder, not the list of the old file. On macOS, the library does not see access lists. On Linux, the new file does not keep the access list of the old file. If the old file has a list, only the owner can read and write the new file. If you limit who can read the report, limit the folder. Or write directly into the old file: open it with `os.OpenFile` and pass it to `NewWriter`. A failed export then destroys the old file.
+
+This section applies to each function that writes to a path: `CreateFile`, `CreateCSVFile`, `LazyFile`, the file conversions, `CreateFile` of a template and the command.
+
+The library makes a temporary file in the folder of the output. At the end it renames this file over the output. Thus a failed export keeps the old file, and a half file is never at the path.
+
+- **Disk space.** The old and the new file exist at the same time.
+- **Mode and owner (Linux and macOS).** The new file gets the mode, the group and the owner of the old file. Only root can keep the owner of a different user. When the group or the owner cannot stay, the library makes the mode smaller, so nobody gets more access from the mode.
+- **Windows.** When another program has the old file open, the library tries for 2 seconds. Then `Close` fails, and the old file stays.
+- **Links.** A symbolic link stays, and the file behind it is new. The other name of a hard link keeps the old bytes.
+- **Files that stay.** When somebody stops the process (`os.Exit`, Ctrl+C, a kill), a temporary file stays in the folder. Its name is `.xlsx-tools-<16 hex characters>.tmp`. The library does not remove old ones, because another process can own them. Call `Abort` in your handler for Ctrl+C.
+- **Programs that watch the folder.** They see the temporary file and then a rename. They do not see a file that grows.
+- **Power failure.** After a power failure, the old file can still be at the path, also when `Close` reported success.
+- **Extended attributes.** The new file does not keep them.
+
+The library checks the output when it opens it. In these cases it fails and changes nothing:
+
+| Case | Test with `errors.Is` | What to do |
+|---|---|---|
+| The user cannot make a file in the folder of the output | `os.ErrPermission` | Use a different folder, or a stream. |
+| The output is one file that a container mounts (Linux) | `syscall.EBUSY` | Mount its folder, or use a stream. |
+| The folder has the sticky bit (such as `/tmp`), and the file belongs to a different user | `os.ErrPermission` | Use a different folder, or a stream. |
+| The old file is read-only | `os.ErrPermission` | Change its mode, or use a different file. |
+| The output is a link of a different user in a folder such as `/tmp` | `os.ErrPermission` | Use the path of the file. |
+
+A device or a pipe, such as `/dev/null`, gets the bytes directly.
+
+`CreateFile` and `CreateCSVFile` open the output at once. A template writer, `LazyFile` and a conversion open it at the first write.
+
 ### `CreateFile(path, options)` and `NewWriter(output, options)`
 
-`CreateFile` makes the file. If the export fails, `Abort` removes the partial file.
+`CreateFile` writes to a path. An old file at the path stays until `Close` completes. See [The output file](#the-output-file).
 
 `NewWriter` writes to an `io.Writer`, for example an `http.ResponseWriter`. `Close` does not close this writer. Close it yourself.
 
@@ -1501,7 +1532,7 @@ The options and the exit codes are in [Command line options](#command-line-optio
 | `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
 | `AddChart(cell string, chart Chart)` | Puts a chart with a fixed size on the open sheet. See [Charts](#charts). |
 | `Close() (Result, error)` | Completes the file. Call it one time, after the last row. |
-| `Abort(cause error) error` | Stops the export. Removes the partial file of `CreateFile`. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. |
+| `Abort(cause error) error` | Stops the export. An old file at the path does not change. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. |
 | `RowCount() int` | The number of rows in the open sheet, with the header rows. |
 | `RemainingRows() int` | The number of rows that the open sheet can still hold. |
 
@@ -1599,7 +1630,7 @@ The attributes `colspan` and `rowspan` can make many cells from a short text. `O
 - The writer checks a row before it makes the cells of a wide span.
 - Past the limit, the error is a `*WorkbookLimitError` with the code `LIMIT`. The message names `MaxHTMLCells`.
 - `Convert` makes each row as wide as the table. It does the check before it writes. The output gets no bytes, and `Convert` does not close it.
-- A `Writer` or a `TemplateWriter` stops, as for each other error. `CreateFile` removes the file. An output with `CloseWithError` gets the error. Another output can keep a part of a file that does not open.
+- A `Writer` or a `TemplateWriter` stops, as for each other error. An old file at the path of `CreateFile` does not change. An output with `CloseWithError` gets the error. Another output can keep a part of a file that does not open.
 
 #### `Escape(text)`
 
@@ -1676,8 +1707,8 @@ Each function returns a `*Template` and an error. `OpenTemplate` reads and check
 | `Areas()` | A copy of the list of the areas that the markers decide, as `TemplateAreaInfo{Name, Sheet, Row, FirstColumn, LastColumn, Keys}`. It is empty when the areas depend on `Values`. |
 | `Markers()` | A copy of the list of the `{{key}}` cells, as `TemplateMarkerInfo{Key, Area, Sheet, Cell}`. |
 | `NewWriter(output, options)` | Makes a `*TemplateWriter` for an `io.Writer`. `Close` does not close the output. Close it yourself. |
-| `CreateFile(path, options)` | Makes a `*TemplateWriter` for a file. The library makes the file at the first write call. |
-| `Close()` | Stops each open writer and removes its file. It removes the temporary copy of a stream source. After `Close`, `NewWriter` and `CreateFile` return a `*ReadError` with `CodeClosed`. |
+| `CreateFile(path, options)` | Makes a `*TemplateWriter` for a file. The new file is at the path only after `Close`. See [The output file](#the-output-file). |
+| `Close()` | Stops each open writer. An old output file does not change. It removes the temporary copy of a stream source. After `Close`, `NewWriter` and `CreateFile` return a `*ReadError` with `CodeClosed`. |
 
 `NewWriter` and `CreateFile` check the plan of the areas at once. A plan error (`TemplateUnsupportedFeature`, `CodeLimit`, `TemplateNoArea`, `TemplateBadArea`) comes from `NewWriter` or `CreateFile`, and not from the first write. They also return `TemplateMissingValue`, `CodeClosed` for a closed template, an error for a negative `MaxRows`, and `CodeLimit` for more than 64 areas. A plan error leaves an existing file untouched. An error after the file starts (`TemplateUnknownKeys`, `TemplateNoKeys`, `TemplateAreaOrder`, the row limit or any write error) removes the output file, also a file that existed before.
 
@@ -1706,12 +1737,12 @@ Each function returns a `*Template` and an error. `OpenTemplate` reads and check
 | `Area(name)` | Gives a `*TemplateAreaWriter` for one area. It returns `TemplateNoArea` for an unknown name. |
 | `AreaNames()` | The names of the areas, in the order of the sheets. |
 | `Close()` | Completes the file. Returns a `TemplateResult`. |
-| `Abort(cause error)` | Stops the fill, and removes the output file. See [Call the writer in the right way](#call-the-writer-in-the-right-way). |
+| `Abort(cause error)` | Stops the fill. An old output file does not change. See [Call the writer in the right way](#call-the-writer-in-the-right-way). |
 | `RowCount()`, `RemainingRows()` | The rows of the sheet up to the last row that you wrote, and the rows that the sheet can still hold. Before the first write, they use the template. |
 
 A `*TemplateAreaWriter` has the methods `WriteRows`, `WriteValues`, `WriteObjects`, `WriteObjectSeq`, `WriteChunk` and `WriteHTML`. They write into one area.
 
-If a call fails, the writer aborts and removes the output file. After `Close` or `Abort`, the write methods and `Close` fail with `CodeClosed`. `Abort` after `Close` does nothing.
+If a call fails, the writer aborts, and an old output file does not change. After `Close` or `Abort`, the write methods and `Close` fail with `CodeClosed`. `Abort` after `Close` does nothing.
 
 #### `TemplateResult`
 
@@ -1947,7 +1978,7 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | **Pictures** (`*ImageError`, with `Code`, `Message` and `Err`) | | | |
 | | `CodeBadImage`, `CodeUnsupportedImage`, `CodeImageTooLarge`, `CodeImageSource` | A bad picture. These codes are about one picture, and `IsSingleImage()` is true. The writer skips it. With `OnImageError: xlsx.ImageErrorStop`, the export stops. | Fix the picture, or use `ImageErrorSkip`. |
 | | `CodeTooManyImages`, `CodeTooManyImageFiles`, `CodeImageTotalTooLarge`, `CodeTooManyEntries` | A workbook limit. The export always stops, also with `ImageErrorSkip`. | Use fewer or smaller pictures. See [Limits](#limits). |
-| **Charts** (`*ChartError`, with `Code` and `Message`) | | `Error()` starts with `xlsx: `. A chart error stops the export. The writer removes the partial file, and each later call fails, also `Close`. You cannot skip a bad chart and continue. | |
+| **Charts** (`*ChartError`, with `Code` and `Message`) | | `Error()` starts with `xlsx: `. A chart error stops the export. An old file at the path does not change, and each later call fails, also `Close`. You cannot skip a bad chart and continue. | |
 | | `CodeBadRange` | A range is not a column or a range of one row or one column, or it is outside the sheet. Also a key that the data sheet does not have. Also a key that the writer did not store (key limit). Also a key in more than one column, or a key that shares its column with a different key. | Use a column letter or a range. |
 | | `CodeBadSheet` | `DataSheet` does not exist. | Write the data sheet first. |
 | | `CodeBadOption` | A wrong value, for example an unknown `Type`, a text of more than 255 characters, or a color that is not `#RRGGBB`. | Fix the option. |
@@ -2342,7 +2373,7 @@ Memory stays flat for any number of rows when you obey these rules:
 1. Send rows in parts, for example 1,000 rows for each call. The HTML of one `WriteChunk` call, or the rows of one `WriteRows` call, stay in memory until the call is complete.
 2. Set `ColumnWidths` or `Columns` for very long text. Without fixed widths, the writer keeps the first 1,000 rows in memory to calculate the widths. It keeps 131,072 cells or 1,048,576 characters of text at most.
 3. Keep the number of different styles low. The writer keeps each different style in memory until the end of the file.
-4. Call `Abort` when something fails. It removes the partial file. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
+4. Call `Abort` when something fails. An old file at the path does not change. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
 5. Use one writer from one goroutine. The writer does not have a lock.
 
 The parts of memory that grow have a hard limit. See [Memory of the writer](#memory-of-the-writer) and [Limits](#limits).

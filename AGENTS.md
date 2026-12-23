@@ -95,6 +95,7 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `jsonscanner.go`, `jsonvalue.go`, `jsontoxlsx.go` | The JSON object scanner, the parser that writes nested values as `JSON.stringify` does, and `JSONToXlsx`. |
 | `xlsxtotext.go`, `valuetext.go`, `textoutput.go` | `ToCSV`, `ToJSON`, the text of values, the 64 KiB output buffer and `LazyFile`. |
 | `csvwriter.go` | `NewCSVWriter`, `CreateCSVFile`, `CSVWriterOptions`, `CSVSummary`. It uses `csvFieldWriter.writeRow` and `textOutput` of `XlsxToCSV`, so the text of a value is the same. It checks the row length first. `textOutput.written` counts the bytes. |
+| `internal/outfile` | Each output path: a temporary file in the same folder, and a rename at the end. A failed export keeps the old file. |
 | `target.go` | The .xlsx side of a conversion: the lazy writer, `SheetOverflow` and the refusal of `Options.SheetState`. |
 | `imageheader.go` | The streaming parser of PNG, JPEG and GIF headers. It never decodes pixels. The messages are the table of `src/image-header.ts` of the npm package. |
 | `imagetypes.go` | `ImageSource`, `Image`, `ImageValue`, `ImageError`, `WorkbookLimitError` and the image options. |

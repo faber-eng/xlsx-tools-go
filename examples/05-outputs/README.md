@@ -14,7 +14,7 @@ Output: `examples/output/05-outputs-file.xlsx`
 writer, err := xlsx.CreateFile("/data/exports/report.xlsx", xlsx.Options{})
 ```
 
-`Abort` removes the partial file.
+`Abort` removes the new data. An old file at the path does not change.
 
 ## HTTP response
 

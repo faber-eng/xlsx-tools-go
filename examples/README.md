@@ -101,7 +101,7 @@ result, err := writer.Close()
 
 - `xlsx.Escape` escapes each text value. A customer name such as `Tom & Jerry` or `<b>` stays as text.
 - The examples use `for` loops and a `strings.Builder`. They do not build one string for each cell.
-- `Abort` removes the partial file when an error occurs.
+- `Abort` stops the export when an error occurs. An old file at the path does not change.
 
 ## Check the examples
 
