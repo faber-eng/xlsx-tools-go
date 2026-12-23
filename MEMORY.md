@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [The output cannot be the input file](memory/2026-12-23-same-file.md) — The conversions and the template writer use `os.SameFile` before the output opens. The writers make each output path absolute at the start.
 - [Default limits](memory/2026-12-23-default-limits.md) — Text 1 GiB, cell slots 500,000,000, CSV and JSON output 4 GiB. `math.MaxInt64` means no limit. In a struct field, 0 is the default. `XlsToXlsx` keeps runs of empty slots in `packedRow`, not in `Row`.
 - [Strict template XML](memory/2026-12-22-strict-template-xml.md) — The open refuses what a namespace-aware XML 1.0 parser refuses, same texts and order as npm 0.28.7. A damaged zip entry gives `CodeBadZip`: after a content error the consumer reads the rest of the entry.
 - [Template fuzz gate](memory/2026-12-20-template-fuzz-gate.md) — The gate runs with `-fuzzminimizetime=0`. It fails on a non-zero exit, a `Failing input written` line, a `""` key in the tally or a new file in a fresh dump folder. Each fill output passes a strict XML check.

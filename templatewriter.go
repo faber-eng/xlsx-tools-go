@@ -120,6 +120,13 @@ func (t *Template) CreateFile(path string, options TemplateWriterOptions) (*Temp
 	return t.newWriter(nil, &path, options)
 }
 
+func (t *Template) refuseAsOutput(path string) error {
+	if t.temporary || !isOpenFile(t.file, path) {
+		return nil
+	}
+	return readError(CodeIO, fmt.Sprintf("The output is the template file: %s. Use another output file.", path))
+}
+
 func (t *Template) newWriter(output io.Writer, path *string, options TemplateWriterOptions) (*TemplateWriter, error) {
 	if t.closed.Load() {
 		return nil, readError(CodeClosed, "The template is closed")
@@ -166,7 +173,10 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 		writer.handles = append(writer.handles, &TemplateAreaWriter{owner: writer, index: index})
 	}
 	if path != nil {
-		writer.path = *path
+		writer.path = absolutePath(*path)
+		if err := t.refuseAsOutput(writer.path); err != nil {
+			return nil, err
+		}
 	} else {
 		writer.output = output
 		writer.target = output
@@ -664,6 +674,9 @@ func (w *TemplateWriter) ensureStarted() error {
 	w.started = true
 	plan := w.plan
 	if w.output == nil {
+		if err := w.template.refuseAsOutput(w.path); err != nil {
+			return err
+		}
 		file, err := os.Create(w.path)
 		if err != nil {
 			return fmt.Errorf("xlsx: create file: %w", err)

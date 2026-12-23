@@ -362,6 +362,9 @@ func CSVToXlsx(src io.Reader, dst io.Writer, options CSVToXlsxOptions) (Result, 
 	if err := checkConversionOptions(options.Writer); err != nil {
 		return Result{}, err
 	}
+	if err := refuseInputAsOutput(src, dst); err != nil {
+		return Result{}, err
+	}
 	allowance, err := newConversionAllowance(options.MaxCells, options.Writer.defaultCells)
 	if err != nil {
 		return Result{}, err

@@ -74,6 +74,9 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	if err := checkConversionOptions(options.Writer); err != nil {
 		return Result{}, err
 	}
+	if err := w.refuseAsOutput(dst); err != nil {
+		return Result{}, err
+	}
 	location := options.Location
 	if location == nil {
 		location = options.Writer.Location
