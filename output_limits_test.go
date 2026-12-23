@@ -185,6 +185,30 @@ func TestSharedFormulasStopAtTheTextLimit(t *testing.T) {
 	}
 }
 
+func TestTextLimitStopsPaddedRowsAndRowsWithManyCells(t *testing.T) {
+	text := strings.Repeat("k", 32767)
+	cell := `<c t="s"><v>0</v></c>`
+	options := buildOptions{sharedStrings: `<sst xmlns="` + mainNamespace + `"><si><t>` + text + `</t></si></sst>`}
+	for name, test := range map[string]struct {
+		rows  string
+		cells int64
+	}{
+		"spaces after the cell": {strings.Repeat("<row>"+cell+strings.Repeat(" ", 40000)+"</row>", 100), 100},
+		"50 cells in each row":  {strings.Repeat("<row>"+strings.Repeat(cell, 50)+"</row>", 20), 1000},
+	} {
+		file := buildTestXLSX(t, testSheet(test.rows), options)
+		if len(file) > 20000 {
+			t.Errorf("%s: %d bytes", name, len(file))
+		}
+		total := test.cells * int64(len(text))
+		expectCodeLimit(t, name+" default", readAll(file, ReadOptions{}, withDefaultLimits(total-1, 0, 0)), "default of WithMaxTextBytes")
+		expectCodeLimit(t, name+" explicit", readAll(file, ReadOptions{}, WithMaxTextBytes(total-1)), "MaxTextBytes")
+		if err := readAll(file, ReadOptions{}, WithMaxTextBytes(total)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestDefaultLimitsApplyToEachWayToOpen(t *testing.T) {
 	file := textFormatFiles(t)["xlsx"]
 	path := filepath.Join(t.TempDir(), "data.xlsx")
