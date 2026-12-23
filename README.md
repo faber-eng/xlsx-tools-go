@@ -1231,6 +1231,23 @@ if err != nil {
 defer workbook.Close()
 ```
 
+**Size of the JSON output.** `XlsxToJSON` writes the column names again in each object. The four options do not limit this. A small file with long column names can thus make a very large JSON file. For files from users, use `Rows: xlsx.RowsAsArrays`. It writes the column names one time. The command option is `--arrays`.
+
+```go
+upload, err := os.Open("upload.xlsx")
+if err != nil {
+	return err
+}
+defer upload.Close()
+_, err = xlsx.XlsxToJSON(upload, os.Stdout, xlsx.XlsxToJSONOptions{
+	Rows: xlsx.RowsAsArrays,
+	Open: []xlsx.OpenOption{xlsx.WithMaxUncompressedBytes(100 << 20), xlsx.WithMaxSourceBytes(50 << 20), xlsx.WithMaxTextBytes(200 << 20), xlsx.WithMaxCells(10_000_000)},
+})
+if err != nil {
+	return err
+}
+```
+
 - A stream goes to a temporary file. The copy uses disk, not memory. `WithMaxSourceBytes` stops the copy with `CodeLimit`. The reader removes the file.
 - The four options stop a zip bomb, a file that repeats one long string in many cells, and a file that makes many cell slots. See [Read options](#read-options) for each one.
 - The command line has the options `--max-source-bytes`, `--max-uncompressed-bytes`, `--max-text-chars` and `--max-cells`. See [Command line options](#command-line-options).
