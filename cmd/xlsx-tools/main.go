@@ -16,6 +16,7 @@ import (
 	"time"
 
 	xlsx "github.com/faber-eng/xlsx-tools-go"
+	"github.com/faber-eng/xlsx-tools-go/internal/samefile"
 )
 
 const (
@@ -460,9 +461,15 @@ func sameFile(input, output string) bool {
 	if firstErr == nil && secondErr == nil && first == second {
 		return true
 	}
-	firstInfo, firstErr := os.Stat(input)
-	secondInfo, secondErr := os.Stat(output)
-	return firstErr == nil && secondErr == nil && firstInfo.Mode().IsRegular() && os.SameFile(firstInfo, secondInfo)
+	if info, err := os.Stat(input); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	file, err := os.Open(input)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	return samefile.IsOpenFile(file, output)
 }
 
 type destination struct {

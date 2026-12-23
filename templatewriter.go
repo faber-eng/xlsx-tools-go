@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/faber-eng/xlsx-tools-go/internal/samefile"
 )
 
 const (
@@ -121,7 +123,7 @@ func (t *Template) CreateFile(path string, options TemplateWriterOptions) (*Temp
 }
 
 func (t *Template) refuseAsOutput(path string) error {
-	if t.temporary || !isOpenFile(t.file, path) {
+	if t.temporary || !samefile.IsOpenFile(t.file, path) {
 		return nil
 	}
 	return readError(CodeIO, fmt.Sprintf("The output is the template file: %s. Use another output file.", path))

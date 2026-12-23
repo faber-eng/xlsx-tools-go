@@ -3,8 +3,9 @@ package xlsx
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
+
+	"github.com/faber-eng/xlsx-tools-go/internal/samefile"
 )
 
 func absolutePath(path string) string {
@@ -31,36 +32,10 @@ func absolutePath(path string) string {
 	return folder + string(filepath.Separator) + path
 }
 
-func hasInodeZero(info os.FileInfo) bool {
-	system := reflect.Indirect(reflect.ValueOf(info.Sys()))
-	if system.Kind() != reflect.Struct {
-		return false
-	}
-	inode := system.FieldByName("Ino")
-	return inode.IsValid() && inode.IsZero()
-}
-
-func isOpenFile(file *os.File, path string) bool {
-	if file == nil {
-		return false
-	}
-	open, openErr := file.Stat()
-	other, otherErr := os.Stat(path)
-	if openErr != nil || otherErr != nil || !open.Mode().IsRegular() || !other.Mode().IsRegular() || !os.SameFile(open, other) {
-		return false
-	}
-	if !hasInodeZero(open) {
-		return true
-	}
-	first, firstErr := filepath.EvalSymlinks(file.Name())
-	second, secondErr := filepath.EvalSymlinks(path)
-	return firstErr == nil && secondErr == nil && first == second
-}
-
 func refuseInputAsOutput(source any, destination any) error {
 	file, isFile := source.(*os.File)
 	output, isPath := destination.(*LazyFile)
-	if !isFile || !isPath || !isOpenFile(file, output.path) {
+	if !isFile || !isPath || !samefile.IsOpenFile(file, output.path) {
 		return nil
 	}
 	return convertError(ConvertBadOption, 0, "The input and the output are the same file: %s. Use another output file.", output.path)
