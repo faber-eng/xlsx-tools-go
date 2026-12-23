@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.19.0 (2026-12-23)
+
+### Changed
+
+- **Behaviour change: text and cell slots now have default limits.** A workbook from `OpenWorkbook`, `OpenWorkbookReader` or `OpenWorkbookStream` gives 1 GiB of UTF-8 cell text and 500,000,000 cell slots at most. This also applies to `ReadRows`, `ReadObjects`, the conversions from a workbook and the command. Before, there was no limit. A larger read now fails with `CodeLimit`. To keep the old behaviour, pass `WithMaxTextBytes(math.MaxInt64)` and `WithMaxCells(math.MaxInt64)`. Templates do not change.
+- `WithMaxCells` counts a row without a cell as one slot. Before, a blank row did not count, so nothing stopped a small file with many sheets of blank rows (`BlankRows: true`).
+- **Behaviour change: conversions to CSV and JSON write 4 GiB at most.** Set `MaxOutputBytes` to change the limit.
+- **Behaviour change: `CSVToXlsx` and `JSONToXlsx` write 500,000,000 cells at most.** The count includes the empty cells that fill a short row. Set `MaxCells` to change the limit.
+- **Behaviour change: the writer makes 500,000,000 cells from HTML at most.** This applies to `Convert`, `WriteHeader`, `WriteChunk` and `WriteHTML`, also in a template writer. Set `MaxHTMLCells` to change the limit.
+- `XlsToXlsx` uses much less CPU time for a sheet with many empty cells between the values. The output does not change.
+
+### Added
+
+- The fields `XlsxToCSVOptions.MaxOutputBytes`, `XlsxToJSONOptions.MaxOutputBytes`, `CSVToXlsxOptions.MaxCells`, `JSONToXlsxOptions.MaxCells`, `Options.MaxHTMLCells` and `TemplateWriterOptions.MaxHTMLCells`. For these fields, 0 means the default.
+- The command option `--max-output-bytes`. Each limit option of the command also takes the value `none`.
+
 ## 0.18.3 (2026-12-22)
 
 This version follows `@faber-eng/xlsx-tools` 0.28.8 for templates. The conformance tests use this npm version.

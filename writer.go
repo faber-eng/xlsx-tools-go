@@ -34,6 +34,7 @@ type Options struct {
 	Logger          func(message string)
 	Async           bool
 	Compression     Compression
+	MaxHTMLCells    int64
 
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
@@ -45,6 +46,7 @@ type Options struct {
 
 	maxZipBytes   int64
 	maxEntryBytes int64
+	defaultCells  int64
 }
 
 type Compression uint8
@@ -163,6 +165,7 @@ type Writer struct {
 	storedKeyUnits  int
 	valueCells      []Cell
 	imageTagBytes   int
+	htmlCells       cellAllowance
 }
 
 func Escape(text string) string {
@@ -212,6 +215,9 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		compression:     options.Compression,
 	}
 	if err := checkCompression(options.Compression); err != nil {
+		return settings, err
+	}
+	if _, err := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells); err != nil {
 		return settings, err
 	}
 	images, err := resolveImageOptions(options)
@@ -268,7 +274,9 @@ func newWriter(output io.Writer, options Options, settings workbookOptions) *Wri
 	}
 	book := newWorkbook(output, settings)
 	typing := typingFrom(options)
+	htmlCells, _ := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells)
 	return &Writer{
+		htmlCells:       htmlCells,
 		workbook:        book,
 		layout:          newTableLayout(book, typing, 0),
 		typing:          typing,
@@ -305,14 +313,14 @@ func (w *Writer) WriteHeader(htmlRows string) error {
 	if err != nil {
 		return w.fail(err)
 	}
-	return w.writeHeaderRows(rows)
+	return w.writeHeaderRows(rows, w.addHTMLRow)
 }
 
 func (w *Writer) WriteHeaderRows(rows []Row) error {
 	if err := w.startHeader(); err != nil {
 		return err
 	}
-	return w.writeHeaderRows(rows)
+	return w.writeHeaderRows(rows, w.addRow)
 }
 
 func (w *Writer) startHeader() error {
@@ -326,7 +334,7 @@ func (w *Writer) startHeader() error {
 	return nil
 }
 
-func (w *Writer) writeHeaderRows(rows []Row) error {
+func (w *Writer) writeHeaderRows(rows []Row, add func(Row) error) error {
 	if w.expectedRows > 0 {
 		if err := checkExpectedRows(w.expectedRows+len(rows), w.maxRows); err != nil {
 			return w.fail(err)
@@ -334,7 +342,7 @@ func (w *Writer) writeHeaderRows(rows []Row) error {
 	}
 	for _, row := range rows {
 		row.Header = true
-		if err := w.addRow(row); err != nil {
+		if err := add(row); err != nil {
 			return w.fail(err)
 		}
 	}
@@ -344,7 +352,7 @@ func (w *Writer) writeHeaderRows(rows []Row) error {
 
 func (w *Writer) WriteChunk(htmlRows string) error {
 	w.dataWritten = true
-	if _, err := parseHTMLText(htmlRows, w.styles, w.addRow); err != nil {
+	if _, err := parseHTMLText(htmlRows, w.styles, w.addHTMLRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()
@@ -352,7 +360,7 @@ func (w *Writer) WriteChunk(htmlRows string) error {
 
 func (w *Writer) WriteHTML(input io.Reader) error {
 	w.dataWritten = true
-	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.imageTagBytes, w.addRow); err != nil {
+	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.imageTagBytes, w.addHTMLRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()
@@ -514,6 +522,25 @@ func (w *Writer) addRow(row Row) error {
 		row = resolved
 	}
 	return w.layout.addRow(row)
+}
+
+func (w *Writer) addHTMLRow(row Row) error {
+	layout := w.layout
+	layout.allowance = &w.htmlCells
+	err := w.addRow(row)
+	layout.allowance = nil
+	return err
+}
+
+func (w *Writer) writePackedRow(row *packedRow) error {
+	w.dataWritten = true
+	if w.closed {
+		return w.fail(errors.New("xlsx: the writer is closed"))
+	}
+	if err := w.layout.addPackedRow(row); err != nil {
+		return w.fail(err)
+	}
+	return w.afterRows()
 }
 
 func (w *Writer) addValueRow(values []Value) error {

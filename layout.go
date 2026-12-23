@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -12,6 +13,13 @@ type Row struct {
 	Header   bool
 	SkipRows int
 	Sparse   bool
+}
+
+type packedRow struct {
+	cells    []Cell
+	columns  []int
+	width    int
+	skipRows int
 }
 
 type Cell struct {
@@ -37,6 +45,10 @@ type layoutTarget interface {
 	addMerge(firstRow, firstColumn, lastRow, lastColumn int) error
 }
 
+type packedTarget interface {
+	writePackedRow(cells []gridCell, shape packedShape) error
+}
+
 type openRowspan struct {
 	firstRow    int
 	firstColumn int
@@ -57,7 +69,9 @@ type tableLayout struct {
 	filled         []bool
 	rowMerges      []mergeRange
 	rowCells       []gridCell
+	packedColumns  []int
 	arrayAreas     arrayAreas
+	allowance      *cellAllowance
 }
 
 func newTableLayout(target layoutTarget, options typingOptions, minimumColumnCount int) *tableLayout {
@@ -92,6 +106,60 @@ func (l *tableLayout) fill(column int, cell gridCell) {
 	l.filled[column] = true
 }
 
+func (l *tableLayout) addPackedRow(row *packedRow) error {
+	target, ok := l.target.(packedTarget)
+	if !ok {
+		return errors.New("xlsx: this output takes no packed row")
+	}
+	if row.skipRows > 0 {
+		if err := l.skipRows(row.skipRows); err != nil {
+			return err
+		}
+	}
+	if row.width > maxColumns {
+		return tooManyColumns(l.nextRow)
+	}
+	l.bodyRowWritten = true
+	cells := l.rowCells[:0]
+	columns := l.packedColumns[:0]
+	for index := range row.cells {
+		column := row.columns[index]
+		var cell gridCell
+		if err := l.bodyCell(&cell, &row.cells[index], l.nextRow, column, row.cells[index].Type); err != nil {
+			return err
+		}
+		if cell.isBlank() {
+			continue
+		}
+		cells = append(cells, cell)
+		columns = append(columns, column)
+	}
+	l.rowCells = cells
+	l.packedColumns = columns
+	l.width = max(l.width, row.width)
+	if err := target.writePackedRow(cells, packedShape{columns: columns, width: row.width}); err != nil {
+		return err
+	}
+	l.nextRow++
+	return nil
+}
+
+func (l *tableLayout) fits(end int) error {
+	return l.allowance.fits(max(l.width, end))
+}
+
+func (l *tableLayout) openRowspanEnd() int {
+	end := 0
+	for index := range l.openRowspans {
+		end = max(end, l.openRowspans[index].firstColumn+l.openRowspans[index].columnCount)
+	}
+	return end
+}
+
+func tooManyColumns(rowIndex int) error {
+	return fmt.Errorf("xlsx: row %d has more than %d columns. Excel cannot show more columns", rowIndex+1, maxColumns)
+}
+
 func (l *tableLayout) addRow(row Row) error {
 	if row.SkipRows > 0 {
 		if err := l.skipRows(row.SkipRows); err != nil {
@@ -100,6 +168,11 @@ func (l *tableLayout) addRow(row Row) error {
 	}
 	if len(row.Cells) == 0 && len(l.openRowspans) == 0 {
 		return nil
+	}
+	if l.allowance != nil {
+		if err := l.fits(l.openRowspanEnd()); err != nil {
+			return err
+		}
 	}
 	if row.Header && l.bodyRowWritten {
 		l.columnFormats = l.columnFormats[:0]
@@ -142,6 +215,9 @@ func (l *tableLayout) addRow(row Row) error {
 	if err := l.target.writeRow(cells); err != nil {
 		return err
 	}
+	if l.allowance != nil {
+		l.allowance.take(len(cells))
+	}
 	for _, merge := range l.rowMerges {
 		if err := l.target.addMerge(merge.firstRow, merge.firstColumn, merge.lastRow, merge.lastColumn); err != nil {
 			return err
@@ -154,7 +230,7 @@ func (l *tableLayout) addRow(row Row) error {
 
 func (l *tableLayout) sparseSlotCell(index int) gridCell {
 	cell := l.cells[index]
-	if cell.kind == kindEmpty && cell.style == (Style{}) && cell.formula == "" && cell.image == nil {
+	if cell.isBlank() {
 		return gridCell{omitted: true}
 	}
 	return cell
@@ -181,12 +257,17 @@ func (l *tableLayout) placeCell(header bool, input *Cell, rowIndex, column int) 
 		column++
 	}
 	if column >= maxColumns {
-		return 0, fmt.Errorf("xlsx: row %d has more than %d columns. Excel cannot show more columns", rowIndex+1, maxColumns)
+		return 0, tooManyColumns(rowIndex)
 	}
 	columnSpan := 1
 	requestedColumns := min(spanSize(input.Colspan), maxColumns-column)
 	for columnSpan < requestedColumns && !l.isFilled(column+columnSpan) {
 		columnSpan++
+	}
+	if l.allowance != nil {
+		if err := l.fits(column + columnSpan); err != nil {
+			return 0, err
+		}
 	}
 
 	cell := l.slot(column)

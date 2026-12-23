@@ -44,6 +44,7 @@ type xlsxTarget struct {
 	writer      *Writer
 	sheetNumber int
 	oneRow      [1]Row
+	cells       *cellAllowance
 }
 
 func newXlsxTarget(destination io.Writer, options Options, overflow SheetOverflow) *xlsxTarget {
@@ -59,6 +60,24 @@ func (t *xlsxTarget) current() (*Writer, error) {
 		t.writer = writer
 	}
 	return t.writer, nil
+}
+
+func (t *xlsxTarget) claim(fields int) error {
+	if t.cells == nil || fields == 0 {
+		return nil
+	}
+	if t.writer != nil {
+		fields = max(fields, t.writer.layout.width)
+	}
+	return t.cells.spend(fields)
+}
+
+func (t *xlsxTarget) writePacked(row *packedRow) error {
+	writer, err := t.current()
+	if err != nil {
+		return err
+	}
+	return writer.writePackedRow(row)
 }
 
 func (t *xlsxTarget) writeHeader(header Row) error {
@@ -136,6 +155,9 @@ func (t *xlsxTarget) nextSheet(header *Row) error {
 		return err
 	}
 	if header != nil {
+		if err := t.claim(len(header.Cells)); err != nil {
+			return err
+		}
 		if err := t.writeHeader(*header); err != nil {
 			return err
 		}

@@ -2,7 +2,9 @@ package xlsx
 
 import (
 	"errors"
+	"fmt"
 	"io"
+	"math"
 	"os"
 )
 
@@ -13,10 +15,12 @@ type textOutput struct {
 	pending     []byte
 	failed      error
 	written     int64
+	limit       int64
+	byDefault   bool
 }
 
 func newTextOutput(destination io.Writer) *textOutput {
-	return &textOutput{destination: destination, pending: make([]byte, 0, textFlushBytes+4096)}
+	return &textOutput{destination: destination, pending: make([]byte, 0, textFlushBytes+4096), limit: math.MaxInt64}
 }
 
 func (o *textOutput) full() bool {
@@ -29,6 +33,11 @@ func (o *textOutput) flush() error {
 	}
 	if len(o.pending) == 0 {
 		return nil
+	}
+	if int64(len(o.pending)) > o.limit-o.written {
+		o.pending = o.pending[:0]
+		o.failed = readError(CodeLimit, fmt.Sprintf("The output is larger than %d bytes. %s", o.limit, limitReason("MaxOutputBytes", "MaxOutputBytes", o.byDefault)))
+		return o.failed
 	}
 	count, err := o.destination.Write(o.pending)
 	o.written += int64(count)

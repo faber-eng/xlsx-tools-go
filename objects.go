@@ -133,7 +133,7 @@ func (w *Writer) writeObjectHeader() error {
 		}
 		cells[index] = Cell{Value: Text(header), Type: column.Type, Style: Style{NumberFormat: column.Format}, List: column.List, ListFormula: column.ListFormula, ListLastRow: column.ListLastRow}
 	}
-	return w.writeHeaderRows([]Row{{Cells: cells}})
+	return w.writeHeaderRows([]Row{{Cells: cells}}, w.addRow)
 }
 
 func (w *Writer) writeObject(cells []Cell, object map[string]any) error {

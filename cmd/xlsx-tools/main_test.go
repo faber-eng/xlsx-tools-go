@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -413,6 +414,55 @@ func TestMaxTextCharsOption(t *testing.T) {
 	}
 	if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", filepath.Join(directory, "o.csv"), "--max-text-chars", "lots"); bad.code != 2 || !strings.Contains(bad.stderr, "number of characters") {
 		t.Errorf("%+v", bad)
+	}
+}
+
+func TestMaxOutputBytesOption(t *testing.T) {
+	directory := t.TempDir()
+	output := filepath.Join(directory, "o.csv")
+	limited := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output, "--max-output-bytes", "5")
+	if limited.code != 1 || !strings.Contains(limited.stderr, "[LIMIT]") || !strings.Contains(limited.stderr, "MaxOutputBytes") {
+		t.Errorf("%+v", limited)
+	}
+	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the output file is still there: %v", err)
+	}
+	for _, value := range []string{"100000000", "none"} {
+		if allowed := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output, "--max-output-bytes", value); allowed.code != 0 {
+			t.Errorf("%s: %+v", value, allowed)
+		}
+	}
+	for _, value := range []string{"0", "lots", "-1"} {
+		if bad := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output, "--max-output-bytes="+value); bad.code != 2 {
+			t.Errorf("%s: %+v", value, bad)
+		}
+	}
+}
+
+func TestEveryLimitOptionTakesNone(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "o.csv")
+	allowed := invoke(t, "", "convert", xlsFixtures+"sheetjs.xls", output,
+		"--max-uncompressed-bytes", "none", "--max-source-bytes", "none", "--max-text-chars", "none", "--max-cells", "none", "--max-output-bytes", "none")
+	if allowed.code != 0 {
+		t.Errorf("%+v", allowed)
+	}
+}
+
+func TestMaxCellsOptionForCSVAndJSONInput(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "o.xlsx")
+	for format, input := range map[string]string{"csv": "a,b,c\nx\n", "json": `[{"a":1,"b":2,"c":3},{}]`} {
+		limited := invoke(t, input, "convert", "-", output, "--from", format, "--max-cells", "5")
+		if limited.code != 1 || !strings.Contains(limited.stderr, "[LIMIT]") || !strings.Contains(limited.stderr, "MaxCells") {
+			t.Errorf("%s: %+v", format, limited)
+		}
+		for _, value := range []string{"9", "none"} {
+			if allowed := invoke(t, input, "convert", "-", output, "--from", format, "--max-cells", value); allowed.code != 0 {
+				t.Errorf("%s %s: %+v", format, value, allowed)
+			}
+		}
+		if bad := invoke(t, input, "convert", "-", output, "--from", format, "--max-cells", "0"); bad.code != 2 {
+			t.Errorf("%s: %+v", format, bad)
+		}
 	}
 }
 

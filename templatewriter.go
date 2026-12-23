@@ -29,6 +29,8 @@ type TemplateWriterOptions struct {
 	DetectNumbers bool
 	Location      *time.Location
 	Logger        func(string)
+	MaxHTMLCells  int64
+	defaultCells  int64
 }
 
 type TemplateAreaResult struct {
@@ -125,6 +127,10 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 	if options.MaxRows < 0 {
 		return nil, errors.New("xlsx: MaxRows of the template writer must be 1 or more, or 0 for the limit of Excel")
 	}
+	htmlCells, err := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells)
+	if err != nil {
+		return nil, err
+	}
 	values := maps.Clone(options.Values)
 	choices, err := deriveAreas(t.base, values)
 	if err != nil {
@@ -142,7 +148,8 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 		return nil, err
 	}
 	writer := &TemplateWriter{
-		template: t, plan: plan, options: options, values: values, current: -1, openSheet: -1,
+		htmlCells: htmlCells,
+		template:  t, plan: plan, options: options, values: values, current: -1, openSheet: -1,
 		typing:  typingOptions{detectNumbers: options.DetectNumbers, location: options.Location},
 		maxRows: MaxRows, nextProgress: progressRowInterval, styles: newCSSCache(),
 	}
@@ -221,6 +228,7 @@ type TemplateWriter struct {
 	written      int
 	nextProgress int
 	styles       *cssCache
+	htmlCells    cellAllowance
 }
 
 type TemplateAreaWriter struct {

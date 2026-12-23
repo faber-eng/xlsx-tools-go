@@ -15,8 +15,10 @@ func (measuringTarget) skipRows(int) error { return nil }
 
 func (measuringTarget) addMerge(int, int, int, int) error { return nil }
 
-func tableWidth(rows []Row) (int, error) {
+func tableWidth(rows []Row, allowance cellAllowance) (int, error) {
 	layout := newTableLayout(measuringTarget{}, typingOptions{}, 0)
+	allowance.uniform = true
+	layout.allowance = &allowance
 	for _, row := range rows {
 		if err := layout.addRow(row); err != nil {
 			return 0, err
@@ -37,7 +39,11 @@ func Convert(output io.Writer, html string, options Options) error {
 	if tableCount == 0 {
 		return ErrNoTable
 	}
-	width, err := tableWidth(rows)
+	allowance, err := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells)
+	if err != nil {
+		return err
+	}
+	width, err := tableWidth(rows, allowance)
 	if err != nil {
 		return err
 	}
