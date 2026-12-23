@@ -6,10 +6,11 @@ import (
 	"io"
 	"iter"
 	"math"
-	"os"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/faber-eng/xlsx-tools-go/internal/outfile"
 )
 
 const progressRowInterval = 100000
@@ -152,7 +153,7 @@ type Writer struct {
 	typing          typingOptions
 	styles          *cssCache
 	log             func(message string)
-	file            *os.File
+	file            *outfile.File
 	maxRows         int
 	expectedRows    int
 	headerWritten   bool
@@ -185,7 +186,7 @@ func CreateFile(path string, options Options) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.Create(absolutePath(path))
+	file, err := outfile.Open(absolutePath(path))
 	if err != nil {
 		return nil, fmt.Errorf("xlsx: create file: %w", err)
 	}
@@ -581,24 +582,12 @@ func (w *Writer) closeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	if err := file.Close(); err != nil {
-		return errors.Join(err, os.Remove(file.Name()))
-	}
-	return nil
+	return w.file.Commit(nil)
 }
 
 func (w *Writer) removeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	closeErr := file.Close()
-	removeErr := os.Remove(file.Name())
-	if errors.Is(removeErr, os.ErrNotExist) {
-		removeErr = nil
-	}
-	return errors.Join(closeErr, removeErr)
+	return w.file.Discard()
 }

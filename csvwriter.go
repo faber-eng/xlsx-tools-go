@@ -4,8 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
+
+	"github.com/faber-eng/xlsx-tools-go/internal/outfile"
 )
 
 const maxCSVWriterFields = 16384
@@ -28,7 +29,7 @@ type CSVSummary struct {
 type CSVWriter struct {
 	output   *textOutput
 	fields   *csvFieldWriter
-	file     *os.File
+	file     *outfile.File
 	rows     int
 	finished bool
 }
@@ -56,13 +57,13 @@ func CreateCSVFile(path string, options CSVWriterOptions) (*CSVWriter, error) {
 	if _, _, err := checkCSVFormat(XlsxToCSVOptions{Delimiter: options.Delimiter, EOL: options.EOL}); err != nil {
 		return nil, err
 	}
-	file, err := os.Create(absolutePath(path))
+	file, err := outfile.Open(absolutePath(path))
 	if err != nil {
 		return nil, fmt.Errorf("xlsx: create file: %w", err)
 	}
 	writer, err := NewCSVWriter(file, options)
 	if err != nil {
-		return nil, errors.Join(err, file.Close(), os.Remove(file.Name()))
+		return nil, errors.Join(err, file.Discard())
 	}
 	writer.file = file
 	return writer, nil
@@ -138,24 +139,12 @@ func (w *CSVWriter) closeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	if err := file.Close(); err != nil {
-		return errors.Join(err, os.Remove(file.Name()))
-	}
-	return nil
+	return w.file.Commit(nil)
 }
 
 func (w *CSVWriter) removeFile() error {
 	if w.file == nil {
 		return nil
 	}
-	file := w.file
-	w.file = nil
-	closeErr := file.Close()
-	removeErr := os.Remove(file.Name())
-	if errors.Is(removeErr, os.ErrNotExist) {
-		removeErr = nil
-	}
-	return errors.Join(closeErr, removeErr)
+	return w.file.Discard()
 }
