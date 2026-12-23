@@ -299,13 +299,6 @@ func tplExpectOldReport(t testing.TB, path string) {
 	}
 }
 
-func tplExpectNoFile(t testing.TB, path string) {
-	t.Helper()
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("%v", err)
-	}
-}
-
 func TestTemplateCreateFileKeepsAnOldFileUntilTheFirstWrite(t *testing.T) {
 	source := tplSimpleTemplate(t)
 	path := tplOldReport(t)
@@ -338,7 +331,7 @@ func TestTemplateCreateFileKeepsAnOldFileUntilTheFirstWrite(t *testing.T) {
 	tplExpectOldReport(t, path)
 }
 
-func TestTemplateCreateFileRemovesTheFileOfAnErrorAfterTheFirstWrite(t *testing.T) {
+func TestTemplateCreateFileKeepsTheOldFileAfterAnErrorAfterTheFirstWrite(t *testing.T) {
 	path := tplOldReport(t)
 	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
 	writer, err := template.CreateFile(path, TemplateWriterOptions{})
@@ -351,10 +344,10 @@ func TestTemplateCreateFileRemovesTheFileOfAnErrorAfterTheFirstWrite(t *testing.
 	if err := writer.WriteRows([]Row{{Cells: []Cell{{}, {}, {}, {}, {}, {}, {}, {}}}}); err == nil {
 		t.Fatal("a wide row works")
 	}
-	tplExpectNoFile(t, path)
+	tplExpectOldReport(t, path)
 }
 
-func TestTemplateCreateFileRemovesTheFileOfAnAbortAfterTheFirstWrite(t *testing.T) {
+func TestTemplateCreateFileKeepsTheOldFileAfterAnAbortAfterTheFirstWrite(t *testing.T) {
 	path := tplOldReport(t)
 	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
 	writer, err := template.CreateFile(path, TemplateWriterOptions{})
@@ -365,7 +358,7 @@ func TestTemplateCreateFileRemovesTheFileOfAnAbortAfterTheFirstWrite(t *testing.
 		t.Fatal(err)
 	}
 	writer.Abort(nil)
-	tplExpectNoFile(t, path)
+	tplExpectOldReport(t, path)
 }
 
 func TestTemplateAnAbortDuringTheEndOfAWriteIsNeverLost(t *testing.T) {
@@ -389,7 +382,7 @@ func TestTemplateAnAbortDuringTheEndOfAWriteIsNeverLost(t *testing.T) {
 	if !writer.done.Load() || writer.busy.Load() {
 		t.Fatalf("done %v busy %v", writer.done.Load(), writer.busy.Load())
 	}
-	tplExpectNoFile(t, path)
+	tplExpectOldReport(t, path)
 	if err := writer.WriteObjects(tplItems(1)); err == nil {
 		t.Fatal("a write after the lost abort worked")
 	}
@@ -436,7 +429,7 @@ func TestTemplateAPanicInTheIteratorAbortsTheWriterAndPanicsAgain(t *testing.T) 
 	if recovered != "boom" {
 		t.Fatalf("%v", recovered)
 	}
-	tplExpectNoFile(t, path)
+	tplExpectOldReport(t, path)
 	tplExpectReadError(t, writer.WriteObjects(tplItems(1)), CodeClosed)
 	template.writersMu.Lock()
 	open := len(template.writers)
