@@ -10,6 +10,7 @@
   - On Windows, `Close` fails when another program has the old file open. Before, the library could overwrite the file in some of these cases.
   - The old and the new file need disk space at the same time. A stopped process can leave a file with the name `.xlsx-tools-<16 hex characters>.tmp`.
   - The output path has no file that grows. A program that watches the size of the file sees nothing until the end.
+  - A program that writes many small files is slower, because the library waits for the disk one time for each file. In our test, each file with 2,000 rows took approximately 15 ms more. This line was not in the first text of this release. See "The output file" in the README.
 - An `Abort` of a template writer during `Close` has one clear result. `Close` returns the error and the old file stays, or `Close` reports success and the new file is complete.
 
 ### Fixed
