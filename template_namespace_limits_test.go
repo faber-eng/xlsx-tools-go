@@ -89,3 +89,41 @@ func TestSiblingElementsWithDeclarationsAndContentDoNotAddUp(t *testing.T) {
 	}
 	template.Close()
 }
+
+func strictTailPackage(t testing.TB, tail string) []byte {
+	t.Helper()
+	return singleSheetPackage(t, `<?xml version="1.0"?><worksheet xmlns="`+tplMainNS+`"><sheetData>`+markerRowText+`</sheetData><extLst>`+tail+`</extLst></worksheet>`)
+}
+
+func TestLongNamespaceAddressesInScopeAreLimit(t *testing.T) {
+	nested := func(characters int) string {
+		open, closing := "", ""
+		for index := range 5 {
+			number := strconv.Itoa(index)
+			open += `<ext` + number + ` xmlns:p` + number + `="urn:` + strings.Repeat("a", characters) + `">`
+			closing = `</ext` + number + `>` + closing
+		}
+		return open + closing
+	}
+	_, err := tplOpen(t, strictTailPackage(t, nested(230000)), TemplateOptions{})
+	expectReadLimit(t, err, malformedPart+" has more than 1048576 characters of namespace declarations in scope")
+	template, err := tplOpen(t, strictTailPackage(t, nested(200000)), TemplateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	template.Close()
+}
+
+func TestElementNameLongerThan1024CharactersIsLimit(t *testing.T) {
+	named := func(characters int) string {
+		name := strings.Repeat("n", characters)
+		return `<` + name + `></` + name + `>`
+	}
+	_, err := tplOpen(t, strictTailPackage(t, named(1025)), TemplateOptions{})
+	expectReadLimit(t, err, malformedPart+" has an element name longer than 1024 characters")
+	template, err := tplOpen(t, strictTailPackage(t, named(1024)), TemplateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	template.Close()
+}

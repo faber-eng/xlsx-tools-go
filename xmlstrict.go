@@ -10,6 +10,8 @@ import (
 const (
 	unboundPrefixText        = " has an element or attribute with a prefix that is not bound"
 	maxNamespaceBindings     = 1024
+	maxNamespaceUnits        = 1048576
+	maxElementNameUnits      = 1024
 	linearAttributeNames     = 8
 	invalidNameMessage       = "an element or attribute name is not valid"
 	invalidReferenceMessage  = "a reference is not valid"
@@ -32,11 +34,16 @@ type namespaceBinding struct {
 	isMain bool
 }
 
+func (b namespaceBinding) units() int {
+	return utf16Length(b.prefix) + utf16Length(b.uri)
+}
+
 type strictXMLState struct {
 	nameArena    []byte
 	nameEnds     []int
 	rootSeen     bool
 	bindings     []namespaceBinding
+	bindingUnits int
 	declared     []namespaceBinding
 	bound        map[string][]namespaceBinding
 	mainPrefixes map[string]uint64
@@ -126,6 +133,9 @@ func (s *xmlScanner) beginStrictTag(qualified []byte) error {
 	}
 	if s.depth == 0 && s.rootSeen {
 		return s.fail("the part has more than one root element")
+	}
+	if utf16UnitsOfBytes(qualified) > maxElementNameUnits {
+		return readError(CodeLimit, fmt.Sprintf("%s has an element name longer than %d characters", s.part, maxElementNameUnits))
 	}
 	s.declared = s.declared[:0]
 	s.seenNames = s.seenNames[:0]
@@ -332,6 +342,9 @@ func (s *xmlScanner) commitBindings(depth int) error {
 	for index := range declared {
 		declared[index].depth = depth
 		s.pushBinding(declared[index])
+		if s.bindingUnits > maxNamespaceUnits {
+			return readError(CodeLimit, fmt.Sprintf("%s has more than %d characters of namespace declarations in scope", s.part, maxNamespaceUnits))
+		}
 	}
 	s.declared = declared[:0]
 	return nil
@@ -339,6 +352,7 @@ func (s *xmlScanner) commitBindings(depth int) error {
 
 func (s *xmlScanner) pushBinding(binding namespaceBinding) {
 	s.bindings = append(s.bindings, binding)
+	s.bindingUnits += binding.units()
 	if s.bound == nil {
 		s.bound = map[string][]namespaceBinding{}
 		s.mainPrefixes = map[string]uint64{}
@@ -361,6 +375,7 @@ func (s *xmlScanner) setMainPrefix(prefix string, isMain bool) {
 func (s *xmlScanner) dropBindings(depth int) {
 	for len(s.bindings) > 0 && s.bindings[len(s.bindings)-1].depth >= depth {
 		prefix := s.bindings[len(s.bindings)-1].prefix
+		s.bindingUnits -= s.bindings[len(s.bindings)-1].units()
 		s.bindings = s.bindings[:len(s.bindings)-1]
 		stack := s.bound[prefix]
 		stack = stack[:len(stack)-1]

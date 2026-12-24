@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.2 (2026-12-25)
+
+### Fixed
+
+- The reader gave a wrong date for a date text with a time that does not exist. For example, `2026-12-05T25:00:00` gave 01:00 on the next day. Such a text now stays text, as in the writer. `24:00:00` gives the start of the next day, now also in SpreadsheetML files.
+- A template with an element name longer than 1,024 characters now fails with the code `LIMIT`. The same applies to more than 1,048,576 characters of namespace declarations in scope.
+
 ## 0.20.1 (2026-12-24)
 
 ### Fixed
