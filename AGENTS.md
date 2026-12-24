@@ -107,6 +107,11 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `chartpart.go` | Writes `xl/charts/chartN.xml` from a resolved chart and the size of its data sheet. No cached values. |
 | `chart.go` | `AddChart`. The map from key to column for each sheet, with the 1,048,576-unit limit for the workbook and the ambiguous-key rule. |
 | `workbookcharts.go` | The part of `workbook` for charts. It has the data sheet lookup, the limits and the chart anchor. It writes the chart parts when the sheet of the chart closes. |
+| `odspackage.go`, `odsindex.go` | Find `content.xml` in the zip and refuse other OpenDocument types. One pass at open gives the name, the state and the byte range of each sheet. |
+| `odsscanner.go` | The namespace-aware XML scanner with an exact token limit. |
+| `odsreader.go`, `odscontent.go` | The byte ranges of the sheets, from the zip or from one temporary file. |
+| `odsrows.go`, `odstext.go`, `odsvalues.go` | The rows with their repeats, the text of a cell, and the values of the attributes. |
+| `ods_conformance_test.go`, `conformance/ods.mjs`, `ods_rows_fuzz_test.go` | The comparison with the npm package, and `FuzzODSRows`. |
 | `cmd/xlsx-tools` | The `xlsx-tools` command. `--encoding <label>` sets `WithEncoding` for text input and `CSVToXlsxOptions.Encoding` for CSV input. |
 | `bench/read`, `bench/convert` | Read a file or convert it, and print the time and the peak memory. |
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |

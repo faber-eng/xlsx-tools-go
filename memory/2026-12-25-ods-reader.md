@@ -1,0 +1,19 @@
+# The .ods reader
+
+Date: 2026-12-25. Version 0.21.0. It gives the same rows, limits and error codes as npm 0.31.0.
+
+- **The value attributes win over the shown text.** The type is in each cell, so the reader needs no styles. When the attributes give the value, the reader skips the content of the cell and does not check it.
+- **Results of formulas only.** OpenFormula has another syntax than Excel. A wrong translation is worse than no formula.
+- **A repeat is a number, not a copy.** The handler keeps a repeated row one time and makes the copies one at a time. No two rows share a slice.
+- **All sheets are in one part.** Deflate has no seek, so a late sheet costs the inflate of the sheets before it. The limit for this work is the larger of 64 MiB and 2 times the size of the part. Past it, the reader writes the part one time to a temporary file with the mode `0600`. `Close` stops the write and removes the file.
+- **Namespaces decide, not prefixes.** `office:value-type` and `calcext:value-type` can be in the same cell.
+- **Plain spaces stay.** The standard makes one space from a run of spaces. LibreOffice writes and reads such a run as it is in a cell with more than one paragraph. Only a run with a tab or a line break follows the standard.
+- **A duration gives a date, as in `.xlsx`.** This is a poor type for 36 hours. The review before 1.0.0 decides about it.
+
+Differences from npm: there is no row queue, so the rows before an error come out first. The error that comes first in the document wins. The default text budget counts bytes.
+
+`ods_conformance_test.go` compares the files in `testdata/read/ods` with the results of npm. To make them again, run `XLSX_TOOLS_WRITE_ODS_FIXTURES=1 go test -run TestWriteODSConformanceFiles .`, and then `node ods.mjs` in `conformance`.
+
+Run `FuzzODSRows` with `-fuzzminimizetime 1x`. With the default, Go spends the time on the minimize step.
+
+Not tested: a full disk and a read-only temporary folder.

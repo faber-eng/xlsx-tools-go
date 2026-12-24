@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [The .ods reader](memory/2026-12-25-ods-reader.md) - Values from the attributes, repeats as numbers, a temporary file for late sheets. Plain spaces stay, because LibreOffice writes them.
 - [Limits for names and namespaces in strict XML](memory/2026-12-25-strict-xml-limits.md) - 1,024 characters for an element name, 1,048,576 for the declarations in scope. A memory test with one text in each block.
 - [A failed export keeps the old output file](memory/2026-12-23-keep-output.md) — Temporary file and rename in `internal/outfile`. The mode never grows, access lists get lost, one commit point.
 - [The output cannot be the input file](memory/2026-12-23-same-file.md) — The conversions and the template writer use `os.SameFile` before the output opens. The writers make each output path absolute at the start.

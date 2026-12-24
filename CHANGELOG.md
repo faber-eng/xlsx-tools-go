@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.0 (2026-12-25)
+
+### Added
+
+- **Read `.ods` files.** `OpenWorkbook`, `ReadRows`, `ReadObjects`, the conversions and the command now read OpenDocument spreadsheets, for example from LibreOffice Calc. Memory use stays flat. The reader gives values and the results of formulas. It does not give the formulas, and it does not open files with a password. See "Read an .ods file" in the README.
+
+### Changed
+
+- An `.ods` file caused an error before. It now opens.
+- Two error messages for files that are not a workbook now name `.ods`. The codes did not change.
+
+### Fixed
+
+- A `DateTime` cell of a SpreadsheetML file with a date before 1900 now stays text, as in the npm package. 1899-12-30 and 1899-12-31 hold a time only.
+
 ## 0.20.2 (2026-12-25)
 
 ### Fixed
