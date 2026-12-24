@@ -94,6 +94,21 @@ func keptTextRead(kind string, file []byte) (any, error) {
 	if kind == "template" {
 		return OpenTemplateReader(source, source.Size(), TemplateOptions{})
 	}
+	if kind == "fill" {
+		template, err := OpenTemplateReader(source, source.Size(), TemplateOptions{})
+		if err != nil {
+			return nil, err
+		}
+		writer, err := template.NewWriter(io.Discard, TemplateWriterOptions{})
+		if err != nil {
+			return nil, err
+		}
+		if err := writer.WriteObjects([]map[string]any{{"key": "a"}, {"key": "b"}}); err != nil {
+			return nil, err
+		}
+		_, err = writer.Close()
+		return template, err
+	}
 	workbook, err := OpenWorkbookReader(source, source.Size())
 	if err != nil || kind == "open" {
 		return workbook, err
@@ -131,6 +146,18 @@ func TestKeptTextDoesNotHoldItsBlock(t *testing.T) {
 	excel := func(before string, item func(int) string, after, space string) func(*testing.T) []byte {
 		return plain(`<?xml version="1.0"?><Workbook xmlns="`+keptTextExcel+`" xmlns:ss="`+keptTextExcel+`">`+before, item, after+`</Workbook>`, space)
 	}
+	fallingAttributes := func(output io.Writer) {
+		wide := strings.Repeat(" ", 900000)
+		io.WriteString(output, `<worksheet xmlns="`+keptTextMain+`">`)
+		for count := 120; count > 0; count-- {
+			io.WriteString(output, `<ext`)
+			for index := range count {
+				fmt.Fprintf(output, ` a%d="attribute value %d"`, index, 1000+index)
+			}
+			io.WriteString(output, wide+`></ext>`)
+		}
+		io.WriteString(output, `<sheetData><row r="1">`+keptTextInline("value", "")+`</row></sheetData></worksheet>`)
+	}
 	piece := func(index int) string { return `<r><t>` + keptTextOf(index) + `</t></r>` }
 	inline := func(index int) string { return keptTextInline(keptTextOf(index), "") }
 	marker := keptTextInline("{{key}}", "")
@@ -156,6 +183,9 @@ func TestKeptTextDoesNotHoldItsBlock(t *testing.T) {
 			return replaced + keptTextInline(keptTextOf(index), ` r="`+string(appendColumnName(nil, index+1))+`1"`)
 		}, "")},
 		{"xlsx formulas", "formulas", sheet("", func(index int) string { return fmt.Sprintf(`<c><f>SUM(Z100000:Z%d)</f><v>1</v></c>`, 200000+index) }, "")},
+		{"xlsx elements with fewer and fewer attributes", "row", func(t *testing.T) []byte {
+			return keptTextWorkbook(t, "xl/worksheets/sheet1.xml", fallingAttributes)
+		}},
 		{"xlsx object keys", "objects", sheet("", inline, `</row><row r="2">`+keptTextInline("value", ""))},
 		{"SpreadsheetML sheet names", "open", excel("", func(index int) string { return `<Worksheet ss:Name="` + keptTextOf(index) + `"><Table/></Worksheet>` }, "", padding)},
 		{"SpreadsheetML styles", "open", excel(`<Styles>`, func(index int) string {
@@ -163,11 +193,25 @@ func TestKeptTextDoesNotHoldItsBlock(t *testing.T) {
 		}, `</Styles>`+keptTextRow+`<Cell><Data ss:Type="Number">1</Data></Cell>`+keptTextRowEnd, padding)},
 		{"SpreadsheetML cells", "row", excel(keptTextRow, func(index int) string { return `<Cell><Data ss:Type="String">` + keptTextOf(index) + `</Data></Cell>` }, keptTextRowEnd, padding)},
 		{"SpreadsheetML one cell of many pieces", "row", excel(keptTextRow+`<Cell><Data ss:Type="String">`, keptTextOf, `</Data></Cell>`+keptTextRowEnd, `<!--`+padding+`-->`)},
+		{"HTML style classes", "row", plain(`<html><head>`, func(index int) string {
+			return fmt.Sprintf(`<style>.a-long-class-name-%d{mso-number-format:"yyyy\\-mm\\-dd"}</style>`, index)
+		}, `</head><body><table><tr><td>1</td></tr></table></body></html>`, padding)},
 		{"HTML cells", "row", plain(`<html><body><table><tr>`, func(index int) string { return `<td>` + keptTextOf(index) + `</td>` }, `</tr></table></body></html>`, padding)},
 		{"HTML one cell of many pieces", "row", plain(`<html><body><table><tr><td>`, func(index int) string { return `<b>` + fmt.Sprintf("a-long-word-without-spaces-%d", index) + `</b>` }, `</td></tr></table></body></html>`, padding)},
 		{"template content types", "template", part("[Content_Types].xml", keptTextTypes, func(index int) string {
 			return fmt.Sprintf(`<Override PartName="/xl/lowercase/part%d.xml" ContentType="application/x-lowercase-type-%d"/>`, index, index)
 		}, `</Types>`)},
+		{"template cell styles", "template", part("xl/styles.xml", `<styleSheet xmlns="`+keptTextMain+`"><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0">`, func(index int) string {
+			return fmt.Sprintf(`<alignment horizontal="a long value %d"/>`, index)
+		}, `</xf></cellXfs></styleSheet>`)},
+		{"template shared formulas", "template", sheet(marker, func(index int) string {
+			return fmt.Sprintf(`<c><f t="shared" si="%d" ref="A1">SUM(1,2,3,4,%d)</f><v>1</v></c>`, index, 200000+index)
+		}, "")},
+		{"template fill that drops most of the text", "fill", func(t *testing.T) []byte {
+			return keptTextWorkbook(t, "xl/worksheets/sheet1.xml", keptTextSpread(keptTextSheet+`<row r="1">`+marker+`</row><row r="2">`, func(index int) string {
+				return fmt.Sprintf(`<c t="str"><f>SUM(1,2,3,4,%d)</f><v>%s</v></c>`, 200000+index, padding)
+			}, `</row>`+keptTextSheetEnd, ""))
+		}},
 		{"template markers", "template", sheet("", func(index int) string { return keptTextInline(fmt.Sprintf("{{a_long_key_name_%d}}", index), "") }, "")},
 		{"template cells", "template", sheet(marker, inline, "")},
 		{"template formulas", "template", sheet(marker, func(index int) string { return fmt.Sprintf(`<c><f>SUM(1,2,3,4,%d)</f><v>1</v></c>`, 200000+index) }, "")},
