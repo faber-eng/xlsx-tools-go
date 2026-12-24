@@ -160,6 +160,69 @@ func TestFailedWriteStopsTheCommit(t *testing.T) {
 	expectNoTemporaryFile(t, folder)
 }
 
+func TestCommitWaitsForTheDiskOnlyWithAnOldFile(t *testing.T) {
+	original := syncFile
+	t.Cleanup(func() { syncFile = original })
+	synced := 0
+	syncFile = func(file *os.File) error {
+		synced++
+		return original(file)
+	}
+	cases := []struct {
+		name         string
+		oldFile      bool
+		duringExport func(t *testing.T, path string)
+		want         int
+	}{
+		{name: "new path", want: 0},
+		{name: "old file", oldFile: true, want: 1},
+		{name: "old file appears", duringExport: func(t *testing.T, path string) { putFile(t, path, "old", 0o644) }, want: 1},
+		{name: "old file disappears", oldFile: true, duringExport: func(t *testing.T, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}, want: 0},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "report.xlsx")
+			if test.oldFile {
+				putFile(t, path, "old", 0o644)
+			}
+			synced = 0
+			file := mustOpen(t, path)
+			mustWrite(t, file, "new")
+			if test.duringExport != nil {
+				test.duringExport(t, path)
+			}
+			if err := file.Commit(nil); err != nil {
+				t.Fatal(err)
+			}
+			expectText(t, path, "new")
+			if synced != test.want {
+				t.Fatalf("%d disk waits, want %d", synced, test.want)
+			}
+		})
+	}
+}
+
+func TestFailedDiskWaitKeepsTheOldFile(t *testing.T) {
+	original := syncFile
+	t.Cleanup(func() { syncFile = original })
+	broken := errors.New("broken disk")
+	syncFile = func(*os.File) error { return broken }
+	path := putFile(t, filepath.Join(t.TempDir(), "report.xlsx"), "old", 0o644)
+	file := mustOpen(t, path)
+	mustWrite(t, file, "new")
+	if err := file.Commit(nil); !errors.Is(err, broken) {
+		t.Fatalf("got %v, want the error of the disk", err)
+	}
+	expectText(t, path, "old")
+	if names := temporaryFiles(t, filepath.Dir(path)); len(names) != 0 {
+		t.Fatalf("temporary files stay: %v", names)
+	}
+}
+
 func TestFailedRenameKeepsWhatIsAtThePath(t *testing.T) {
 	folder := t.TempDir()
 	path := filepath.Join(folder, "out")

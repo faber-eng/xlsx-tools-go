@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1 (not released)
+
+### Fixed
+
+- **Exports to a new path are fast again.** Since v0.20.0, the library waited for the disk one time for each file. It now waits only when an old file exists, because there is nothing to protect without one. In our test with 100 files of 2,000 rows, each new file took approximately 8 ms, and 36 ms in v0.20.0. After a power failure, a new file can be empty or incomplete, as in v0.19.1. An export that replaces an old file keeps the wait and its cost.
+
 ## 0.20.0 (2026-12-24)
 
 ### Changed

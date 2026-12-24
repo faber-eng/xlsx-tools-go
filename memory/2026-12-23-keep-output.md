@@ -18,3 +18,4 @@ Date: 2026-12-23. The owner approved it for all outputs.
 - **Links in `/tmp`.** The code walks links by itself, so it needs the rule of `fs.protected_symlinks`.
 - `/proc/<pid>/fd/<n>`, `/dev/fd/<n>` and `/dev/stdout` name a file that is open already, so they get the bytes directly.
 - **CI.** macOS runs only Go 1.27, because GitHub runs 5 macOS jobs at the same time at most.
+- **The disk wait (fsync), 2026-12-24.** `internal/outfile` waits only when an old file exists directly before the rename. The wait on each file made an export of many small files 2 to 5 times slower in v0.20.0. Instruction counts do not show this cost: measure the time and the processor time in pairs. Do not remove the wait for an old file: a power failure after the rename can leave an empty file.
