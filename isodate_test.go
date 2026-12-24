@@ -129,3 +129,27 @@ func FuzzISODate(f *testing.F) {
 		}
 	})
 }
+
+func TestReaderRefusesATimeThatDoesNotExist(t *testing.T) {
+	for _, clock := range []string{"24:00:01", "24:00:00.001", "24:01", "25:00", "99:00:00", "10:60:00", "10:00:60", "10:00:99.5"} {
+		if moment, valid := parseISODate("2024-03-10T"+clock, time.UTC); valid {
+			t.Errorf("%s: got %v", clock, moment)
+		}
+		if serial, valid := excelSerialFromISOText("2024-03-10T"+clock, false); valid {
+			t.Errorf("%s: got the serial number %v", clock, serial)
+		}
+	}
+	midnight, valid := excelSerialFromISOText("2024-12-31T24:00:00", false)
+	if nextDay, _ := excelSerialFromISOText("2025-01-01", false); !valid || midnight != nextDay {
+		t.Errorf("24:00:00: got %v, %v", midnight, valid)
+	}
+	accepted := map[string]time.Time{
+		"2024-03-10T23:59:59.999": time.Date(2024, 3, 10, 23, 59, 59, 999000000, time.UTC),
+		"2024-12-31T24:00:00":     time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+	for text, expected := range accepted {
+		if moment, valid := parseISODate(text, time.UTC); !valid || !moment.Equal(expected) {
+			t.Errorf("%s: got %v, %v", text, moment, valid)
+		}
+	}
+}

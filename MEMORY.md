@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Limits for names and namespaces in strict XML](memory/2026-12-25-strict-xml-limits.md) - 1,024 characters for an element name, 1,048,576 for the declarations in scope. A memory test with one text in each block.
 - [A failed export keeps the old output file](memory/2026-12-23-keep-output.md) — Temporary file and rename in `internal/outfile`. The mode never grows, access lists get lost, one commit point.
 - [The output cannot be the input file](memory/2026-12-23-same-file.md) — The conversions and the template writer use `os.SameFile` before the output opens. The writers make each output path absolute at the start.
 - [Default limits](memory/2026-12-23-default-limits.md) — Text 1 GiB, cell slots 500,000,000, CSV and JSON output 4 GiB. `math.MaxInt64` means no limit. In a struct field, 0 is the default. `XlsToXlsx` keeps runs of empty slots in `packedRow`, not in `Row`.

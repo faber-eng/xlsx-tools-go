@@ -654,7 +654,8 @@ func excelSerialFromISOText(source string, date1904 bool) (float64, bool) {
 			}
 		}
 	}
-	if month < 1 || month > 12 || day < 1 || hours > 23 || minutes > 59 || seconds > 59 {
+	clock := float64(hours*3600+minutes*60+seconds) + float64(milliseconds)/1000
+	if month < 1 || month > 12 || day < 1 || minutes > 59 || seconds > 59 || clock > 86400 {
 		return 0, false
 	}
 	var days float64
@@ -674,7 +675,7 @@ func excelSerialFromISOText(source string, date1904 bool) (float64, bool) {
 			}
 		}
 	}
-	return days + (float64(hours*3600+minutes*60+seconds)+float64(milliseconds)/1000)/86400, true
+	return days + clock/86400, true
 }
 
 func assertNoNUL(block []byte) error {

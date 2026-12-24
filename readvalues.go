@@ -296,10 +296,14 @@ func parseISODate(text string, location *time.Location) (time.Time, bool) {
 	if !valid {
 		return time.Time{}, false
 	}
-	utc := time.Date(parts.year, time.Month(parts.month), parts.day, parts.hours, parts.minutes, parts.seconds,
-		parts.milliseconds*int(time.Millisecond), time.UTC)
-	if int(utc.Month()) != parts.month {
+	clock := time.Duration(parts.hours)*time.Hour + time.Duration(parts.minutes)*time.Minute +
+		time.Duration(parts.seconds)*time.Second + time.Duration(parts.milliseconds)*time.Millisecond
+	if parts.minutes > 59 || parts.seconds > 59 || clock > 24*time.Hour {
 		return time.Time{}, false
 	}
-	return fromUTCParts(utc.Add(-time.Duration(offset)*time.Second), location), true
+	day := time.Date(parts.year, time.Month(parts.month), parts.day, 0, 0, 0, 0, time.UTC)
+	if int(day.Month()) != parts.month {
+		return time.Time{}, false
+	}
+	return fromUTCParts(day.Add(clock-time.Duration(offset)*time.Second), location), true
 }
