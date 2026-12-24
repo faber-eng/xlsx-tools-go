@@ -31,12 +31,12 @@ Output: `examples/output/25-orders.xlsx`
 
 - **One call.** `xlsx.CSVFileToXlsxFile` reads the CSV and writes the `.xlsx` file in a stream.
 - **Error codes.** `xlsx.ConvertError` has a `Code`. The tool prints it, for example `BAD_CSV`.
-- **No partial file.** The tool writes to a temporary file in the folder of `-out`. On success it renames the temporary file to `-out`, and this replaces an old `-out` file in one step. After an error, it removes the temporary file and does not change an old `-out` file.
+- **No partial file.** `CSVFileToXlsxFile` puts the new file at `-out` only when the conversion completes. After an error, an old `-out` file does not change. The tool does not need its own temporary file.
 - **Testable.** The `run` function takes the arguments and the output streams. It returns the exit code. Only `main` calls `os.Exit`.
 
 ## Check
 
-The test runs the tool 5 times: a good file, `bad.csv`, no flags, `-h` and the same path for `-in` and `-out`. `expected/stdout.txt` holds the output and the exit code of each run. The test also checks the cell values of `25-orders.xlsx` and that `25-bad.xlsx` does not exist. The test also checks that the output folder holds no temporary file.
+The test runs the tool 6 times. It uses a good file, and `bad.csv` with a new and an old `-out` file. It also uses the same path for `-in` and `-out`, no flags, and `-h`. `expected/stdout.txt` holds the output and the exit code of each run. The test also checks the cell values of `25-orders.xlsx` and that `25-bad.xlsx` does not exist. The test also checks that the output folder holds no temporary file.
 
 ```sh
 go test ./examples/

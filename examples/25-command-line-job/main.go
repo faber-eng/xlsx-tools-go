@@ -48,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitUsageError
 	}
 
-	result, err := convert(*input, *output, xlsx.CSVToXlsxOptions{
+	result, err := xlsx.CSVFileToXlsxFile(*input, *output, xlsx.CSVToXlsxOptions{
 		Writer:    xlsx.Options{SheetName: *sheet, Location: time.UTC},
 		Delimiter: *delimiter,
 	})
@@ -74,38 +74,6 @@ func samePath(first, second string) bool {
 	firstInfo, firstErr := os.Stat(first)
 	secondInfo, secondErr := os.Stat(second)
 	return firstErr == nil && secondErr == nil && os.SameFile(firstInfo, secondInfo)
-}
-
-func convert(input, output string, options xlsx.CSVToXlsxOptions) (xlsx.Result, error) {
-	source, err := os.Open(input)
-	if err != nil {
-		return xlsx.Result{}, err
-	}
-	defer source.Close()
-	temporary, err := os.CreateTemp(filepath.Dir(output), ".csv2xlsx-*.tmp")
-	if err != nil {
-		return xlsx.Result{}, err
-	}
-	result, err := xlsx.CSVToXlsx(source, temporary, options)
-	closeErr := temporary.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(temporary.Name(), output)
-	}
-	if err != nil {
-		return xlsx.Result{}, errors.Join(err, removeIfPresent(temporary.Name()))
-	}
-	return result, nil
-}
-
-func removeIfPresent(path string) error {
-	err := os.Remove(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
 }
 
 func reportConversionError(err error, stderr io.Writer) int {
