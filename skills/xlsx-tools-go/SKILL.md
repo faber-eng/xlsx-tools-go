@@ -1,11 +1,11 @@
 ---
 name: xlsx-tools-go
-description: Make and read Excel (.xlsx) files in Go with github.com/faber-eng/xlsx-tools-go. Use when Go code exports database rows, API data or an HTML table to .xlsx. Use it to stream an Excel download from an HTTP handler. Use it to read an uploaded .xlsx or .xls file, or to convert between .xlsx and CSV or JSON. Use it also for large exports with low memory.
+description: Make and read Excel (.xlsx) files in Go with github.com/faber-eng/xlsx-tools-go. Use when Go code exports database rows, API data or an HTML table to .xlsx. Use it to stream an Excel download from an HTTP handler. Use it to read an uploaded .xlsx, .xls or .ods file, or to convert between .xlsx and CSV or JSON. Use it also for large exports with low memory.
 ---
 
 # Make Excel files with xlsx-tools-go
 
-The library writes a styled `.xlsx` file in parts. Memory stays flat for any number of rows. It also reads `.xlsx` and `.xls` files and converts them to and from CSV and JSON. Import it as `xlsx "github.com/faber-eng/xlsx-tools-go"`. It needs Go 1.26 or later.
+The library writes a styled `.xlsx` file in parts. Memory stays flat for any number of rows. It also reads `.xlsx`, `.xls` and `.ods` files. It converts them to CSV and JSON, and CSV and JSON to `.xlsx`. Import it as `xlsx "github.com/faber-eng/xlsx-tools-go"`. It needs Go 1.26 or later.
 
 ## Choose the API
 
@@ -337,12 +337,13 @@ func describeReadError(err error) error {
 
 - `ReadRows` and `ReadObjects` take a path. They close the file when the loop ends, breaks or fails. For bytes in memory, use `OpenWorkbookReader(bytes.NewReader(data), int64(len(data)))`. For a stream, use `OpenWorkbookStream(reader)`. It copies the stream to a temporary file. Call `workbook.Close()` with `defer`.
 - Use `for row, err := range`. Do not collect all rows into one slice, because memory then grows with the file.
-- The reader finds the format from the first bytes, not from the file name. `workbook.Format()` is `"xlsx"`, `"xls"`, `"html"`, `"spreadsheetml"` or `"tsv"`.
+- The reader finds the format from the first bytes, not from the file name. `workbook.Format()` is `"xlsx"`, `"xls"`, `"ods"`, `"html"`, `"spreadsheetml"` or `"tsv"`.
 - A `ReadRow` has `Number` (the Excel row number, from 1) and `Values` (index 0 is column A, no trailing empty cells). A `ReadObject` has `Get(key)`, `Map()`, `Keys` and `Values`. Do not change `Keys`.
 - A formula cell gives its saved result. With `ReadOptions{Formulas: true}`, an .xlsx or SpreadsheetML formula cell gives a `ValueFormula` value. See below. A date gives a `time.Time`. Set `ReadOptions.SerialDates` to get the number. Set `ReadOptions.Location` for the time zone.
-- **Always set the limits for files from users.** Without an option, there is no limit. The options are `WithMaxSourceBytes`, `WithMaxUncompressedBytes`, `WithMaxTextBytes` (or `WithMaxTextChars`) and `WithMaxCells`. They apply to a whole workbook, and they are the last arguments of `ReadRows`, `ReadObjects` and `OpenWorkbook`.
+- **Always set the limits for files from users.** Without an option, the text has a limit of 1 GiB and the cells have a limit of 500,000,000. The size of the source and the inflated bytes have no limit. The options are `WithMaxSourceBytes`, `WithMaxUncompressedBytes`, `WithMaxTextBytes` (or `WithMaxTextChars`) and `WithMaxCells`. They apply to a whole workbook, and they are the last arguments of `ReadRows`, `ReadObjects` and `OpenWorkbook`.
 - A read error is `*xlsx.ReadError`. Use `errors.As`. The field `Code` is one of `CodeNotZip`, `CodeBadZip`, `CodeBadXLS`, `CodeEncrypted`, `CodeMissingPart`, `CodeBadXML`, `CodeBadValue`, `CodeLimit`, `CodeUnsupported`, `CodeUnknownSheet`, `CodeClosed` and `CodeIO`.
 - `.xls` files are BIFF8 only. A sheet has 65,536 rows and 256 columns at most. A password file causes `CodeEncrypted`. Excel 5.0 and 95 files cause `CodeUnsupported`.
+- `.ods` files give the results of formulas, not the formulas. Use `SerialDates` for durations: 36 hours is `1.5`. Call `Close` on a workbook from `OpenWorkbook`, because an `.ods` file with many sheets can use a temporary file. The library does not write `.ods` files.
 - Comma-separated text causes `CodeUnsupported`. Use `CSVToXlsx` for it.
 
 ### Read formulas
@@ -361,7 +362,7 @@ for row, err := range xlsx.ReadRows("in.xlsx", xlsx.ReadOptions{Formulas: true})
 ```
 
 - `AsFormula` gives a `FormulaValue` with `Formula` (A1 text, no leading `=`), `Result` (a `Value`) and `Array` (the range of an array formula, or an empty text). Other cells do not change.
-- The reader makes the text of each shared formula for its own cell. A cell of a data table gives its result. `.xls`, HTML and tab-separated text give plain values.
+- The reader makes the text of each shared formula for its own cell. A cell of a data table gives its result. `.xls`, `.ods`, HTML and tab-separated text give plain values.
 - A formula has 8,192 characters at most (32,768 in SpreadsheetML). The reader keeps 65,536 shared masters and 32 MiB of shared formula data at most. Past a limit, it stops with `CodeLimit`. A bad shared formula or a bad array range causes `CodeBadValue`.
 - Write the values again with `Cell{Value: value}`. The writer writes a live formula with its result. It writes a shared formula as a plain formula in each cell. An array formula must be in the top left cell of its range. Ranges cannot overlap, and no formula can be inside a range.
 - A formula from a file that you do not trust is live when you write it again. Check `Formula` first, or write `Result` as a plain value.
@@ -390,7 +391,7 @@ func convertUpload(source io.Reader, output io.Writer) error {
 - JSON to .xlsx: an array of objects or NDJSON. The columns come from the first object. A later object with a new key returns `*ConvertError` with `ConvertUnknownKey`. Set `ObjectColumns` or `ExtraKeys: xlsx.ExtraKeysIgnore` when the objects differ.
 - .xlsx to CSV: `Delimiter`, `EOL`, `BOM`, and `EscapeFormulas`. **Set `EscapeFormulas` when people open the CSV in a spreadsheet program and the text comes from users.**
 - A `*xlsx.ConvertError` has `Code` and `Record`. The codes are `ConvertBadOption`, `ConvertBadCSV`, `ConvertBadJSON`, `ConvertBadValue`, `ConvertFieldTooLong`, `ConvertTooManyFields`, `ConvertRecordTooBig`, `ConvertTooDeep` and `ConvertUnknownKey`.
-- `XlsToXlsx` copies the values of one sheet. It copies no formulas, styles or other sheets. `XlsxToCSV` and `XlsxToJSON` also read `.xls` files.
+- `XlsToXlsx` copies the values of one sheet. It copies no formulas, styles or other sheets. `XlsxToCSV` and `XlsxToJSON` also read `.xls` and `.ods` files.
 - Command line: `xlsx-tools convert in.xlsx out.csv`.
 
 ### Write a CSV file

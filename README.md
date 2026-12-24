@@ -972,7 +972,7 @@ func Collect[T any](rows iter.Seq2[T, error], maxRows int) ([]T, error)
 
 `Sheets` gives a `SheetInfo` for each sheet, in tab order: `Name`, `Index`, `State` and `Type`. `Type` is `SheetWorksheet`, `SheetChartsheet` or `SheetOther`. `SheetOther` is a macro sheet, a dialog sheet or a sheet that has no part in the file. A sheet of an HTML, SpreadsheetML or tab-separated file is a worksheet. `Rows` of a sheet that is not a worksheet causes `CodeUnsupported`.
 
-`OpenWorkbookReader` reads from a file or from bytes in memory (`bytes.NewReader`). The caller owns the source. `OpenWorkbookStream` copies the stream to a temporary file and reads that file. `Format()` gives `"xlsx"`, `"xls"`, `"html"`, `"spreadsheetml"` or `"tsv"`. `Close` removes the temporary file. The open call also removes the file when it fails. The temporary file uses disk, not memory.
+`OpenWorkbookReader` reads from a file or from bytes in memory (`bytes.NewReader`). The caller owns the source. `OpenWorkbookStream` copies the stream to a temporary file and reads that file. `Format()` gives `"xlsx"`, `"xls"`, `"ods"`, `"html"`, `"spreadsheetml"` or `"tsv"`. `Close` removes the temporary file. The open call also removes the file when it fails. The temporary file uses disk, not memory.
 
 A `break` in the loop closes the zip entry. `ReadRows` and `ReadObjects` close the file when the loop ends, breaks or fails. A `Workbook` keeps its file until `Close`. The reader starts no goroutine. To put rows into a slice, use [`Collect`](#collect-a-small-sheet) with a limit. Without a limit, memory grows with the file. Several loops can read one `Workbook` at the same time.
 
