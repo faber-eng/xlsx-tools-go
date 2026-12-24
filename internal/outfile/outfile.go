@@ -23,6 +23,8 @@ const (
 
 var ErrTemporaryFileStays = errors.New("the temporary file stays on the disk")
 
+var syncFile = (*os.File).Sync
+
 type File struct {
 	output    string
 	target    string
@@ -117,11 +119,14 @@ func (f *File) commit(approve func() error) error {
 		return f.failure
 	}
 	if !f.direct {
-		if err := f.refreshAccess(); err != nil {
+		replacesOldFile, err := f.refreshAccess()
+		if err != nil {
 			return err
 		}
-		if err := f.file.Sync(); err != nil && !syncNotSupported(err) {
-			return err
+		if replacesOldFile {
+			if err := syncFile(f.file); err != nil && !syncNotSupported(err) {
+				return err
+			}
 		}
 	}
 	file := f.file
@@ -166,15 +171,15 @@ func (f *File) Discard() error {
 	return fmt.Errorf("%w: %s: %w", ErrTemporaryFileStays, f.temporary, err)
 }
 
-func (f *File) refreshAccess() error {
+func (f *File) refreshAccess() (bool, error) {
 	now, err := statIfPresent(f.target)
-	if err != nil {
-		return err
+	if err != nil || now == nil {
+		return false, err
 	}
-	if now == nil || !now.Mode().IsRegular() {
-		return nil
+	if !now.Mode().IsRegular() {
+		return true, nil
 	}
-	return f.takeAccess(now)
+	return true, f.takeAccess(now)
 }
 
 func requireFileName(output string) error {

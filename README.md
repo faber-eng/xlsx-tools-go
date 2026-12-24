@@ -1491,13 +1491,13 @@ This section applies to each function that writes to a path: `CreateFile`, `Crea
 The library makes a temporary file in the folder of the output. At the end it renames this file over the output. Thus a failed export keeps the old file, and a half file is never at the path.
 
 - **Disk space.** The old and the new file exist at the same time.
-- **Time for each file.** Before the rename, the library waits until the disk has the new file. Thus a power failure does not leave an empty file at the path. The wait is short for one report, but a program that writes hundreds of small files is slower. In our test, each file with 2,000 rows took approximately 33 ms, and 18 ms in v0.19.1. Your disk can be faster or slower. If you do not need the old file after a failure, open the file with `os.Create` and pass it to `NewWriter`: there is no wait.
+- **Time for each file.** When an old file exists, the library waits before the rename until the disk has the new file. Thus a power failure does not leave an empty file in place of the old one. The wait is short for one report, but a program that replaces hundreds of small files is slower. In our test, each file with 2,000 rows took approximately 42 ms, and 19 ms in v0.19.1. Your disk can be faster or slower. A path with no old file has no wait. If you do not need the old file after a failure, open the file with `os.Create` and pass it to `NewWriter`: there is no wait.
 - **Mode and owner (Linux and macOS).** The new file gets the mode, the group and the owner of the old file. Only root can keep the owner of a different user. When the group or the owner cannot stay, the library makes the mode smaller, so nobody gets more access from the mode.
 - **Windows.** When another program has the old file open, the library tries for 2 seconds. Then `Close` fails, and the old file stays.
 - **Links.** A symbolic link stays, and the file behind it is new. The other name of a hard link keeps the old bytes.
 - **Files that stay.** When somebody stops the process (`os.Exit`, Ctrl+C, a kill), a temporary file stays in the folder. Its name is `.xlsx-tools-<16 hex characters>.tmp`. The library does not remove old ones, because another process can own them. Call `Abort` in your handler for Ctrl+C.
 - **Programs that watch the folder.** They see the temporary file and then a rename. They do not see a file that grows.
-- **Power failure.** After a power failure, the old file can still be at the path, also when `Close` reported success.
+- **Power failure.** After a power failure, the old file can still be at the path, also when `Close` reported success. When there was no old file, the new file can be empty or incomplete.
 - **Extended attributes.** The new file does not keep them.
 
 The library checks the output when it opens it. In these cases it fails and changes nothing:
