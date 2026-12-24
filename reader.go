@@ -250,6 +250,7 @@ type Workbook struct {
 	defaultOutput     int64
 	book              textBook
 	textFile          *textFile
+	ods               *odsBook
 }
 
 func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
@@ -350,10 +351,31 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	}
 	archive.budget = limits.inflate
 	workbook.archive = archive
-	if err := workbook.load(); err != nil {
+	content, isODS, err := findODSContent(archive, &workbook.closed)
+	if err != nil {
+		return nil, err
+	}
+	if isODS {
+		err = workbook.openODS(content)
+	} else {
+		err = workbook.load()
+	}
+	if err != nil {
 		return nil, err
 	}
 	return workbook, nil
+}
+
+func (w *Workbook) openODS(content zipEntry) error {
+	book, err := openODSBook(w.archive, content, &w.closed, w.cells, w.text)
+	if err != nil {
+		return err
+	}
+	w.format = formatODS
+	w.ods = book
+	w.book = book
+	w.sheets = book.sheetList()
+	return nil
 }
 
 func (w *Workbook) openText(source io.ReaderAt, size int64, detected detectedSource, limits openLimits) error {
@@ -518,6 +540,9 @@ func (w *Workbook) Close() error {
 		}
 		if w.textFile != nil {
 			w.closeErr = w.textFile.close()
+		}
+		if w.ods != nil {
+			w.closeErr = w.ods.close()
 		}
 		if w.file == nil {
 			return
@@ -688,7 +713,7 @@ func (w *Workbook) prepareRows(options ReadOptions, yield func(ReadRow, error) b
 }
 
 func (w *Workbook) readRows(options ReadOptions, yield func(ReadRow, error) bool) error {
-	if w.cells == nil {
+	if w.cells == nil || w.ods != nil {
 		return w.readFormatRows(options, yield)
 	}
 	var failure error

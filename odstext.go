@@ -7,7 +7,8 @@ type odsCellText struct {
 	units             int
 	paragraphs        int
 	firstParagraphEnd int
-	pendingSpace      bool
+	pendingSpaces     int
+	pendingBreak      bool
 	started           bool
 }
 
@@ -16,7 +17,7 @@ func (c *odsCellText) reset() {
 	c.units = 0
 	c.paragraphs = 0
 	c.firstParagraphEnd = 0
-	c.pendingSpace = false
+	c.dropRun()
 	c.started = false
 }
 
@@ -27,38 +28,46 @@ func (c *odsCellText) beginParagraph() error {
 		}
 	}
 	c.paragraphs++
-	c.pendingSpace = false
 	c.started = false
 	return nil
 }
 
-func (c *odsCellText) endParagraph() {
+func (c *odsCellText) endParagraph() error {
+	if c.pendingBreak {
+		c.dropRun()
+	} else if err := c.endRun(); err != nil {
+		return err
+	}
 	if c.paragraphs == 1 {
 		c.firstParagraphEnd = len(c.buffer)
 	}
-	c.pendingSpace = false
+	return nil
 }
 
 func (c *odsCellText) text(text []byte) error {
-	start := -1
-	for index, code := range text {
-		if !isXMLSpace(code) {
-			if start < 0 {
-				start = index
-			}
+	start := 0
+	for index := 0; index < len(text); {
+		if !isXMLSpace(text[index]) {
+			index++
 			continue
 		}
-		if start >= 0 {
-			if err := c.appendWords(text[start:index]); err != nil {
+		first, hasBreak := index, false
+		for ; index < len(text) && isXMLSpace(text[index]); index++ {
+			hasBreak = hasBreak || text[index] != ' '
+		}
+		if !hasBreak && first > start && index < len(text) {
+			continue
+		}
+		if first > start {
+			if err := c.appendWords(text[start:first]); err != nil {
 				return err
 			}
-			start = -1
 		}
-		if c.started {
-			c.pendingSpace = true
-		}
+		c.pendingSpaces = min(c.pendingSpaces+index-first, maxXMLTokenBytes+1)
+		c.pendingBreak = c.pendingBreak || hasBreak
+		start = index
 	}
-	if start >= 0 {
+	if start < len(text) {
 		return c.appendWords(text[start:])
 	}
 	return nil
@@ -68,14 +77,7 @@ func (c *odsCellText) spaces(count int) error {
 	if err := c.endRun(); err != nil {
 		return err
 	}
-	if err := c.checkLength(count); err != nil {
-		return err
-	}
-	c.units += count
-	for range count {
-		c.buffer = append(c.buffer, ' ')
-	}
-	return nil
+	return c.appendSpaces(count)
 }
 
 func (c *odsCellText) tab() error {
@@ -114,11 +116,30 @@ func (c *odsCellText) appendWords(words []byte) error {
 }
 
 func (c *odsCellText) endRun() error {
-	pending := c.pendingSpace
-	c.pendingSpace = false
+	count := c.pendingSpaces
+	if c.pendingBreak {
+		count = 0
+		if c.started {
+			count = 1
+		}
+	}
+	c.dropRun()
 	c.started = true
-	if pending {
-		return c.appendByte(' ')
+	return c.appendSpaces(count)
+}
+
+func (c *odsCellText) dropRun() {
+	c.pendingSpaces = 0
+	c.pendingBreak = false
+}
+
+func (c *odsCellText) appendSpaces(count int) error {
+	if err := c.checkLength(count); err != nil {
+		return err
+	}
+	c.units += count
+	for range count {
+		c.buffer = append(c.buffer, ' ')
 	}
 	return nil
 }

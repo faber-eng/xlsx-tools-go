@@ -233,6 +233,13 @@ func (b *textBudget) spend(text string) error {
 	if b.unit == unitUTF16 {
 		count = int64(utf16Length(text))
 	}
+	return b.spendCount(count)
+}
+
+func (b *textBudget) spendCount(count int64) error {
+	if b == nil {
+		return nil
+	}
 	if b.remaining.Add(-count) < 0 {
 		return b.exceeded()
 	}

@@ -12,8 +12,10 @@ const (
 	textDetectBytes     = 4096
 	encodingSniffBytes  = 65536
 	fixItMessage        = "Open the file in Excel and save it as .xlsx."
-	notWorkbookNotice   = "The file is not a workbook. The reader opens .xlsx files, .xls files (Excel 97-2003), HTML tables, SpreadsheetML 2003 files and tab-separated text."
-	xmlNotSpreadsheetML = "The file is an XML file, but not a SpreadsheetML 2003 workbook. " + fixItMessage
+	notWorkbookNotice   = "The file is not a workbook. The reader opens .xlsx files, .xls files (Excel 97-2003), .ods files, HTML tables, SpreadsheetML 2003 files and tab-separated text."
+	xmlNotSpreadsheetML = "The file is an XML file, but not a SpreadsheetML 2003 workbook. Open the file in a spreadsheet program and save it as .xlsx or .ods."
+	odsOfficeNamespace  = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+	flatODSMessage      = "The file is a flat OpenDocument file (.fods). Open it in LibreOffice and save it as .ods."
 	xlsxWorkbookPart    = "The file is the workbook part (xl/workbook.xml) of an .xlsx file. It has no cells. Open the .xlsx file that contains it."
 	csvNotice           = "The file is comma-separated or semicolon-separated text, not a workbook. Use CSVToXlsx, or the command convert with --from csv."
 )
@@ -402,6 +404,8 @@ func textSource(head []byte, requested textEncoding) (detectedSource, error) {
 					return detectedSource{}, readError(CodeUnsupported, xlsxWorkbookPart)
 				}
 				format = formatSpreadsheetML
+			} else if element.name == "document" && unitsIndex(lower, odsOfficeNamespace, 0) != -1 {
+				return detectedSource{}, readError(CodeUnsupported, flatODSMessage)
 			} else if _, known := htmlElements[element.name]; known || element.doctype == "html" {
 				format = formatHTML
 			}

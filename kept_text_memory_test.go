@@ -82,6 +82,24 @@ func keptTextWorkbook(t *testing.T, part string, pieces keptTextPieces) []byte {
 	return output.Bytes()
 }
 
+func keptTextODS(t *testing.T, before string, item func(int) string, after string) []byte {
+	t.Helper()
+	var output bytes.Buffer
+	archive := zip.NewWriter(&output)
+	archive.RegisterCompressor(zip.Deflate, func(target io.Writer) (io.WriteCloser, error) {
+		return flate.NewWriter(target, flate.BestSpeed)
+	})
+	entry, err := archive.Create(odsContentPart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keptTextSpread(`<office:document-content `+testODSDeclarations+`>`+before, item, after+`</office:spreadsheet></office:body></office:document-content>`, strings.Repeat(" ", keptTextPadding))(entry)
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return output.Bytes()
+}
+
 func keptTextLive() int64 {
 	runtime.GC()
 	var stats runtime.MemStats
@@ -217,6 +235,33 @@ func TestKeptTextDoesNotHoldItsBlock(t *testing.T) {
 		{"template formulas", "template", sheet(marker, func(index int) string { return fmt.Sprintf(`<c><f>SUM(1,2,3,4,%d)</f><v>1</v></c>`, 200000+index) }, "")},
 		{"template one cell of many pieces", "template", sheet(marker+`<c t="inlineStr"><is>`, piece, `</is></c>`)},
 	}
+	ods := func(before string, item func(int) string, after string) func(*testing.T) []byte {
+		return func(t *testing.T) []byte { return keptTextODS(t, before, item, after) }
+	}
+	const odsBody = `<office:body><office:spreadsheet>`
+	const odsStart = odsBody + `<table:table table:name="A"><table:table-row>`
+	const odsEnd = `</table:table-row></table:table>`
+	cases = append(cases, []struct {
+		name, kind string
+		file       func(*testing.T) []byte
+	}{
+		{"ods cells", "row", ods(odsStart, func(index int) string {
+			return `<table:table-cell><text:p>` + keptTextOf(index) + `</text:p></table:table-cell>`
+		}, odsEnd)},
+		{"ods string values and dates that stay text", "row", ods(odsStart, func(index int) string {
+			if index%2 == 0 {
+				return `<table:table-cell office:value-type="string" office:string-value="` + keptTextOf(index) + `"/>`
+			}
+			return `<table:table-cell office:value-type="date" office:date-value="` + keptTextOf(index) + `"/>`
+		}, odsEnd)},
+		{"ods one cell of many pieces", "row", ods(odsStart+`<table:table-cell><text:p>`, func(index int) string {
+			return fmt.Sprintf("<text:span>a-long-word-without-spaces-%d</text:span>\n", index)
+		}, `</text:p></table:table-cell>`+odsEnd)},
+		{"ods sheet names", "open", ods(odsBody, func(index int) string { return `<table:table table:name="` + keptTextOf(index) + `"/>` }, "")},
+		{"ods hidden styles", "open", ods(`<office:automatic-styles>`, func(index int) string {
+			return `<style:style style:name="` + keptTextOf(index) + `" style:family="table"><style:table-properties table:display="false"/></style:style>`
+		}, `</office:automatic-styles>`+odsBody)},
+	}...)
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
 			file := item.file(t)

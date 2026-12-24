@@ -52,7 +52,7 @@ func buildCellText(t *testing.T, steps ...func(*odsCellText) error) *odsCellText
 }
 
 func paragraphStart(cell *odsCellText) error { return cell.beginParagraph() }
-func paragraphEnd(cell *odsCellText) error   { cell.endParagraph(); return nil }
+func paragraphEnd(cell *odsCellText) error   { return cell.endParagraph() }
 
 func words(text string) func(*odsCellText) error {
 	return func(cell *odsCellText) error { return cell.text([]byte(text)) }
@@ -273,18 +273,43 @@ func TestODSDurationsAsDateAndSerial(t *testing.T) {
 	}
 }
 
-func TestODSWhiteSpaceCollapsesInOneParagraph(t *testing.T) {
-	cases := [][2]string{{"  a \t\r\n  b  c  ", "a b c"}, {" \n ", ""}, {"a\tb\nc", "a b c"}, {"a\u00a0\u00a0b ", "a\u00a0\u00a0b"}}
+func TestODSWhiteSpaceWithATabOrALineBreakCollapsesInOneParagraph(t *testing.T) {
+	cases := []struct {
+		pieces []string
+		want   string
+	}{
+		{[]string{"\n  a \t\r\n  b\nc  \n"}, "a b c"},
+		{[]string{"a  ", "\n", "  b"}, "a b"},
+		{[]string{" \n "}, ""},
+		{[]string{"a\tb\nc"}, "a b c"},
+		{[]string{"a\u00a0\u00a0b "}, "a\u00a0\u00a0b "},
+	}
 	for _, item := range cases {
-		if got := paragraphOf(t, item[0]); got != item[1] {
-			t.Errorf("%q: got %q", item[0], got)
+		if got := paragraphOf(t, item.pieces...); got != item.want {
+			t.Errorf("%q: got %q", item.pieces, got)
+		}
+	}
+}
+
+func TestPlainODSSpacesStayAsTheyAre(t *testing.T) {
+	cases := []struct {
+		pieces []string
+		want   string
+	}{
+		{[]string{"  a   b  "}, "  a   b  "},
+		{[]string{"a ", " ", " b"}, "a   b"},
+		{[]string{"   "}, "   "},
+	}
+	for _, item := range cases {
+		if got := paragraphOf(t, item.pieces...); got != item.want {
+			t.Errorf("%q: got %q", item.pieces, got)
 		}
 	}
 }
 
 func TestEachSplitOfODSTextGivesTheSameResult(t *testing.T) {
-	source := " \ta  b c\r\n\r\nlonger words of text  d "
-	expected := "a b c longer words of text d"
+	source := " \ta  b c\r\n\r\nlonger words of text  d  "
+	expected := "a  b c longer words of text  d  "
 	for first := 0; first <= len(source); first++ {
 		for second := first; second <= len(source); second++ {
 			if got := paragraphOf(t, source[:first], source[first:second], source[second:]); got != expected {
@@ -304,10 +329,10 @@ func TestODSSpaceTabAndLineBreakEndARun(t *testing.T) {
 	cases := []struct {
 		got, want string
 	}{
-		{around(spacesOf(2)), "a    b"},
-		{around(spacesOf(0)), "a  b"},
-		{around((*odsCellText).tab), "a \t b"},
-		{around((*odsCellText).lineBreak), "a \n b"},
+		{around(spacesOf(2)), "a      b"},
+		{around(spacesOf(0)), "a    b"},
+		{around((*odsCellText).tab), "a  \t  b"},
+		{around((*odsCellText).lineBreak), "a  \n  b"},
 	}
 	for _, item := range cases {
 		if item.got != item.want {
@@ -324,7 +349,7 @@ func TestSpacesFromTextSStayAtTheEnds(t *testing.T) {
 
 func TestODSParagraphsAndReset(t *testing.T) {
 	cell := buildCellText(t, paragraphStart, words(" one "), paragraphEnd, paragraphStart, words(""), paragraphEnd, paragraphStart, words("three"), paragraphEnd)
-	if cell.value() != "one\n\nthree" || cell.firstParagraph() != "one" {
+	if cell.value() != " one \n\nthree" || cell.firstParagraph() != " one " {
 		t.Errorf("got %q, %q", cell.value(), cell.firstParagraph())
 	}
 	cell.reset()
@@ -336,7 +361,7 @@ func TestODSParagraphsAndReset(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if cell.value() != "next" {
+	if cell.value() != " next" {
 		t.Errorf("got %q", cell.value())
 	}
 }
@@ -361,7 +386,7 @@ func TestTheLimitOfOneODSCell(t *testing.T) {
 		t.Errorf("got %d", len(full.value()))
 	}
 	wantReadFailure(t, "tab", full.tab(), CodeLimit, message)
-	additions := []func(*odsCellText) error{spacesOf(2000000000), spacesOf(2147483647), words(strings.Repeat("x", 1048577))}
+	additions := []func(*odsCellText) error{spacesOf(2000000000), spacesOf(2147483647), words(strings.Repeat("x", 1048577)), words(strings.Repeat(" ", 1048577) + "x")}
 	for _, add := range additions {
 		wantReadFailure(t, "addition", add(buildCellText(t, paragraphStart)), CodeLimit, message)
 	}
