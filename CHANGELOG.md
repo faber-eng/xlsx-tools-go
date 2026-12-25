@@ -11,6 +11,7 @@
 - `Workbook.Format()` has the new value `"ods"`. If your code has a `switch` over all formats, add a case.
 - An `.ods` file caused an error before. It now opens.
 - Two error messages for files that are not a workbook now name `.ods`. The codes did not change.
+- The conformance tests now use the npm package 0.31.0. The expected results did not change.
 
 ### Fixed
 
