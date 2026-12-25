@@ -27,6 +27,7 @@ type CSVSummary struct {
 }
 
 type CSVWriter struct {
+	callCounter
 	output   *textOutput
 	fields   *csvFieldWriter
 	file     *outfile.File
@@ -73,15 +74,28 @@ func (w *CSVWriter) RowCount() int {
 	return w.rows
 }
 
-func (w *CSVWriter) WriteRow(values []Value) error {
+func (w *CSVWriter) WriteRow(values []Value) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if err := w.addRow(values); err != nil {
 		return w.fail(err)
 	}
 	return nil
 }
 
-func (w *CSVWriter) WriteRows(rows [][]Value) error {
+func (w *CSVWriter) WriteRows(rows [][]Value) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	for _, values := range rows {
+		if !w.finished && w.stopping.Load() {
+			return nil
+		}
 		if err := w.addRow(values); err != nil {
 			return w.fail(err)
 		}
@@ -89,29 +103,32 @@ func (w *CSVWriter) WriteRows(rows [][]Value) error {
 	return nil
 }
 
-func (w *CSVWriter) Close() (CSVSummary, error) {
+func (w *CSVWriter) Close() (summary CSVSummary, failure error) {
+	if err := w.enter(); err != nil {
+		return CSVSummary{}, err
+	}
+	failure = errCallDidNotReturn
+	defer w.leave(&failure)
+	return w.close()
+}
+
+func (w *CSVWriter) close() (CSVSummary, error) {
 	if w.finished {
 		return CSVSummary{}, errCSVWriterClosed
 	}
 	if err := w.output.flush(); err != nil {
 		return CSVSummary{}, w.fail(err)
 	}
+	err := w.closeFile()
+	if w.stopRequested() {
+		return CSVSummary{}, err
+	}
 	w.finished = true
-	if err := w.closeFile(); err != nil {
+	w.done.Store(true)
+	if err != nil {
 		return CSVSummary{}, err
 	}
 	return CSVSummary{Rows: w.rows, Bytes: w.output.written}, nil
-}
-
-func (w *CSVWriter) Abort(cause error) error {
-	if w.finished {
-		return nil
-	}
-	w.finished = true
-	if cause == nil {
-		cause = ErrExportStopped
-	}
-	return errors.Join(w.output.abort(cause), w.removeFile())
 }
 
 func (w *CSVWriter) addRow(values []Value) error {
@@ -134,7 +151,10 @@ func (w *CSVWriter) addRow(values []Value) error {
 }
 
 func (w *CSVWriter) fail(err error) error {
-	if abortErr := w.Abort(err); abortErr != nil {
+	if w.stopRequested() {
+		return err
+	}
+	if abortErr := w.abortLocked(err); abortErr != nil {
 		return errors.Join(err, abortErr)
 	}
 	return err
@@ -142,9 +162,9 @@ func (w *CSVWriter) fail(err error) error {
 
 func (w *CSVWriter) closeFile() error {
 	if w.file == nil {
-		return nil
+		return w.commit()
 	}
-	return w.file.Commit(nil)
+	return w.file.Commit(w.commit)
 }
 
 func (w *CSVWriter) removeFile() error {

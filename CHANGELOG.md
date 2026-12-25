@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.26.1 (2026-12-25)
+
+### Fixed
+
+- `Writer.Abort` and `CSVWriter.Abort` could cause a panic or a data race when another goroutine ran a write call or `Close`. Now `Abort` is safe from any goroutine and from any callback. It does not wait for a running call.
+- A call that runs at the time of `Abort` returns a `*ReadError` with `CodeClosed`, which wraps the cause. This is also true for an `Abort` from a callback. Before, the call returned "the writer is closed", an error of the output, or no error.
+- After such an `Abort`, a nested call from a callback returns the same error. The temporary files stay until the outermost call ends.
+- A panic that leaves a call of a `Writer` or a `CSVWriter` now aborts the writer and removes its temporary files. The `Logger` then gets "Export stopped: xlsx: the writer stopped on a panic". `runtime.Goexit` in a callback does the same.
+- `Abort` from the `Logger` after the file is complete writes no "Export stopped" message.
+- `Abort` of a `Writer`, a `CSVWriter` or a `TemplateWriter` does not call `CloseWithError` on a `LazyFile` output while a call runs, because a `LazyFile` is not safe for two goroutines. The running call closes it.
+- The `CloseWithError` method of your own output can now run while its `Write` runs.
+- `TemplateWriter.Close` of an output with no file returns the error of the stop when `Abort` comes before the end of `Close`. Before, it could report success and close the output with the cause.
+
 ## 0.26.0 (2026-12-27)
 
 ### Added

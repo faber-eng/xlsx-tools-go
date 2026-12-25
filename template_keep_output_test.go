@@ -101,7 +101,7 @@ func TestTemplateAbortBeforeAndAfterTheCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	writer.requestStop(errors.New("early"))
-	if err := writer.commitOutput(); err == nil {
+	if err := writer.commit(); err == nil {
 		t.Fatal("the commit wins over an earlier abort")
 	}
 	if _, err := writer.Close(); err == nil {
@@ -110,7 +110,7 @@ func TestTemplateAbortBeforeAndAfterTheCommit(t *testing.T) {
 	tplExpectOldReport(t, path)
 
 	_, second := keepOutputWriter(t, path, TemplateWriterOptions{})
-	if err := second.commitOutput(); err != nil {
+	if err := second.commit(); err != nil {
 		t.Fatal(err)
 	}
 	second.requestStop(errors.New("late"))

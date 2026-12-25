@@ -138,6 +138,7 @@ func (w *workbook) imageStore() (*imageStore, error) {
 	if w.images == nil {
 		w.images = newImageStore(w.options.images, w.checkEntryBudget)
 		w.images.cipher = w.spoolCipher()
+		w.images.stopRequest = w.stopRequest
 	}
 	return w.images, nil
 }

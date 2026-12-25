@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"weak"
 )
 
@@ -40,6 +41,7 @@ type imageStore struct {
 	checkEntries      func(mediaCount int) error
 	mu                sync.Mutex
 	stopped           bool
+	stopRequest       *atomic.Bool
 	directory         string
 	spool             *os.File
 	end               int64
@@ -85,10 +87,14 @@ func (s *imageStore) cancel() {
 	s.mu.Unlock()
 }
 
+func (s *imageStore) cancelledLocked() bool {
+	return s.stopped || s.stopRequest != nil && s.stopRequest.Load()
+}
+
 func (s *imageStore) assertActive() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stopped {
+	if s.cancelledLocked() {
 		return errWriterClosed
 	}
 	return nil
@@ -101,7 +107,7 @@ func (s *imageStore) workDirectory() (string, error) {
 }
 
 func (s *imageStore) workDirectoryLocked() (string, error) {
-	if s.stopped {
+	if s.cancelledLocked() {
 		return "", errWriterClosed
 	}
 	if s.directory == "" {
@@ -223,7 +229,7 @@ func (s *imageStore) openSpool() error {
 func (s *imageStore) writeSpool(chunk []byte, position int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stopped {
+	if s.cancelledLocked() {
 		return errWriterClosed
 	}
 	if s.spool == nil {

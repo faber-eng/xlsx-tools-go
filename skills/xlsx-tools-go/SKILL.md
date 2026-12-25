@@ -99,7 +99,7 @@ func writeValues(writer *xlsx.Writer) error {
 4. **Check each error.** When a write method returns an error, the writer stops the export. Each next call returns an error.
 5. **Call `Abort(err)` on your own errors**, for example a database error. `Abort` is safe to call again after a writer error.
 6. **Use plain `for` loops.** Do not build rows with `map` and `join` chains.
-7. **Use one writer from one goroutine.** The writer has no lock.
+7. **Use one writer from one goroutine.** The writer has no lock. Only `Abort` is safe from another goroutine.
 8. **Call `Close` one time**, after the last row. `Close` does not close the output of `NewWriter`. Close it yourself.
 9. **Keep the number of different colors and formats low.** More than 65,490 different cell styles cause an error.
 
@@ -139,7 +139,7 @@ The function `exportOrders` is your code. It writes all rows, calls `Abort` on a
 
 ## Context and cancel
 
-No function of the library takes a `context.Context`. Check `ctx.Err()` between batches. Stop the export with `Abort`. Call it from the goroutine of the writer. For a timeout, check the context between the writes:
+No function of the library takes a `context.Context`. Check `ctx.Err()` between batches. Stop the export with `Abort`. `Abort` is safe from any goroutine: a running call then returns an error. For a timeout, check the context between the writes:
 
 ```go
 func exportOrders(ctx context.Context, writer *xlsx.Writer) error {

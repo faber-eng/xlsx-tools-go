@@ -1748,6 +1748,7 @@ fmt.Println(summary.Rows, summary.Bytes)
 - After `Close`, after `Abort` and after an error, each call returns an error. An error of a write or of a value stops the writer, and the writer calls `Abort`.
 - `Abort(cause)` stops the export. An old file at the path does not change. For an output with `CloseWithError`, for example an `*io.PipeWriter`, it calls `CloseWithError(cause)`, so that the reader gets an error and not a complete file. A `nil` cause gives `ErrExportStopped`. `Abort` after a successful `Close` does nothing and keeps the complete file. So you can use `defer writer.Abort(nil)` as a safety net.
 - `RowCount()` is the number of rows that the writer wrote so far.
+- `Abort` is safe from any goroutine. Call the other methods one at a time. See [Stop a writer and use one call at a time](#stop-a-writer-and-use-one-call-at-a-time).
 - A formula value or a rich text value causes a `*ConvertError` with `ConvertBadValue`. For a formula, write the field `Result`. For rich text, write the plain text.
 - The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
 - A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
@@ -1846,9 +1847,21 @@ A device or a pipe, such as `/dev/null`, gets the bytes directly.
 | `AddImage(source ImageSource, cell string, options ...ImageOption)` | Puts a picture with a fixed size on the open sheet. See [Pictures](#pictures). |
 | `AddChart(cell string, chart Chart)` | Puts a chart with a fixed size on the open sheet. See [Charts](#charts). |
 | `Close() (Result, error)` | Completes the file. Call it one time, after the last row. |
-| `Abort(cause error) error` | Stops the export. An old file at the path does not change. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. Call it from the goroutine of the writer. For a timeout, check the context between the writes. |
+| `Abort(cause error) error` | Stops the export. An old file at the path does not change. If the output has a `CloseWithError` method, for example `*io.PipeWriter`, `Abort` calls it with `cause`. The reader then gets the error, not a complete file. Without a cause, the reader gets `ErrExportStopped`. Safe from any goroutine. See [Stop a writer and use one call at a time](#stop-a-writer-and-use-one-call-at-a-time). |
 | `RowCount() int` | The number of rows in the open sheet, with the header rows. |
 | `RemainingRows() int` | The number of rows that the open sheet can still hold. |
+
+#### Stop a writer and use one call at a time
+
+These rules are for a `Writer` and a `CSVWriter`. A template writer has the same rules, see [Call the writer in the right way](#call-the-writer-in-the-right-way).
+
+- **One call at a time.** Call the write methods, `AddSheet`, `AddImage`, `AddChart` and `Close` from one goroutine, one at a time. The writer has no lock. Two calls from two goroutines at the same time are not safe.
+- **Calls from a callback.** The iterator of `WriteSeq` or `WriteObjectSeq`, the `Logger` and `ResolveImage` run in the goroutine of the call. They can call the writer, for example `AddImage` for a row.
+- **Stop.** `Abort(cause)` is safe from any goroutine and from any callback, and it never waits for a running call. When no call runs, `Abort` stops the writer and removes the temporary files. When a call runs, `Abort` records the stop and returns `nil`. That call then returns a `*ReadError` with `CodeClosed`, which wraps `cause`. The outermost call removes the temporary files when it ends. A picture read stops at its next block.
+- **The output.** `Abort` calls `CloseWithError` on an output that has this method, so a write that waits on an `*io.PipeWriter` returns. The `CloseWithError` method of your own output must be safe while its `Write` runs. For a `LazyFile`, the running call closes the output, not `Abort`. Go cannot stop a write that waits on an output with no `CloseWithError`. To stop it, close that output yourself.
+- **The file.** `Abort` wins until `Close` puts the new file at the path. An old file then stays as it is. After that, `Abort` changes nothing. `Close` reports success or the error of the stop, never both.
+- **A panic.** A panic that leaves a call of the writer aborts the writer. Then the panic goes on.
+- **Counters.** Call `RowCount` and `RemainingRows` from the goroutine of the writer.
 
 When a method returns an error, the writer stops the export. The next calls return an error.
 
@@ -2256,7 +2269,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Output file of a conversion | `LazyFile` opens the file at the first byte. | The functions open the output at the first row. |
 | End of the writer | `Abort(cause)` calls `CloseWithError` on the output when it has this method. | `abort(error)` destroys the stream. |
 | CSV writer | `NewCSVWriter` and `CreateCSVFile`. `WriteRow` and `WriteRows` take `[]Value`. The line end is `EOL`. The byte order mark and the formula escape are on by default, so the options are `NoBOM` and `NoEscapeFormulas`. The time zone is `Location`. | `createCsvWriter`. `addRow` and `addRows`. The options are `lineEnding`, `bom`, `escapeFormulas` and `dateTimeZone`. |
-| Goroutines | One writer for one goroutine. The writer has no lock. | Not applicable. |
+| Goroutines | One call at a time for each writer. `Abort` is safe from any goroutine. | Not applicable. |
 | Template writer | `NewWriter` and `CreateFile` of the template. `Close` gives the result. A plan error comes from `NewWriter` or `CreateFile`. The default `Location` is UTC. `Abort` is safe from any goroutine. | `createWriter`. `end()` gives the result. The first write gives a plan error. The default `dateTimeZone` is `local`. |
 | Keys in `UNKNOWN_KEYS` | `TemplateUnknownKeys` lists the keys of the object in sorted order. | The keys keep their order. |
 | Single values | A key that is in `Values` is a single value, also when its value is `nil`. | A key with the value `undefined` is an area key. |
@@ -2737,7 +2750,7 @@ Memory stays flat for any number of rows when you obey these rules:
 2. Set `ColumnWidths` or `Columns` for very long text. Without fixed widths, the writer keeps the first 1,000 rows in memory to calculate the widths. It keeps 131,072 cells or 1,048,576 characters of text at most.
 3. Keep the number of different styles low. The writer keeps each different style in memory until the end of the file.
 4. Call `Abort` when something fails. An old file at the path does not change. It also closes the output with the cause, if the output has a `CloseWithError` method, so that `Abort` does not wait for a blocked reader.
-5. Use one writer from one goroutine. The writer does not have a lock.
+5. Call the methods of one writer from one goroutine. Only `Abort` is safe from another goroutine.
 
 The parts of memory that grow have a hard limit. See [Memory of the writer](#memory-of-the-writer) and [Limits](#limits).
 
