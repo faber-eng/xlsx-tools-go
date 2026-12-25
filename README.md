@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.21.1.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.22.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -25,8 +25,8 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 
 | Format | File names | Read | Write | Convert from | Convert to | Notes |
 |---|---|---|---|---|---|---|
-| Excel workbook (Office Open XML) | `.xlsx` | Yes | Yes | To CSV, JSON, NDJSON | From CSV, JSON, NDJSON, `.xls`, `.ods`, HTML, SpreadsheetML, tab text | A file with a password causes `CodeEncrypted`. A template can be an `.xlsx` or `.xltx` file. |
-| Excel 97-2003 (BIFF8) | `.xls` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | 65,536 rows and 256 columns in each sheet. Excel 5.0, 95 and 2.x to 4.x files cause `CodeUnsupported`. |
+| Excel workbook (Office Open XML) | `.xlsx` | Yes | Yes | To CSV, JSON, NDJSON | From CSV, JSON, NDJSON, `.xls`, `.ods`, HTML, SpreadsheetML, tab text | A file with a password opens with `WithPassword`. A template can be an `.xlsx` or `.xltx` file. |
+| Excel 97-2003 (BIFF8) | `.xls` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | 65,536 rows and 256 columns in each sheet. A file with a password opens with `WithPassword`. Excel 5.0, 95 and 2.x to 4.x files cause `CodeUnsupported`. |
 | OpenDocument spreadsheet (LibreOffice) | `.ods`, `.ots` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | Results of formulas only. A file with a password causes `CodeEncrypted`. |
 | HTML table | `.html`, `.htm`, or `.xls` | Yes. One sheet for each `<table>`. | The input of the writer | To CSV, JSON, NDJSON, `.xlsx` | No | The writer takes HTML rows as input. It does not write an HTML file. |
 | SpreadsheetML 2003 (Excel "XML Spreadsheet 2003") | `.xml` or `.xls` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | Formula text with `Formulas: true`. |
@@ -37,7 +37,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 
 **The reader finds the format from the first bytes, not from the file name.** A file with the wrong extension works. This is the reason that bank and SAP `.xls` files work. See [Read HTML tables, SpreadsheetML and tab-separated text](#read-html-tables-spreadsheetml-and-tab-separated-text) for the detection order.
 
-Not supported: `.xlsb`, `.fods`, Excel 5.0/95 and older `.xls` files, the write of `.xls`, `.ods`, HTML or XML files, and files with a password.
+Not supported: `.xlsb`, `.fods`, Excel 5.0/95 and older `.xls` files, the write of `.xls`, `.ods`, HTML or XML files. Also `.ods` files with a password, and the write of files with a password.
 
 ### Text encodings
 
@@ -111,6 +111,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Pictures | PNG, JPEG, GIF | Ignored | In a cell or on the sheet. 16 MiB for each picture. 100,000 in each workbook. | [Pictures](#pictures) |
 | Charts | Column, bar, line, pie | Ignored | 255 series. 64 charts on a sheet. No cached values. | [Charts](#charts) |
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
+| Files with a password | No | `.xlsx` and `.xls`, with `WithPassword`. Also templates and conversions. | No decrypted data goes to the disk. | [Open a file with a password](#open-a-file-with-a-password) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
 | Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.52 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
@@ -519,7 +520,7 @@ A formula is a text, with or without the first `=`. The cell value is the saved 
 
 In HTML, use `data-formula` on a cell: `<td data-formula="B2*C2">3</td>`.
 
-LibreOffice does not decode text of the form `_xHHHH_`, for example `_x0041_`, in some places. These are a formula, the values of a drop-down list and the number format of a chart axis. The text there then shows `_x005F_`, and a formula with a sheet name of this form gives `#NAME?`. Excel shows both correctly.
+LibreOffice does not decode text of the form `_xHHHH_`, for example `_x0041_`, in some places. These are a formula, the values of a drop-down list and the number format of a chart. The text there then shows `_x005F_`, and a formula with a sheet name of this form gives `#NAME?`. Excel shows both correctly.
 
 #### Links
 
@@ -898,7 +899,7 @@ A cell that has its `<v>` value before its `<f>` formula fails with `CodeBadXML`
 
 A template with a part that is not well formed XML fails with `CodeBadXML` when you open the template. The message names the part. An end tag must name the open element. A name must be valid: it has at most one colon, and not at the start or at the end (`a:b:c` fails, as `<0>` does). A name uses only the name characters of XML 1.0 Fifth Edition (`a$b` and `a×b` fail). A prefix must have a binding in scope. If it does not, the message is `<part> has an element or attribute with a prefix that is not bound`. A part has one root element. Text cannot be outside the root element. An element cannot have the same attribute twice. A part with bytes that are not UTF-8 gives the text `<part> is not valid XML: the part has bytes that are not UTF-8`. A part with a character that XML does not allow (U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F, U+FFFE or U+FFFF) gives the text `<part> is not valid XML: the part has a character that XML does not allow`. A reference must be one of the 5 named references or the number of a character that XML allows (`&#1;` and `&nbsp;` fail). A `<` in an attribute value and the characters `]]>` in text also fail with `CodeBadXML`. So do two hyphens together in a comment and a processing instruction with a name that is not valid. An XML declaration must be at the start of the part, and its encoding must be UTF-8. A namespace declaration cannot bind a prefix to an empty name (`xmlns:p=""`), and it cannot use the reserved prefixes and names of XML. Two attributes with the same namespace and the same local name also fail. Two attributes must have white space between them. A numeric reference can have at most 6 hexadecimal or 7 decimal digits. XML allows more leading zeros, but no file in our test corpus has them. The first problem in the part gives the text. The two checks of the prefixes of a start tag run at the end of the tag. A damaged zip entry gives `CodeBadZip`, whatever else is wrong in its data. Only the template path does these checks. The readers do not change. A worksheet also needs the end of its `sheetData`, and it cannot have a `row` after it. A template can use a prefix for its elements (`<x:row>`). The library writes its elements with the prefix of the main namespace. If no prefix in scope is bound to the main namespace, the open fails with `CodeBadXML`. Save the template again in Excel. At open, the library checks only the parts that it reads. These are the content types, the relationships, the workbook and the worksheets. It also reads the styles, the shared strings, the tables, the charts and the drawings. It also reads the pivot cache definitions, and the comments and threaded comments of a sheet with an area. It copies each other part, such as a theme or a file in `docProps`, as it is. If the XML of such a part is bad in the template, it is also bad in the output.
 
-The template can also fail with a `*ReadError` for other reasons. Two examples are a file with a password and a file that is not an `.xlsx` file.
+The template can also fail with a `*ReadError` for other reasons. Two examples are a wrong password and a file that is not an `.xlsx` file.
 
 #### Call the writer in the right way
 
@@ -1075,11 +1076,36 @@ An `.xls` file is an Excel 97-2003 file (BIFF8). `OpenWorkbook`, `OpenWorkbookRe
 - The reader gives the same `Number` and the same `BlankRows` rows as for `.xlsx`.
 - The reader does not load the file. It reads the compound file with positional reads, so a path or an `io.ReaderAt` needs no copy.
 - `Sheets` lists worksheets, chart sheets and macro sheets in tab order. The field `Type` of each entry tells which. `Rows` of a chart sheet or a macro sheet causes `CodeUnsupported`. The reader does not list VBA modules.
-- Excel 5.0 and 95 files (BIFF5) and files with a password cause an error. See [Errors](#errors).
+- Excel 5.0 and 95 files (BIFF5) cause an error. See [Errors](#errors). For a file with a password, see [Open a file with a password](#open-a-file-with-a-password).
 - Excel writes the cells of an `.xls` sheet in blocks of 32 rows. Other programs can write them in another order. The reader sorts a window of rows. A file that needs a larger window causes `CodeUnsupported`. Open the file in Excel and save it again.
 - A string with a lone UTF-16 surrogate gives U+FFFD. JavaScript keeps it.
 
 `XlsToXlsx` makes an `.xlsx` file from an `.xls` sheet. See [From .xls to .xlsx](#from-xls-to-xlsx).
+
+#### Open a file with a password
+
+Give `WithPassword` to the call that opens the file.
+
+```go
+func readProtected(path, password string) error {
+	for row, err := range xlsx.ReadRows(path, xlsx.ReadOptions{}, xlsx.WithPassword(password)) {
+		if err != nil {
+			return err
+		}
+		fmt.Println(row.Number, len(row.Values))
+	}
+	return nil
+}
+```
+
+- **Calls.** `ReadRows`, `ReadObjects`, `OpenWorkbook`, `OpenWorkbookReader`, `OpenWorkbookStream`, `OpenTemplate`, `OpenTemplateReader` and `OpenTemplateStream` take the option. A conversion takes it in the field `Open` of its options.
+- **Files.** An `.xlsx` file with AES encryption (Excel 2007 and later, LibreOffice). An `.xls` file with RC4 encryption. An `.ods` file with a password does not open.
+- **Errors.** Without a password, the code is `CodeEncrypted`. With a wrong password, the code is `CodeWrongPassword`. No error message shows the password.
+- **Password.** It has 1 to 255 UTF-16 units. The library does not normalize it. An empty or longer password is an error from the open call. A file without a password ignores the option.
+- **Files with no password to open.** Excel can encrypt a file with a fixed password, for example to protect the structure of a workbook. Such a file opens without the option.
+- **Data.** The library decrypts while it reads. No decrypted byte goes to the disk, and the package is not held in memory. For a stream, the temporary file holds the encrypted bytes.
+- **Integrity.** A file of Excel 2010 or later has a check value. The library verifies it before the first row. A damaged or changed file causes `CodeBadZip`. Excel 2007 files and `.xls` files have no check value.
+- **Output.** The library does not write files with a password. The output of a conversion or a template fill has no password.
 
 #### Read an .ods file
 
@@ -1909,6 +1935,7 @@ The two fields with `No` in the name are on by default, because the zero value o
 | Option | Meaning |
 |---|---|
 | `--from <format>`, `--to <format>` | `xlsx`, `xls`, `html`, `xml`, `spreadsheetml` (these four are input only and all mean a workbook file), `csv`, `tsv`, `json` or `ndjson`. They replace the extension. |
+| `--password-file <file>` | The first line of the file is the password of an `.xlsx` or `.xls` input, for `convert` and `sheets`. The file has 4,096 bytes at most. |
 | `--sheet <name or index>` | The sheet to read. The default is the first worksheet. A value of only digits is the name of a sheet that has this name, and an index when there is none. For .xlsx output, it is the name of the sheet. |
 | `--delimiter <character>` | Also `tab`, `comma`, `semicolon`, `pipe`, and `auto` for CSV input. |
 | `--bom`, `--eol <lf\|crlf>`, `--escape-formulas` | CSV output. |
@@ -1927,6 +1954,8 @@ The two fields with `No` in the name are on by default, because the zero value o
 | `--max-output-bytes <number>` | The most bytes of CSV or JSON output, 1 or more. The default is 4 GiB. |
 
 Each of these five limit options also takes the value `none`, for no limit.
+
+**Files with a password.** Give the password with `--password-file <file>`, or set the variable `XLSX_TOOLS_PASSWORD`. The option wins over the variable. There is no `--password` option, because other users of the computer can see the arguments of a process. The output has no password.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error. The command prints the message and the code to standard error, for example `xlsx-tools: error: ... [BAD_CSV]`. It prints no stack trace. When the reader of standard output closes early (`| head`), the command stops and exits with 0. The command ignores SIGPIPE for this purpose.
 
@@ -1974,7 +2003,8 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | | `CodeNotZip` | A file that is none of the formats. The message is "The file is not a workbook." | Check the file. |
 | | `CodeBadZip` | The CRC-32 of a zip entry that the reader reads to the end does not match. This includes the rest of a sheet after `</sheetData>`. If your loop stops early, the reader does not check the rest of the entry. | Get the file again. |
 | | `CodeBadXLS` | A damaged compound file or a damaged BIFF record. Also a sheet that runs past its byte range, and a source sheet name that `.xlsx` cannot hold in `XlsToXlsx`. | Get the file again. Set `Writer.SheetName` for the name. |
-| | `CodeEncrypted` | An `.xls`, `.xlsx` or `.ods` file with a password. | Remove the password in Excel or LibreOffice. |
+| | `CodeEncrypted` | An `.xls` or `.xlsx` file with a password, opened without `WithPassword`. Also an `.ods` file with a password, or an encrypted zip entry. | Give `WithPassword`. For an `.ods` file, remove the password in LibreOffice. |
+| | `CodeWrongPassword` | The password does not open the file. | Give the right password. |
 | | `CodeMissingPart` | A compound file with no Workbook stream. | Check the file. |
 | | `CodeBadXML` | A SpreadsheetML file that is not valid, a DOCTYPE, or an entity. A surrogate reference with no pair, or a NUL character in SpreadsheetML. An HTML file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted value. An XML token that is past the limit. A bad source name of an `.xlsx` or SpreadsheetML file in `XlsToXlsx`. | Check the file. |
 | | `CodeBadValue` | A value that the format does not allow. Examples: a shared formula without a master before it, a bad `ref`, a bad shared index, a bad array range. Also more rows in a sheet than the limit. | Check the file. |
@@ -2081,6 +2111,11 @@ When a method of the writer returns an error, the writer stops the export. The n
 | One row | 16,384 cells, 64 MiB of text | fixed | `*ReadError` |
 | Shared formula masters | 65,536, 32 MiB | fixed | `CodeLimit` |
 | Formula text | 8,192 (`.xlsx`), 32,768 (SpreadsheetML R1C1). The unit is the UTF-16 code unit. | fixed | `CodeLimit` |
+| **Reader, files with a password** | | | |
+| Password | 1 to 255 UTF-16 units | fixed | Plain error |
+| Key rounds of an `.xlsx` file | 1,000,000 | fixed | `CodeLimit` |
+| `EncryptionInfo` stream, key encryptors | 65,536 bytes, 16 | fixed | `CodeLimit` |
+| Memory for decryption of an `.xlsx` file | 4 blocks of 64 KiB, and 16 bytes for each 64 KiB of the file | fixed | |
 | **Reader, `.xls`** | | | |
 | Sheet size | 65,536 rows, 256 columns | format | `CodeBadXLS` |
 | FAT sectors | 65,536 (256 KiB) | fixed | `CodeBadXLS` |
@@ -2562,6 +2597,7 @@ Other agents can read the same file. It is a Markdown file.
 
 ### Next
 
+- [x] Step 9, first part: open `.xlsx` and `.xls` files with a password
 - [ ] Step 9: protection, comments, conditional formats and rich text
 - [ ] Speed pass and API review
 - [ ] 1.0.0

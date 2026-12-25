@@ -175,7 +175,7 @@ func (a *zipArchive) validateForRawCopy() error {
 			return err
 		}
 		if entry.encrypted {
-			return readError(CodeEncrypted, fmt.Sprintf("The zip entry %s is encrypted", entry.name))
+			return readError(CodeEncrypted, encryptedEntryMessage(entry.name))
 		}
 		if entry.method != 0 && entry.method != 8 {
 			return readError(CodeUnsupported, fmt.Sprintf("The zip entry %s uses compression method %d. A template can have only methods 0 and 8.", entry.name, entry.method))
@@ -259,7 +259,7 @@ func (a *zipArchive) rawChunks(entry zipEntry, closed *atomic.Bool, yield func(c
 		return errRawNotValidated
 	}
 	if entry.encrypted {
-		return readError(CodeEncrypted, fmt.Sprintf("The zip entry %s is encrypted", entry.name))
+		return readError(CodeEncrypted, encryptedEntryMessage(entry.name))
 	}
 	if entry.method != 0 && entry.method != 8 {
 		return readError(CodeUnsupported, fmt.Sprintf("The zip entry %s uses compression method %d. The reader supports only methods 0 and 8.", entry.name, entry.method))
@@ -301,7 +301,10 @@ func (a *zipArchive) readRawBlock(name string, offset int64, chunk []byte, close
 	if count == len(chunk) {
 		return nil
 	}
+	var failure *ReadError
 	switch {
+	case errors.As(err, &failure):
+		return failure
 	case err == nil || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF):
 		return readError(CodeBadZip, "The file ends before the end of a zip entry")
 	case closed.Load():

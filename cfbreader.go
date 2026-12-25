@@ -48,6 +48,7 @@ const (
 var errStreamDone = errors.New("xlsx: the stream pass is complete")
 
 type cfbStream struct {
+	name        string
 	size        uint64
 	startSector uint32
 	mini        bool
@@ -68,6 +69,7 @@ type compoundFile struct {
 	rootStart     uint32
 	rootSize      uint64
 	workbook      cfbStream
+	encryption    *encryptionStreams
 
 	mutex           sync.Mutex
 	workbookSectors []uint32
@@ -104,7 +106,7 @@ func shortChainError(chain string) *ReadError {
 }
 
 func shortStreamError(stream cfbStream) *ReadError {
-	return badXLS(fmt.Sprintf("The stream Workbook ends before its declared size of %d bytes.", stream.size))
+	return badXLS(fmt.Sprintf("The stream %s ends before its declared size of %d bytes.", stream.name, stream.size))
 }
 
 func closedError() *ReadError {
@@ -456,7 +458,7 @@ func (c *compoundFile) scanDirectory(firstSector uint32, version int) error {
 		stack = append(stack, table.children[0])
 	}
 	workbook, book := -1, -1
-	encrypted := false
+	info, encryptedPackage := -1, -1
 	for len(stack) > 0 {
 		id := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
@@ -471,8 +473,10 @@ func (c *compoundFile) scanDirectory(firstSector uint32, version int) error {
 			workbook = int(id)
 		case kind == nameBook && book == -1:
 			book = int(id)
-		case kind == nameEncryptedPackage || kind == nameEncryptionInfo:
-			encrypted = true
+		case kind == nameEncryptionInfo && info == -1:
+			info = int(id)
+		case kind == nameEncryptedPackage && encryptedPackage == -1:
+			encryptedPackage = int(id)
 		}
 		if table.lefts[id] != cfbNoStream {
 			stack = append(stack, table.lefts[id])
@@ -481,23 +485,34 @@ func (c *compoundFile) scanDirectory(firstSector uint32, version int) error {
 			stack = append(stack, table.rights[id])
 		}
 	}
-	if workbook == -1 {
-		if encrypted {
-			return readError(CodeEncrypted, "The file is an encrypted .xlsx file. The reader does not open files with a password.")
+	streamOf := func(id int, name string) (cfbStream, error) {
+		size := table.sizes[id]
+		if size > limit {
+			return cfbStream{}, badXLS(fmt.Sprintf("The stream %s declares %d bytes, more than the file can hold.", name, size))
 		}
-		if book != -1 {
-			return readError(CodeUnsupported, "The file is an Excel 5.0 or 95 workbook (BIFF5). The reader opens only Excel 97-2003 .xls files (BIFF8). Open the file in Excel and save it as .xlsx.")
-		}
-		return readError(CodeMissingPart, "The compound file has no Workbook stream. It is not an .xls file.")
-	}
-	size := table.sizes[workbook]
-	if size > limit {
-		return badXLS(fmt.Sprintf("The stream Workbook declares %d bytes, more than the file can hold.", size))
+		return cfbStream{name: name, size: size, startSector: table.starts[id], mini: size < cfbMiniStreamCutoff}, nil
 	}
 	c.rootStart = table.starts[0]
 	c.rootSize = rootSize
-	c.workbook = cfbStream{size: size, startSector: table.starts[workbook], mini: size < cfbMiniStreamCutoff}
-	return nil
+	var err error
+	switch {
+	case workbook != -1:
+		c.workbook, err = streamOf(workbook, biffStreamName)
+	case info != -1 && encryptedPackage != -1:
+		streams := &encryptionStreams{}
+		if streams.info, err = streamOf(info, "EncryptionInfo"); err != nil {
+			return err
+		}
+		streams.encryptedPackage, err = streamOf(encryptedPackage, "EncryptedPackage")
+		c.encryption = streams
+	case info != -1 || encryptedPackage != -1:
+		return damagedEncryption()
+	case book != -1:
+		return readError(CodeUnsupported, "The file is an Excel 5.0 or 95 workbook (BIFF5). The reader opens only Excel 97-2003 .xls files (BIFF8). Open the file in Excel and save it as .xlsx.")
+	default:
+		return readError(CodeMissingPart, "The compound file has no Workbook stream. It is not an .xls file.")
+	}
+	return err
 }
 
 func (c *compoundFile) chainSectors(start uint32, count int64, chain string, stream bool, upToCount bool) ([]uint32, error) {
@@ -557,7 +572,7 @@ func (c *compoundFile) cachedMini() ([]byte, error) {
 	if c.miniLoaded {
 		return c.miniData, nil
 	}
-	data, err := c.readMini()
+	data, err := c.readMini(c.workbook)
 	if err != nil {
 		return nil, err
 	}
@@ -566,8 +581,7 @@ func (c *compoundFile) cachedMini() ([]byte, error) {
 	return data, nil
 }
 
-func (c *compoundFile) readMini() ([]byte, error) {
-	stream := c.workbook
+func (c *compoundFile) readMini(stream cfbStream) ([]byte, error) {
 	perFATSector := uint64(c.sectorSize >> 2)
 	miniSectorsInStream := c.rootSize / cfbMiniSectorBytes
 	needed := int((stream.size + cfbMiniSectorBytes - 1) / cfbMiniSectorBytes)

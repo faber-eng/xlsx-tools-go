@@ -30,6 +30,9 @@ func (b *xlsBook) loadData(limit int64) (*xlsGlobalsData, error) {
 }
 
 func (b *xlsBook) release() {
+	if b.globals.encryption != nil {
+		b.globals.encryption.keys.clear()
+	}
 	b.mutex.Lock()
 	b.data = nil
 	b.mutex.Unlock()
@@ -78,7 +81,7 @@ func (w *Workbook) readXLSRows(options ReadOptions, yield func(ReadRow, error) b
 	end := book.globals.sheetEnds[index]
 	handler := newXlsSheetRows(conversion, name)
 	reader := newBiffReader(handler, offset)
-	err = book.file.readStream(offset, end, book.budget, func(chunk []byte) error {
+	err = book.file.workbookStream(offset, end, book.budget, book.globals.encryption, func(chunk []byte) error {
 		if err := reader.write(chunk); err != nil {
 			return err
 		}

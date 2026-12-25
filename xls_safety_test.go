@@ -94,9 +94,9 @@ func TestDamagedXlsFilesFailWithTheirCodes(t *testing.T) {
 	afterWindow = append(afterWindow, xNumber(0, 1, 1, 0))
 	bad := ReadOptions{}
 
-	add("filepass", simpleXls([][]byte{xNumber(0, 0, 1, 0)}, xlsSpec{filepass: true}), CodeEncrypted, "The .xls file is encrypted", bad)
+	add("filepass", simpleXls([][]byte{xNumber(0, 0, 1, 0)}, xlsSpec{filepass: true}), CodeBadXLS, "The FILEPASS record", bad)
 	add("no workbook stream", buildCfb([]cfbStreamSpec{{name: "SummaryInformation", data: make([]byte, 5000)}}, cfbOptions{}), CodeMissingPart, "no Workbook stream", bad)
-	add("encrypted package", buildCfb([]cfbStreamSpec{{name: "EncryptionInfo", data: make([]byte, 100)}, {name: "EncryptedPackage", data: make([]byte, 5000)}}, cfbOptions{}), CodeEncrypted, "encrypted .xlsx file", bad)
+	add("encrypted package", buildCfb([]cfbStreamSpec{{name: "EncryptionInfo", data: make([]byte, 100)}, {name: "EncryptedPackage", data: make([]byte, 5000)}}, cfbOptions{}), CodeUnsupported, "version 0.0", bad)
 	add("biff5 book", buildCfb([]cfbStreamSpec{{name: "Book", data: make([]byte, 5000)}}, cfbOptions{}), CodeUnsupported, "BIFF5", bad)
 	add("biff5 bof", simpleXls([][]byte{xNumber(0, 0, 1, 0)}, xlsSpec{biffVersion: 0x0500}), CodeUnsupported, "BIFF5", bad)
 	for _, id := range []uint16{0x0009, 0x0209, 0x0409} {

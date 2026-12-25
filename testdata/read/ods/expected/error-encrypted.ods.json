@@ -1,1 +1,1 @@
-{"openError":{"code":"ENCRYPTED","message":"The .ods file is encrypted. The reader does not open files with a password."}}
+{"openError":{"code":"ENCRYPTED","message":"The .ods file is encrypted. The reader cannot open it, with or without a password."}}
