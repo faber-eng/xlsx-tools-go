@@ -10,6 +10,7 @@ import (
 const (
 	maxTrackedHyperlinks = 100000
 	maxTemplateMerges    = 1048576
+	maxMarkerBytes       = 3*maxKeyChars + len("{{}}")
 )
 
 type markerCell struct {
@@ -125,7 +126,7 @@ type worksheetScan struct {
 	cellStyle    int
 	cellType     string
 	value        string
-	inlineText   string
+	inlineText   []byte
 	formula      string
 	formulaType  string
 	formulaRef   string
@@ -487,7 +488,7 @@ func (s *worksheetScan) openCell(attributes *xmlAttributes) error {
 	kind, _ := attributes.get("t")
 	s.cellType = string(kind)
 	s.value = ""
-	s.inlineText = ""
+	s.inlineText = s.inlineText[:0]
 	s.hasFormula = false
 	s.valueSeen = false
 	s.formula = ""
@@ -542,7 +543,7 @@ func (s *worksheetScan) endText(target int) {
 	case targetValue:
 		s.value = text
 	case targetInline:
-		s.inlineText += text
+		s.inlineText = append(s.inlineText, text...)
 	default:
 		s.formula = text
 	}
@@ -616,7 +617,8 @@ func (s *worksheetScan) closeCell() error {
 		return nil
 	}
 	data := &s.result.areas[s.current]
-	data.chars += utf16Length(text) + utf16Length(s.value) + utf16Length(s.inlineText) + utf16Length(marker)
+	inlineText := string(s.inlineText)
+	data.chars += utf16Length(text) + utf16Length(s.value) + utf16Length(inlineText) + utf16Length(marker)
 	if data.chars > maxTemplateRowChars {
 		return readError(CodeLimit, fmt.Sprintf("The area row has more than %d characters of formulas, constants and keys", maxTemplateRowChars))
 	}
@@ -634,7 +636,7 @@ func (s *worksheetScan) closeCell() error {
 		style:       s.cellStyle,
 		cellType:    s.cellType,
 		value:       s.value,
-		inlineText:  s.inlineText,
+		inlineText:  inlineText,
 		formula:     text,
 		formulaType: s.formulaType,
 		formulaRef:  s.formulaRef,
@@ -660,7 +662,10 @@ func (s *worksheetScan) markerOf() string {
 	}
 	text := s.value
 	if kind == "inlineStr" {
-		text = s.inlineText
+		if len(s.inlineText) > maxMarkerBytes {
+			return ""
+		}
+		text = string(s.inlineText)
 	}
 	key, _ := matchPlaceholder(text)
 	return key
