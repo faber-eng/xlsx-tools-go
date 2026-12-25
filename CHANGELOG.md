@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0 (2026-12-26)
+
+### Added
+
+- **Sheet protection.** `Options.Protection` and the sheet options `WithProtection` and `WithoutProtection` protect a sheet as "Protect Sheet" in Excel does, with an optional password and a list of allowed actions. The conversions to `.xlsx` and `Convert` take it too. It stops an accident. It is not security. See "Protect a sheet" in the README.
+- Unlocked cells: the type `Lock` in `Style.Locked` and `Column.Locked`, and `data-locked="false"` in HTML.
+- **Conditional formats.** `Options.ConditionalFormats` and the sheet option `WithConditionalFormats` add cell value rules, color scales and data bars to a sheet. A range such as `C2:C` ends at the last row of the sheet. The conversions to `.xlsx` and `Convert` take it too. See "Conditional formats" in the README.
+
 ## 0.23.0 (2026-12-26)
 
 ### Added

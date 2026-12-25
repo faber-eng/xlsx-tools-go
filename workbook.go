@@ -56,6 +56,7 @@ type Column struct {
 	Width         float64
 	Wrap          TextWrap
 	VerticalAlign string
+	Locked        Lock
 }
 
 type sheetLayout struct {
@@ -67,6 +68,8 @@ type sheetLayout struct {
 	maxRowHeight   float64
 	autoWidth      AutoWidth
 	maxColumnWidth float64
+	protection     *protectionPlan
+	formats        *formatPlan
 }
 
 func validateColumnWidth(width float64, columnNumber int) error {
@@ -94,6 +97,9 @@ func validateColumns(columns []Column) error {
 		}
 		if column.Wrap > WrapOff {
 			return fmt.Errorf("xlsx: column %d: wrap must be WrapDefault, WrapOn or WrapOff", index+1)
+		}
+		if column.Locked > LockOff {
+			return fmt.Errorf("xlsx: column %d: locked must be LockDefault, LockOn or LockOff", index+1)
 		}
 		switch column.VerticalAlign {
 		case "", "top", "center", "bottom":
@@ -243,6 +249,10 @@ type openSheet struct {
 	rowWidths       []float64
 	widthAware      bool
 	columnOverrides []Column
+	styledColumns   int
+	protected       bool
+	protection      string
+	formats         *formatPlan
 	maxRowHeight    float64
 	autoFilter      bool
 	headerRows      int
@@ -283,6 +293,7 @@ type workbookOptions struct {
 	maxEntryBytes   int64
 	async           bool
 	compression     Compression
+	random          io.Reader
 }
 
 type workbook struct {
@@ -319,6 +330,8 @@ type workbook struct {
 	numbers       rowNumbers
 	rowText       []byte
 	columnNames   [][]byte
+	hashes        protectionHashes
+	formatCount   int
 }
 
 type packedShape struct {
@@ -459,6 +472,9 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 	if err := validateSheetLayout(layout); err != nil {
 		return err
 	}
+	if err := w.countFormats(layout.formats); err != nil {
+		return err
+	}
 	if err := w.closeSheet(); err != nil {
 		return err
 	}
@@ -466,6 +482,14 @@ func (w *workbook) startSheet(name string, position int, layout sheetLayout) err
 }
 
 func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) error {
+	protection := ""
+	if layout.protection != nil {
+		element, err := layout.protection.element(&w.hashes, w.options.random)
+		if err != nil {
+			return err
+		}
+		protection = element
+	}
 	w.createdSheets++
 	record := &sheetRecord{name: strings.Clone(name), sheetID: w.createdSheets, state: SheetVisible}
 	if layout.state != "" {
@@ -514,6 +538,14 @@ func (w *workbook) openNewSheet(name string, position int, layout sheetLayout) e
 		columnOverrides: columnStyleOverrides(layout.columns),
 		maxRowHeight:    layout.maxRowHeight,
 		autoFilter:      layout.autoFilter,
+		protected:       layout.protection != nil,
+		protection:      protection,
+		formats:         layout.formats,
+	}
+	sheet.styledColumns = len(sheet.columnOverrides)
+	if sheet.protected {
+		sheet.columnOverrides = layout.columns
+		sheet.styledColumns = maxColumns
 	}
 	if sheet.maxRowHeight == 0 {
 		sheet.maxRowHeight = maxRowHeight
@@ -745,8 +777,10 @@ func (w *workbook) closeSheet() (failure error) {
 	}
 	drawing := sheet.drawing
 	w.append("</sheetData>")
+	w.append(sheet.protection)
 	w.appendAutoFilter(sheet)
 	w.appendMerges(sheet)
+	w.appendConditionalFormats(sheet)
 	w.appendDataValidations(sheet)
 	w.append(pageMarginsElement)
 	if drawing != nil {
@@ -981,15 +1015,13 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 }
 
 func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
-	style := &cell.style
-	if columnIndex < len(w.sheet.columnOverrides) {
-		if _, err := w.styles.indexOf(*style); err != nil {
-			return xml, err
-		}
-		overridden := applyColumnStyle(*style, w.sheet.columnOverrides, columnIndex)
-		style = &overridden
+	var styleIndex int
+	var err error
+	if columnIndex < w.sheet.styledColumns {
+		styleIndex, err = w.columnStyleIndex(&cell.style, columnIndex)
+	} else {
+		styleIndex, err = w.styleIndex(&cell.style, columnIndex)
 	}
-	styleIndex, err := w.styleIndex(style, columnIndex)
 	if err != nil {
 		return xml, err
 	}
@@ -1000,6 +1032,17 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 		w.hasFormulas = true
 	}
 	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+}
+
+func (w *workbook) columnStyleIndex(style *Style, columnIndex int) (int, error) {
+	if w.sheet.protected {
+		return w.protectedStyleIndex(style, columnIndex)
+	}
+	if _, err := w.styles.indexOf(*style); err != nil {
+		return 0, err
+	}
+	overridden := applyColumnStyle(*style, w.sheet.columnOverrides, columnIndex)
+	return w.styleIndex(&overridden, columnIndex)
 }
 
 func appendCellXML(xml []byte, column, row []byte, styleIndex int, cell *gridCell, numbers *rowNumbers, columnIndex int) []byte {

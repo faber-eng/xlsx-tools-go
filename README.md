@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.23.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.24.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -113,6 +113,8 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
 | Files with a password | `.xlsx`, with `Options.Password`. Also templates and conversions. | `.xlsx` and `.xls`, with `WithPassword`. Also templates and conversions. | The writer and the reader put no decrypted data on the disk. | [Write](#write-a-file-with-a-password), [open](#open-a-file-with-a-password) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
+| Sheet protection | Yes, with an optional password, allowed actions and unlocked cells | No | It stops an accident. It is not security. | [Protect a sheet](#protect-a-sheet) |
+| Conditional formats | Cell value rules, color scales, data bars | No | 1,000 in each sheet. Open ranges such as `C2:C`. | [Conditional formats](#conditional-formats) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
 | Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.52 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
 | Objects | `WriteObjects`, `WriteObjectSeq` | `ReadObjects` | The keys come from the header row. | [Write objects](#write-objects) |
@@ -120,7 +122,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Outputs | A file (`CreateFile`), any `io.Writer`, a `*io.PipeWriter` with `CloseWithError` | | | [Write a large table](#write-a-large-table) |
 | Limits for files from users | | `WithMaxSourceBytes`, `WithMaxUncompressedBytes`, `WithMaxTextBytes`, `WithMaxTextChars`, `WithMaxCells`, `MaxOutputBytes`, `MaxCells`, `MaxHTMLCells` | Text, cells and output have default limits. The source size and the inflated bytes have none. A server sets lower values. | [Read files from users](#read-files-from-users) |
 
-Not supported: formula calculation, rich text, comments, protection, conditional formats (planned, step 9), pivot tables.
+Not supported: formula calculation, rich text, comments (planned, step 9), pivot tables. Of the conditional formats of Excel, only three types are supported. Also not supported: protection of the workbook structure, new protected ranges and hidden formulas.
 
 ## Runtimes
 
@@ -717,6 +719,156 @@ func writeProtected(path string, rows []xlsx.Row) error {
 - **Cost.** The password adds the time for the key (100,000 rounds of SHA-512) and for the encryption of the file. The writer does not hold the package in memory.
 - **A lost password cannot be found again.** Keep it in a safe place.
 - **What the password does not do.** It does not prove who made the file. A short or common password does not protect the file, because a person can try many passwords on a copy.
+
+### Protect a sheet
+
+`Options.Protection` protects the first sheet against changes, as "Protect Sheet" in Excel does. A person can then change the unlocked cells only.
+
+```go
+writer, err := xlsx.CreateFile("budget.xlsx", xlsx.Options{
+	Protection: &xlsx.SheetProtection{Password: "edit", AllowSort: true, AllowAutoFilter: true},
+	AutoFilter: true,
+})
+if err != nil {
+	return err
+}
+defer writer.Abort(nil)
+objects := []map[string]any{{"name": "Rent", "amount": 1200}, {"name": "Power", "amount": 90}}
+if err := writer.WriteObjects(objects,
+	xlsx.ObjectColumn{Key: "name", Header: "Name"},
+	xlsx.ObjectColumn{Key: "amount", Header: "Amount", Style: xlsx.Style{Locked: xlsx.LockOff}},
+); err != nil {
+	return err
+}
+if _, err := writer.Close(); err != nil {
+	return err
+}
+```
+
+**Sheet protection is not security.** It stops an accident. Each person can remove it, and each program can read the cells. To protect the content, use `Options.Password`. The two passwords are different: see [Write a file with a password](#write-a-file-with-a-password).
+
+- **Value.** `nil` does not protect. `&xlsx.SheetProtection{}` protects without a password.
+- **Password.** `SheetProtection.Password` has 1 to 255 UTF-16 units. Excel asks for it when a person removes the protection. It does not stop a person who opens the file. An empty text means no password.
+- **One sheet.** Each sheet has its own protection. `Options` sets it for the first sheet, and `xlsx.WithProtection` in `AddSheet` for a new sheet. `xlsx.WithoutProtection()` turns off the field of `Options` for the first sheet, when `AddSheet` comes before the first row. `Convert` and the conversions to `.xlsx` take the field too, and each new sheet of an overflow gets it. The protection of a source sheet is not copied.
+- **Other calls.** The template writer and the command line do not have this option.
+
+All `Allow` fields are `false` by default. The two `Deny` fields are also `false`, so a person can select all cells.
+
+| Field | With `true`, a person can |
+|---|---|
+| `AllowFormatCells`, `AllowFormatColumns`, `AllowFormatRows` | Format cells, columns or rows. |
+| `AllowInsertColumns`, `AllowInsertRows`, `AllowInsertHyperlinks` | Insert columns, rows or links. |
+| `AllowDeleteColumns`, `AllowDeleteRows` | Take out columns or rows. |
+| `AllowSort` | Sort a range of unlocked cells. |
+| `AllowAutoFilter` | Use the filter buttons. |
+| `AllowPivotTables` | Use pivot tables. |
+| `AllowEditObjects`, `AllowEditScenarios` | Change pictures, charts and other objects, or scenarios. |
+
+`DenySelectLockedCells` and `DenySelectUnlockedCells` stop the selection of these cells.
+
+To unlock cells, use one of these:
+
+| Cells | How |
+|---|---|
+| One cell of `WriteRows` | `Style: xlsx.Style{Locked: xlsx.LockOff}` |
+| The data cells of a column of `WriteObjects` | `Style: xlsx.Style{Locked: xlsx.LockOff}` in the `ObjectColumn` |
+| A column of the sheet | `Columns: []xlsx.Column{{Locked: xlsx.LockOff}}` |
+| A cell or a row of HTML | `data-locked="false"` on `<td>`, `<th>` or `<tr>` |
+
+- A cell has priority over its row, and a row has priority over its column. `LockOn` and `data-locked="true"` lock a cell again.
+- `Locked` has an effect only on a sheet with protection.
+- `Columns` unlocks the cells that the writer makes in the column, also the header cell. A cell that the writer does not write stays locked, for example a cell below the last row.
+- Unlock all columns of a merged cell. With one locked column in it, Excel takes a new value but does not clear the cell.
+
+Sort and filter:
+
+- Excel sorts a range on a protected sheet only when each cell of the range is unlocked. `AllowSort` alone is often not enough.
+- The filter buttons do not work on a protected sheet without `AllowAutoFilter`.
+- With `DenySelectUnlockedCells`, Excel does not let a person select any cell.
+
+A filled template keeps the protection of the template and the unlocked cells of the marked row.
+
+The writer computes the hash of a password with 100,000 rounds of SHA-512. It does this one time for sheets that follow each other with the same password.
+
+**Not supported:** protection of the workbook structure, protected ranges that you add, and hidden formulas.
+
+### Conditional formats
+
+`Options.ConditionalFormats` changes how cells look, from their value. Excel applies the rules, so they follow each later change of a value.
+
+```go
+writer, err := xlsx.CreateFile("sales.xlsx", xlsx.Options{
+	ConditionalFormats: []xlsx.ConditionalFormat{
+		xlsx.CellValueFormat("B2:B", xlsx.OperatorGreaterThan, xlsx.Int(1000)).
+			WithStyle(xlsx.ConditionalStyle{Color: "#9c0006", BackgroundColor: "#ffc7ce"}),
+		xlsx.ColorScaleFormat("C2:C", xlsx.ScaleMin("#f8696b"), xlsx.ScalePercentile(50, "#ffeb84"), xlsx.ScaleMax("#63be7b")),
+		xlsx.DataBarFormat("D2:D", "#638ec6"),
+	},
+})
+if err != nil {
+	return err
+}
+defer writer.Abort(nil)
+if err := writer.WriteObjects([]map[string]any{
+	{"region": "North", "sales": 1500, "score": 71, "stock": 12},
+	{"region": "South", "sales": 800, "score": 44, "stock": 30},
+}, xlsx.ObjectColumn{Key: "region"}, xlsx.ObjectColumn{Key: "sales"}, xlsx.ObjectColumn{Key: "score"}, xlsx.ObjectColumn{Key: "stock"}); err != nil {
+	return err
+}
+if _, err := writer.Close(); err != nil {
+	return err
+}
+```
+
+| Constructor | What it does |
+|---|---|
+| `CellValueFormat(range, operator, values...)` | A cell that matches the rule gets the style of `WithStyle`. `WithStopIfTrue` stops the rules below this one for that cell. |
+| `ColorScaleFormat(range, points...)` | Each cell gets a fill color between 2 or 3 colors, from its value. |
+| `DataBarFormat(range, color)` | Each cell gets a bar. A larger value gives a longer bar. |
+
+**Order.** The first rule of the list is the strongest. A rule has priority over the style of the cell.
+
+**Ranges.** `WithMoreRanges` adds ranges to a rule. A rule has 1 to 64 ranges.
+
+| Range | Cells |
+|---|---|
+| `"C2:E50"` | These cells. |
+| `"C2:C"`, `"C2:E"` | From row 2 to the last row of the sheet. The writer knows this row when it completes the sheet. |
+
+- The writer leaves out an open range that starts below the last row. It leaves out a rule with no range left.
+- A relative reference in a formula, such as `H1`, counts from the top left corner of the box around all ranges of the rule. With more than one range, use absolute references such as `$H$1`.
+
+**Operators:** `OperatorLessThan`, `OperatorLessThanOrEqual`, `OperatorGreaterThan`, `OperatorGreaterThanOrEqual`, `OperatorEqual`, `OperatorNotEqual`, `OperatorBetween` and `OperatorNotBetween`. The last two take two values.
+
+**Values** are `Value` types, as in cells:
+
+- `Number` or `Int`. The size must be less than 1e308. A number other than 0 with a size below 2.2250738585072014e-308 is an error.
+- `Text` of 255 UTF-16 units at most. Excel ignores the case when it compares texts.
+- `Bool`.
+- `Date` from 1900-03-01. It uses `Options.Location`.
+- `Formula("$H$1").Value()`, with or without the leading `=`. A `Text` is always a text.
+
+**Style.** `ConditionalStyle` has `Color`, `BackgroundColor`, `FontWeight` (`"normal"` or `"bold"`), `Italic`, `Underline` and `Strike`. Set one field or more. A color is hex text: `#rgb`, `#rrggbb` or `#aarrggbb`, with or without `#`. A color name is an error.
+
+**Points** of a color scale. Give two points (the minimum and the maximum) or three points (with a middle point).
+
+| Constructor | Where |
+|---|---|
+| `ScaleMin(color)` | The first point only. |
+| `ScaleMax(color)` | The last point only. |
+| `ScaleNumber(number, color)`, `ScaleDate(moment, color)` | Each point |
+| `ScalePercent(percent, color)` | Each point |
+| `ScalePercentile(percentile, color)`, from 0 to 100 | Each point |
+| `ScaleFormula(formula, color)` | Each point |
+
+**Sheets and calls.** `Options` sets the rules of the first sheet, and `xlsx.WithConditionalFormats` in `AddSheet` sets the rules of a new sheet. `WithConditionalFormats()` without a rule turns off the field of `Options` for the first sheet, when `AddSheet` comes before the first row. `Convert` and the conversions to `.xlsx` take the field too. Each new sheet of an overflow gets the rules, with its own last row. The rules of a source file are not copied. The template writer and the command line do not have this option. The rules of a template move and grow with the area.
+
+Know these points:
+
+- **A formula from a stranger.** The library does not parse a formula. With a wrong formula, Excel can refuse to open the file. Do not put text from a person you do not trust into a formula. This is the same risk as with `Formula`.
+- **Limits of a formula.** Excel refuses a file with a text of more than 255 characters inside a formula. The file format specification forbids unions, array constants and references to other files in the newer form of a rule. Do not use them.
+- **Not supported:** icon sets, top 10 rules, text rules, formula rules, and the data bar of Excel 2010 (solid fill, negative axis).
+- **Data bars** look like the bars of Excel 2007. The bar has a gradient, and the smallest value still has a short bar.
 
 ### Fill a template
 
@@ -1656,19 +1808,21 @@ Completes the open sheet and starts a new sheet. See [More than one sheet](#more
 | `WithExpectedRows(n)` | Gives the number of data rows that you expect in this sheet. |
 | `WithSheetState(state)` | Sets the state of this sheet: `SheetVisible` (default), `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). |
 | `WithColumnWidths(8, 40)` | Sets the width of each column of this sheet, in characters, from column A. |
-| `WithColumns`, `WithFreezeRows`, `WithAutoFilter`, `WithMaxRowHeight`, `WithAutoWidth`, `WithMaxColumnWidth` | Set the layout of this sheet. See [Sheet layout options](#sheet-layout-options). |
+| `WithColumns`, `WithFreezeRows`, `WithAutoFilter`, `WithMaxRowHeight`, `WithAutoWidth`, `WithMaxColumnWidth`, `WithProtection`, `WithoutProtection`, `WithConditionalFormats` | Set the layout of this sheet. See [Sheet layout options](#sheet-layout-options). |
 
 #### Sheet layout options
 
 | Field | Default | What it does |
 |---|---|---|
-| `Columns` | none | Settings for each column, from column A. `Width` is the width in characters, from more than 0 to 255. `0` gives no width. `Wrap: xlsx.WrapOff` keeps the text on one line, and the text does not make the row higher. `VerticalAlign` is `"top"`, `"center"` or `"bottom"`. Another value is an error. |
+| `Columns` | none | Settings for each column, from column A. `Width` is the width in characters, from more than 0 to 255. `0` gives no width. `Wrap: xlsx.WrapOff` keeps the text on one line, and the text does not make the row higher. `VerticalAlign` is `"top"`, `"center"` or `"bottom"`. Another value is an error. `Locked: xlsx.LockOff` unlocks the cells of the column on a protected sheet. |
 | `ColumnWidths` | none | The width of each column, from column A. A `Width` in `Columns` replaces the same entry. |
 | `FreezeRows` | `0` | The number of top rows that stay on the screen when you scroll. Use the number of header rows. |
 | `AutoFilter` | `false` | Adds filter buttons to the last header row. The filter covers all columns and all rows of the sheet. |
 | `MaxRowHeight` | `409.5` | The maximum row height in points, from 15 to 409.5. `0` gives the default. |
 | `AutoWidth` | `AutoWidthDefault` | `AutoWidthDefault`: the writer calculates the width of each column, unless you set fixed widths. `AutoWidthOff`: the writer calculates no width and holds back no rows. Fixed widths are still written. `AutoWidthOn` with fixed widths: the writer writes the fixed widths. It calculates the other columns. Another value is an error. |
 | `MaxColumnWidth` | `50` | The largest calculated width, in characters, from 1 to 255. `0` gives 50. It does not change fixed widths. A value below 10 also sets the minimum width. Another value is an error. |
+| `Protection` | `nil` | A `*SheetProtection`. Sheet protection is not security. It stops an accident. Each person can remove it, and each program can read the cells. To protect the content, use `Password`. See [Protect a sheet](#protect-a-sheet). |
+| `ConditionalFormats` | none | A list of 1,000 rules at most: cell value rules, color scales and data bars. See [Conditional formats](#conditional-formats). |
 
 For a new sheet, use `WithColumns`, `WithColumnWidths`, `WithFreezeRows`, `WithAutoFilter`, `WithMaxRowHeight`, `WithAutoWidth` and `WithMaxColumnWidth` in `AddSheet`. If you call `AddSheet` before the first row, the first sheet keeps the fields of `Options` that `AddSheet` does not set. `WithAutoFilter(false)` and `WithFreezeRows(0)` turn off the fields of `Options`.
 
@@ -1681,7 +1835,7 @@ For a new sheet, use `WithColumns`, `WithColumnWidths`, `WithFreezeRows`, `WithA
 | `Value` | The value of the cell. See [Values](#values). |
 | `Type` | `TypeText`, `TypeNumber`, `TypeDate`, `TypeDateTime` or `TypeBoolean`. See [Numbers and dates](#numbers-and-dates). |
 | `Colspan`, `Rowspan` | Merge cells. See [Merged cells](#merged-cells). |
-| `Style` | A `Style`. The fields are `BackgroundColor`, `TextAlign`, `FontSize`, `FontWeight`, `Color`, `BorderColor`, `BorderStyle`, `NumberFormat`, `Wrap`, `VerticalAlign` and `Underline`. See [Styles](#styles). |
+| `Style` | A `Style`. The fields are `BackgroundColor`, `TextAlign`, `FontSize`, `FontWeight`, `Color`, `BorderColor`, `BorderStyle`, `NumberFormat`, `Wrap`, `VerticalAlign`, `Underline` and `Locked`. See [Styles](#styles). |
 | `Formula` | A formula text. See [Formulas](#formulas). |
 | `Link` | A link. See [Links](#links). |
 | `List`, `ListFormula`, `ListLastRow` | A dropdown list. See [Dropdown lists](#dropdown-lists). |
@@ -2027,6 +2181,9 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Reader limits for a template | `WithMaxCells`, `WithMaxTextBytes` and `WithMaxTextChars` do nothing. | The options do not exist. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
+| Sheet protection | `*SheetProtection` with `Allow` and `Deny` fields. An empty `Password` means no password. `WithoutProtection` turns it off. | `true` or `{ password, allow }`. An empty password is an error. `protection: false` turns it off. |
+| `Convert` | Takes `Protection` and `ConditionalFormats`. | The `convert` functions do not have these options. |
+| Conditional formats | Constructors such as `CellValueFormat`. A color scale takes 2 or 3 points in order. | Objects with `type`. A color scale takes `min`, `mid` and `max`. |
 | A tag in the HTML of the writer | `WriteHTML` limits a tag to 1,048,576 bytes. `WriteChunk`, `WriteHeader` and `Convert` have no limit for a tag. | No limit (the input is one string). |
 | Collect a sheet | `Collect(seq, maxRows)` on the iterator. 0 gives the default of 100,000. | `.toArray({ maxRows })` on the result of `readRows` and `readObjects`. |
 | A year below 100 in the ISO text that the reader types | The year stays as it is. `0050-06-01T00:00:00Z` is in the year 50. | JavaScript `Date.UTC` maps the years 0 to 99 to 1900 to 1999. |
@@ -2102,7 +2259,14 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Rows in each sheet, with the header | 1,048,576 | `MaxRows` (lower only) | `*SheetRowLimitError` |
 | Columns in a row | 16,384 | fixed | A `colspan` stops at column XFD. A cell that starts after it causes an error. |
 | Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. |
-| Different cell styles in a file | 65,490 | fixed | Error |
+| Different cell styles in a file, with the unlocked styles of protected sheets | 65,490 | fixed | Error |
+| Password of a sheet (`SheetProtection.Password`) | 1 to 255 UTF-16 units | fixed | Error |
+| Conditional formats on a sheet | 1,000 | fixed | Error |
+| Conditional formats in a workbook. The sheets of an overflow count one time. | 10,000 | fixed | `*WorkbookLimitError` |
+| Ranges in a conditional format | 64 | fixed | Error |
+| Formula in a conditional format | 8,192 characters (also the limit of Excel) | fixed | Error |
+| Text value in a conditional format | 255 characters (also the limit of Excel) | fixed | Error |
+| Formulas and texts of the conditional formats of a sheet | 1,048,576 characters | fixed | Error |
 | Number format | 255 characters | fixed | Error |
 | Merged cells in a sheet | 1,048,576 | fixed | Error |
 | Formula | 8,192 characters | fixed | Error |
@@ -2640,7 +2804,9 @@ Other agents can read the same file. It is a Markdown file.
 
 - [x] Step 9, first part: open `.xlsx` and `.xls` files with a password
 - [x] Step 9, second part: save `.xlsx` files with a password
-- [ ] Step 9: protection, comments, conditional formats and rich text
+- [x] Step 9, third part: sheet protection
+- [x] Step 9, fourth part: conditional formats
+- [ ] Step 9: comments and rich text
 - [ ] Speed pass and API review
 - [ ] 1.0.0
 
@@ -2659,13 +2825,13 @@ flowchart TB
     subgraph p3["Phase 3: sheet processing and generation"]
         direction LR
         s4["4. Done: .xls reader"] --> s4b["4b. Done: HTML and XML<br/>files named .xls"] --> s5["5. Done: images"] --> s6["6. Done: charts"] --> s6b["6b. Done: read formulas"] --> s6c["6c. Done: column width,<br/>input encodings"] --> s7["7. Done: fill templates"]
-        s7 --> s8["8. Done: read .ods"] --> s9["9. Protection, comments,<br/>conditional formats, rich text"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
+        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9["9. Comments,<br/>rich text"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
     end
     p1 --> p2 --> p3
 
     classDef finished fill:#257de0,stroke:#257de0,color:#ffffff
     classDef planned fill:#ffffff,stroke:#a8a8a8,color:#191919
-    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8 finished
+    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b finished
     class s9,sp,s10 planned
     style p1 fill:#f6f6f6,stroke:#c2c2c2
     style p2 fill:#f6f6f6,stroke:#c2c2c2

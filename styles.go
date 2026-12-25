@@ -35,6 +35,7 @@ type Style struct {
 	Wrap            TextWrap
 	VerticalAlign   string
 	Underline       Underline
+	Locked          Lock
 }
 
 const (
@@ -186,6 +187,9 @@ type styleRegistry struct {
 	indexByStyle    map[Style]int
 	numberFormatIDs map[string]int
 	numberFormats   []string
+
+	unlockedIndexes     map[int]int
+	differentialFormats *internedList
 }
 
 func newStyleRegistry() *styleRegistry {
@@ -214,15 +218,22 @@ func (r *styleRegistry) indexOf(style Style) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if r.cellFormats.size() >= maxCellStyles && !r.cellFormats.has(format) {
-		return 0, fmt.Errorf("xlsx: the workbook has more than %d different cell styles. Excel cannot open it. Use fewer different colors, fonts, borders, alignments or number formats", maxCellStyles)
+	index, err := r.addCellFormat(format)
+	if err != nil {
+		return 0, err
 	}
-	index := r.cellFormats.indexOf(format)
 	if len(r.indexByStyle) >= maxCachedStyleKeys {
 		clear(r.indexByStyle)
 	}
 	r.indexByStyle[style] = index
 	return index, nil
+}
+
+func (r *styleRegistry) addCellFormat(format string) (int, error) {
+	if r.cellFormats.size() >= maxCellStyles && !r.cellFormats.has(format) {
+		return 0, fmt.Errorf("xlsx: the workbook has more than %d different cell styles. Excel cannot open it. Use fewer different colors, fonts, borders, alignments or number formats", maxCellStyles)
+	}
+	return r.cellFormats.indexOf(format), nil
 }
 
 func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
@@ -311,6 +322,9 @@ func (r *styleRegistry) xml() []byte {
 	dst = appendCountedList(dst, "borders", r.borders)
 	dst = append(dst, `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`...)
 	dst = appendCountedList(dst, "cellXfs", r.cellFormats)
-	dst = append(dst, `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`...)
-	return dst
+	dst = append(dst, `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>`...)
+	if r.differentialFormats != nil {
+		dst = appendCountedList(dst, "dxfs", r.differentialFormats)
+	}
+	return append(dst, "</styleSheet>"...)
 }

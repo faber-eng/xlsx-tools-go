@@ -17,14 +17,19 @@ const maxSheetNameUnits = 31
 
 var boldHeaderStyle = Style{FontWeight: "bold"}
 
-func checkConversionOptions(options Options) error {
+func checkConversionOptions(options *Options) error {
 	if err := checkCompression(options.Compression); err != nil {
 		return convertError(ConvertBadOption, 0, "The Compression option must be CompressionDefault or CompressionFast")
 	}
 	if options.SheetState != "" {
 		return convertError(ConvertBadOption, 0, "A conversion writes one visible sheet. Remove the SheetState option.")
 	}
-	return checkOutputPassword(options.Password)
+	if err := checkOutputPassword(options.Password); err != nil {
+		return err
+	}
+	rules, err := planSheetRules(*options)
+	options.rules = rules
+	return err
 }
 
 func checkSheetOverflow(value SheetOverflow) (SheetOverflow, error) {
@@ -152,7 +157,9 @@ func (t *xlsxTarget) nextSheet(header *Row) error {
 		base = "Sheet1"
 	}
 	name := truncateUTF16(base, maxSheetNameUnits-len(suffix)) + suffix
-	if err := writer.AddSheet(name, t.layoutOptions()...); err != nil {
+	first := writer.workbook.options.layout
+	shared := withSharedRules(sheetRules{protection: first.protection, formats: first.formats})
+	if err := writer.AddSheet(name, append(t.layoutOptions(), shared)...); err != nil {
 		return err
 	}
 	if header != nil {

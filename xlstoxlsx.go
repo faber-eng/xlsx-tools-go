@@ -71,12 +71,6 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
-	if err := checkConversionOptions(options.Writer); err != nil {
-		return Result{}, err
-	}
-	if err := w.refuseAsOutput(dst); err != nil {
-		return Result{}, err
-	}
 	location := options.Location
 	if location == nil {
 		location = options.Writer.Location
@@ -86,8 +80,14 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 	}
 	hasHeader := !options.NoHeader
 	writerOptions := options.Writer
-	writerOptions.DetectNumbers = false
 	writerOptions.Location = location
+	if err := checkConversionOptions(&writerOptions); err != nil {
+		return Result{}, err
+	}
+	if err := w.refuseAsOutput(dst); err != nil {
+		return Result{}, err
+	}
+	writerOptions.DetectNumbers = false
 	if writerOptions.FreezeRows == 0 && hasHeader {
 		writerOptions.FreezeRows = 1
 	}
