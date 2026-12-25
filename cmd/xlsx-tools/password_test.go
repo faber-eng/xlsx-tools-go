@@ -104,3 +104,19 @@ func TestPasswordsAndOtherInputs(t *testing.T) {
 		expectOutcome(t, help, 0, text)
 	}
 }
+
+func TestNoErrorOfTheCommandShowsThePassword(t *testing.T) {
+	t.Setenv(passwordVariable, "")
+	data, err := os.ReadFile(passwordFixture("excel-password.xlsx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := writtenFile(t, string(data[:len(data)/2]))
+	password := writtenFile(t, "Zq9hidden\n")
+	for _, input := range []string{passwordFixture("excel-password.xlsx"), passwordFixture("excel-password.xls"), damaged} {
+		result := invoke(t, "", "sheets", input, "--password-file", password)
+		if result.code != 1 || strings.Contains(result.stdout+result.stderr, "Zq9") {
+			t.Fatalf("exit %d: %q", result.code, result.stderr)
+		}
+	}
+}
