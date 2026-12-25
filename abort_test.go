@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,6 +54,18 @@ func expectStopped(t testing.TB, name string, err, cause error) {
 	t.Helper()
 	var failure *ReadError
 	if !errors.As(err, &failure) || failure.Code != CodeClosed || !errors.Is(err, cause) {
+		t.Fatalf("%s: got %v", name, err)
+	}
+}
+
+func expectClosedBy(t testing.TB, name string, err, cause error) {
+	t.Helper()
+	if cause != nil {
+		expectStopped(t, name, err, cause)
+		return
+	}
+	var failure *ReadError
+	if !errors.As(err, &failure) || failure.Code != CodeClosed || err.Error() != "xlsx: The writer is closed" {
 		t.Fatalf("%s: got %v", name, err)
 	}
 }
@@ -204,9 +217,7 @@ func TestCSVWriterAbortFromAnotherGoroutineEndsABlockedCall(t *testing.T) {
 				}
 			}
 			abortBlockedCall(t, reader, call, writer.Abort)
-			if err := writer.WriteRow(rows[0]); !errors.Is(err, errCSVWriterClosed) {
-				t.Fatalf("got %v", err)
-			}
+			expectStopped(t, "the next call", writer.WriteRow(rows[0]), errAbortTest)
 		})
 	}
 }
@@ -415,9 +426,7 @@ func TestPlainAbortKeepsItsResults(t *testing.T) {
 			"AddSheet":    writer.AddSheet("Two"),
 		}
 		for name, err := range calls {
-			if err == nil || err.Error() != "xlsx: the writer is closed" {
-				t.Fatalf("%s: got %v", name, err)
-			}
+			expectClosedBy(t, name, err, cause)
 		}
 		if writer.RowCount() != 0 || writer.RemainingRows() != MaxRows {
 			t.Fatalf("rows %d, remaining %d", writer.RowCount(), writer.RemainingRows())
@@ -591,4 +600,50 @@ func TestAbortAtRandomMoments(t *testing.T) {
 	}
 	moments.expectBothResults(t)
 	expectGoroutines(t, before)
+}
+
+func TestTheNextCallAfterAnAbortHasTheCause(t *testing.T) {
+	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
+	defer template.Close()
+	values := [][]Value{{Int(1)}}
+	objects := keepOutputObjects()
+	for _, cause := range []error{nil, errAbortTest} {
+		writer, err := NewWriter(io.Discard, Options{})
+		mustWrite(t, err)
+		sheet, err := NewCSVWriter(io.Discard, CSVWriterOptions{})
+		mustWrite(t, err)
+		fill, err := template.NewWriter(io.Discard, TemplateWriterOptions{})
+		mustWrite(t, err)
+		calls := []struct {
+			name string
+			run  func() error
+		}{
+			{"WriteHeader", func() error { return writer.WriteHeader("<tr><th>a</th></tr>") }},
+			{"WriteHeaderRows", func() error { return writer.WriteHeaderRows(abortPlainRows(1)) }},
+			{"WriteChunk", func() error { return writer.WriteChunk("<tr><td>a</td></tr>") }},
+			{"WriteHTML", func() error { return writer.WriteHTML(strings.NewReader("<tr><td>a</td></tr>")) }},
+			{"WriteRows", func() error { return writer.WriteRows(abortPlainRows(1)) }},
+			{"WriteRows, no row", func() error { return writer.WriteRows(nil) }},
+			{"WriteValues", func() error { return writer.WriteValues(values) }},
+			{"WriteSeq", func() error { return writer.WriteSeq(slices.Values(abortPlainRows(1))) }},
+			{"WriteObjects", func() error { return writer.WriteObjects(objects) }},
+			{"WriteObjectSeq", func() error { return writer.WriteObjectSeq(slices.Values(objects)) }},
+			{"AddSheet", func() error { return writer.AddSheet("Two") }},
+			{"AddImage", func() error { return writer.AddImage(ImageFile("none.png"), "A1") }},
+			{"AddChart", func() error { return writer.AddChart("A1", Chart{}) }},
+			{"Close", func() error { _, err := writer.Close(); return err }},
+			{"CSV WriteRow", func() error { return sheet.WriteRow(values[0]) }},
+			{"CSV WriteRows", func() error { return sheet.WriteRows(values) }},
+			{"CSV Close", func() error { _, err := sheet.Close(); return err }},
+			{"template WriteObjects", func() error { return fill.WriteObjects(objects) }},
+			{"template WriteValues", func() error { return fill.WriteValues(values) }},
+			{"template Close", func() error { _, err := fill.Close(); return err }},
+		}
+		for _, abort := range []func(error) error{writer.Abort, sheet.Abort, fill.Abort} {
+			mustWrite(t, abort(cause))
+		}
+		for _, call := range calls {
+			expectClosedBy(t, call.name, call.run(), cause)
+		}
+	}
 }

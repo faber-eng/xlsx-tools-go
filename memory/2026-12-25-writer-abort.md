@@ -13,6 +13,7 @@
 
 **Other decisions:**
 
+- After a stop, each later call returns the error with the cause, not only the running call. Else the error of a timeout depends on the moment of the stop.
 - A nested call that fails aborts at once, as before. A nested call never does the cleanup of a stop.
 - No `recover`. A public call sets its result to `errCallDidNotReturn`. If the deferred `leave` still sees it, a panic is in progress.
 - `Abort` uses the raw output of the user. It does not touch a `LazyFile`, which is not safe for two goroutines.

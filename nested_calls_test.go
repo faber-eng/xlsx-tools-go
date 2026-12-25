@@ -196,9 +196,7 @@ func TestCSVWriterAbortFromTheWriteOfTheOutput(t *testing.T) {
 			_, err = writer.Close()
 		}
 		expectStopped(t, during, err, errAbortTest)
-		if err := writer.WriteRow(nil); !errors.Is(err, errCSVWriterClosed) {
-			t.Fatalf("got %v", err)
-		}
+		expectStopped(t, "the next call", writer.WriteRow(nil), errAbortTest)
 	}
 }
 

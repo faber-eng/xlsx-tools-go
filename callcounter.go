@@ -23,7 +23,7 @@ func (c *callCounter) countIn() bool {
 }
 
 func (c *callCounter) mayStart() bool {
-	return c.running.Load() > 0 && !c.stopRequested()
+	return c.running.Load() > 0 && !c.stopping.Load()
 }
 
 func (c *callCounter) countOut() bool {
