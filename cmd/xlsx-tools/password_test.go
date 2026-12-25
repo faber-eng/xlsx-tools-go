@@ -93,7 +93,7 @@ func TestPasswordsAndOtherInputs(t *testing.T) {
 	csv := writtenFile(t, "a,b\n")
 	output := filepath.Join(t.TempDir(), "out.xlsx")
 	refused := invoke(t, "", "convert", csv, output, "--from", "csv", "--password-file", writtenFile(t, "secret"))
-	expectOutcome(t, refused, 2, "The output of this tool has no password.")
+	expectOutcome(t, refused, 2, "use --output-password-file")
 	if _, err := os.Stat(output); err == nil {
 		t.Error("the refused conversion made a file")
 	}

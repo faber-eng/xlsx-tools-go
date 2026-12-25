@@ -24,7 +24,7 @@ func checkConversionOptions(options Options) error {
 	if options.SheetState != "" {
 		return convertError(ConvertBadOption, 0, "A conversion writes one visible sheet. Remove the SheetState option.")
 	}
-	return nil
+	return checkOutputPassword(options.Password)
 }
 
 func checkSheetOverflow(value SheetOverflow) (SheetOverflow, error) {
@@ -58,6 +58,7 @@ func (t *xlsxTarget) current() (*Writer, error) {
 			return nil, err
 		}
 		t.writer = writer
+		t.options.Password = ""
 	}
 	return t.writer, nil
 }

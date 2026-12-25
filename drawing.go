@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"io"
@@ -229,6 +230,9 @@ type drawingSheet struct {
 	pending       []byte
 	file          *os.File
 	path          string
+	cipher        *spoolCipher
+	cipherStart   spoolStart
+	encryption    cipher.Stream
 }
 
 func newDrawingSheet(workDirectory func() (string, error), assertActive func() error, name string) *drawingSheet {
@@ -278,14 +282,33 @@ func (d *drawingSheet) flush() error {
 		}
 		d.file = file
 		d.path = path
+		if err := d.startEncryption(); err != nil {
+			return err
+		}
 	}
 	if err := d.assertActive(); err != nil {
 		return err
+	}
+	if d.encryption != nil {
+		d.encryption.XORKeyStream(d.pending, d.pending)
 	}
 	if _, err := d.file.Write(d.pending); err != nil {
 		return err
 	}
 	d.pending = d.pending[:0]
+	return nil
+}
+
+func (d *drawingSheet) startEncryption() error {
+	if d.cipher == nil {
+		return nil
+	}
+	start, err := d.cipher.newStart()
+	if err != nil {
+		return err
+	}
+	d.cipherStart = start
+	d.encryption = d.cipher.streamAt(start, 0)
 	return nil
 }
 
@@ -307,10 +330,17 @@ func (d *drawingSheet) writeTo(output io.Writer) error {
 		return err
 	}
 	block := make([]byte, drawingBufferLength)
+	var decryption cipher.Stream
+	if d.cipher != nil {
+		decryption = d.cipher.streamAt(d.cipherStart, 0)
+	}
 	var position int64
 	for {
 		read, err := d.file.ReadAt(block, position)
 		if read > 0 {
+			if decryption != nil {
+				decryption.XORKeyStream(block[:read], block[:read])
+			}
 			if _, writeErr := output.Write(block[:read]); writeErr != nil {
 				return writeErr
 			}

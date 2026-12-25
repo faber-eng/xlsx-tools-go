@@ -23,7 +23,7 @@ const (
 	exitOK              = 0
 	exitConversionError = 1
 	exitUsageError      = 2
-	fallbackVersion     = "0.22.0"
+	fallbackVersion     = "0.23.0"
 )
 
 const help = `xlsx-tools: convert .xlsx files, .xls files, .ods files, HTML tables, SpreadsheetML 2003 files and tab-separated text to and from CSV and JSON. Memory use stays flat.
@@ -51,7 +51,14 @@ Files with a password, for convert and sheets:
   --password-file <file>     The first line of the file is the password of an .xlsx or .xls input. The file has 4,096 bytes at most.
   XLSX_TOOLS_PASSWORD        The variable gives the password when there is no --password-file.
   There is no --password option, because other users of the computer can see the arguments of a process.
-  The output of convert has no password in this version, also when the input has one.
+
+An .xlsx output with a password, for convert:
+  --output-password-file <file>
+                             The first line of the file is the password to open the output. The file has 4,096 bytes at most.
+  XLSX_TOOLS_OUTPUT_PASSWORD The variable gives the password when there is no --output-password-file.
+  Without one of them, the output has no password, also when the input has one.
+  A CSV or JSON output cannot have a password. With the option or the variable set, such a conversion fails.
+  A lost password cannot be found again.
 
 Options for all conversions:
   --from <format>            xlsx, xls, ods, html, xml, spreadsheetml, csv, tsv, json or ndjson. Overrides the extension of the input.
@@ -138,6 +145,7 @@ var optionSpecs = map[string]optionSpec{
 	"sheet-overflow":         {takesValue: true},
 	"extra-keys":             {takesValue: true},
 	"password-file":          {takesValue: true},
+	outputPasswordFileOption: {takesValue: true},
 	"encoding":               {takesValue: true},
 	"help":                   {short: "h"},
 	"version":                {short: "v"},
@@ -200,7 +208,7 @@ func parseArguments(arguments []string) (parsedArguments, error) {
 			parsed.positionals = append(parsed.positionals, arguments[index+1:]...)
 			return parsed, nil
 		case isPasswordOption(argument):
-			return parsed, refusedPasswordOption()
+			return parsed, refusedPasswordOption(argument)
 		case strings.HasPrefix(argument, "--"):
 			name, inline, hasInline := strings.Cut(argument[2:], "=")
 			spec, known := optionSpecs[name]
@@ -219,7 +227,7 @@ func parseArguments(arguments []string) (parsedArguments, error) {
 					return parsed, usagef("Option '--%s <value>' argument missing", name)
 				}
 				inline = arguments[index+1]
-				if strings.HasPrefix(inline, "-") && inline != "-" && name == passwordFileOption {
+				if strings.HasPrefix(inline, "-") && inline != "-" && (name == passwordFileOption || name == outputPasswordFileOption) {
 					return parsed, usagef("Option '--%s <value>' argument is ambiguous. To use a value that starts with a dash, write --%s=<value>", name, name)
 				}
 				if strings.HasPrefix(inline, "-") && inline != "-" {
@@ -533,6 +541,7 @@ type conversion struct {
 	from, to      string
 	arguments     parsedArguments
 	env           environment
+	password      string
 }
 
 func (c conversion) location() *time.Location {
@@ -661,7 +670,7 @@ func (c conversion) xlsToXlsx() error {
 	}
 	options := xlsx.XlsToXlsxOptions{
 		ReadOptions:   xlsx.ReadOptions{Sheet: sheet, SerialDates: c.arguments.flags["serial-dates"], NoTypes: c.arguments.flags["no-types"], Location: c.location()},
-		Writer:        xlsx.Options{AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth},
+		Writer:        xlsx.Options{AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth, Password: c.password},
 		NoHeader:      c.arguments.flags["no-header"],
 		SheetOverflow: overflow,
 	}
@@ -691,7 +700,7 @@ func (c conversion) toXlsx() error {
 		return err
 	}
 	sheetName, _ := c.arguments.value("sheet")
-	writer := xlsx.Options{SheetName: sheetName, Location: c.location(), AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth}
+	writer := xlsx.Options{SheetName: sheetName, Location: c.location(), AutoWidth: autoWidth, MaxColumnWidth: maxColumnWidth, Password: c.password}
 	source, closeSource, err := openSource(c.input, c.env)
 	if err != nil {
 		return err
@@ -779,9 +788,17 @@ func runConvert(arguments parsedArguments, env environment) error {
 		return usagef("Converting %s to %s is not supported. This tool converts to and from .xlsx. Convert to .xlsx first.", from, to)
 	}
 	if _, given := arguments.value(passwordFileOption); given && !readsWorkbook {
-		return usagef("--password-file opens a workbook file. The output of this tool has no password.")
+		return usagef("--password-file opens a workbook file. %s", outputPasswordWays)
 	}
 	job := conversion{input: input, output: output, from: from, to: to, arguments: arguments, env: env}
+	if to != "xlsx" {
+		err = refuseOutputPassword(arguments)
+	} else {
+		job.password, err = outputPasswordOf(arguments)
+	}
+	if err != nil {
+		return err
+	}
 	switch {
 	case from == workbookFormat && to == "xlsx":
 		return job.xlsToXlsx()
@@ -794,6 +811,9 @@ func runConvert(arguments parsedArguments, env environment) error {
 func runSheets(arguments parsedArguments, env environment) error {
 	if len(arguments.positionals) != 2 {
 		return usagef("The sheets command needs one input: xlsx-tools sheets <input>")
+	}
+	if _, given := arguments.value(outputPasswordFileOption); given {
+		return usagef("The sheets command writes no file. Remove --output-password-file.")
 	}
 	open, err := passwordOptionOf(arguments)
 	if err != nil {

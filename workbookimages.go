@@ -124,12 +124,20 @@ func (w *workbook) createEntry(name string, fast bool) (io.Writer, error) {
 	return &entryWriter{target: raw, name: name, limit: w.entryLimit}, nil
 }
 
+func (w *workbook) spoolCipher() *spoolCipher {
+	if w.sealed == nil {
+		return nil
+	}
+	return w.sealed.files
+}
+
 func (w *workbook) imageStore() (*imageStore, error) {
 	if err := w.assertOpen(); err != nil {
 		return nil, err
 	}
 	if w.images == nil {
 		w.images = newImageStore(w.options.images, w.checkEntryBudget)
+		w.images.cipher = w.spoolCipher()
 	}
 	return w.images, nil
 }
@@ -177,6 +185,7 @@ func (w *workbook) drawingOf(sheet *openSheet) (*drawingSheet, error) {
 	}
 	w.drawingSheets++
 	sheet.drawing = newDrawingSheet(w.drawingDirectory, w.assertDrawingsActive, "anchors-"+strconv.Itoa(sheet.record.sheetID)+".tmp")
+	sheet.drawing.cipher = w.spoolCipher()
 	if err := w.checkEntryBudget(w.mediaCount()); err != nil {
 		return nil, err
 	}

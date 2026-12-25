@@ -36,6 +36,7 @@ type Options struct {
 	Async           bool
 	Compression     Compression
 	MaxHTMLCells    int64
+	Password        string
 
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
@@ -45,9 +46,11 @@ type Options struct {
 	MaxImageTotalBytes int64
 	OnImageError       ImageErrorMode
 
-	maxZipBytes   int64
-	maxEntryBytes int64
-	defaultCells  int64
+	maxZipBytes    int64
+	maxEntryBytes  int64
+	defaultCells   int64
+	maxSealedBytes int64
+	random         io.Reader
 }
 
 type Compression uint8
@@ -178,7 +181,11 @@ func NewWriter(output io.Writer, options Options) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newWriter(output, options, settings), nil
+	sink, err := sinkFor(options)
+	if err != nil {
+		return nil, err
+	}
+	return newWriter(sink.wrap(output), options, settings), nil
 }
 
 func CreateFile(path string, options Options) (*Writer, error) {
@@ -186,11 +193,15 @@ func CreateFile(path string, options Options) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
+	sink, err := sinkFor(options)
+	if err != nil {
+		return nil, err
+	}
 	file, err := outfile.Open(absolutePath(path))
 	if err != nil {
-		return nil, fmt.Errorf("xlsx: create file: %w", err)
+		return nil, errors.Join(fmt.Errorf("xlsx: create file: %w", err), sink.dispose())
 	}
-	writer := newWriter(file, options, settings)
+	writer := newWriter(sink.wrap(file), options, settings)
 	writer.file = file
 	return writer, nil
 }
@@ -216,6 +227,9 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		compression:     options.Compression,
 	}
 	if err := checkCompression(options.Compression); err != nil {
+		return settings, err
+	}
+	if err := checkOutputPassword(options.Password); err != nil {
 		return settings, err
 	}
 	if _, err := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells); err != nil {

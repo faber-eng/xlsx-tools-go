@@ -32,7 +32,11 @@ type TemplateWriterOptions struct {
 	Location      *time.Location
 	Logger        func(string)
 	MaxHTMLCells  int64
-	defaultCells  int64
+	Password      string
+
+	defaultCells   int64
+	maxSealedBytes int64
+	random         io.Reader
 }
 
 type TemplateAreaResult struct {
@@ -140,6 +144,9 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 	if err != nil {
 		return nil, err
 	}
+	if err := checkOutputPassword(options.Password); err != nil {
+		return nil, err
+	}
 	values := maps.Clone(options.Values)
 	choices, err := deriveAreas(t.base, values)
 	if err != nil {
@@ -156,7 +163,15 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 	if err != nil {
 		return nil, err
 	}
+	var seal *packageSeal
+	if options.Password != "" {
+		if seal, err = newPackageSeal(options.Password, options.random); err != nil {
+			return nil, err
+		}
+		options.Password = ""
+	}
 	writer := &TemplateWriter{
+		seal:      seal,
 		htmlCells: htmlCells,
 		template:  t, plan: plan, options: options, values: values, current: -1, openSheet: -1,
 		typing:  typingOptions{detectNumbers: options.DetectNumbers, location: options.Location},
@@ -242,6 +257,7 @@ type TemplateWriter struct {
 	nextProgress int
 	styles       *cssCache
 	htmlCells    cellAllowance
+	seal         *packageSeal
 }
 
 type TemplateAreaWriter struct {
@@ -521,7 +537,7 @@ func (w *TemplateWriter) Close() (TemplateResult, error) {
 		if err := w.writeDeferredParts(); err != nil {
 			return err
 		}
-		if err := w.out.finish(); err != nil {
+		if err := w.out.finish(w.checkStop); err != nil {
 			return err
 		}
 		if err := w.closeFile(); err != nil {
@@ -665,24 +681,42 @@ func (w *TemplateWriter) deferredKeys() map[string]struct{} {
 	return keys
 }
 
+func (w *TemplateWriter) openOutput() (*encryptedSink, error) {
+	if w.output == nil {
+		if err := w.template.refuseAsOutput(w.path); err != nil {
+			return nil, err
+		}
+	}
+	var sink *encryptedSink
+	if w.seal != nil {
+		var err error
+		if sink, err = w.seal.newSink("", w.options.maxSealedBytes); err != nil {
+			return nil, err
+		}
+		w.seal = nil
+	}
+	if w.output == nil {
+		file, err := outfile.Open(w.path)
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("xlsx: create file: %w", err), sink.dispose())
+		}
+		w.file = file
+		w.target = file
+	}
+	return sink, nil
+}
+
 func (w *TemplateWriter) ensureStarted() error {
 	if w.started {
 		return nil
 	}
 	w.started = true
 	plan := w.plan
-	if w.output == nil {
-		if err := w.template.refuseAsOutput(w.path); err != nil {
-			return err
-		}
-		file, err := outfile.Open(w.path)
-		if err != nil {
-			return fmt.Errorf("xlsx: create file: %w", err)
-		}
-		w.file = file
-		w.target = file
+	sink, err := w.openOutput()
+	if err != nil {
+		return err
 	}
-	w.out = newTemplateOutput(w.target, w.options.Async)
+	w.out = newTemplateOutput(sink.wrap(w.target), w.options.Async)
 	w.deriver = newStyleDeriver(plan.styles)
 	w.archive = plan.archive.withBudget(plan.maxUncompressed)
 	references := make([]planArea, len(plan.areas))

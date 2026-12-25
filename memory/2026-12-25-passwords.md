@@ -15,9 +15,20 @@ Date: 2026-12-25. Port of the npm package, same codes and limits.
 ## Differences from the npm package
 
 - The option is `WithPassword`, so the message of `CodeEncrypted` names it.
-- A conversion needs no `sourcePassword` option. `Open` holds `WithPassword`. The library has no writer password yet.
+- A conversion needs no `sourcePassword` option. `Open` holds `WithPassword`. `Writer.Password` sets the password of the output.
 - A lone surrogate cannot be in a Go string. Text that is not valid UTF-8 is the matching plain error.
 - The key derivation does not stop at a `Close`, because the open call returns only after it.
+
+## Writer
+
+- **Same bytes as npm.** The random values come in one order: spool key, package key, key salt, password salt, verifier, HMAC key. `TestAnEncryptedFileHasTheBytesOfTheNpmPackage` compares the hashes. `Options.random` and `Options.maxSealedBytes` are for tests only.
+- **The sink is below the zip writer.** `encryptedSink` encrypts each block of 64 KiB into a temporary file. `seal` writes the compound file in `Close`. No package stays in memory.
+- **The keys come at the start.** `NewWriter` derives them, so the writer does not keep the password. A bad password fails before the output opens.
+- **Empty means none.** A Go string has no unset value. The command line refuses an empty output variable.
+- **Picture and drawing files** use AES-256-CTR with a new start value for each item. A failed item must not give its start value to the next one.
+- **Abort during Close.** `dispose` uses `TryLock`, so an `Abort` from the `Write` of the output cannot deadlock. The goroutine that holds the lock removes the file.
+- **Go cannot clear the expanded AES keys.** It clears the raw key bytes and drops the references.
+- **LazyFile.** With a password, a conversion opens the output file only at the end.
 
 ## Traps
 

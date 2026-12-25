@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"crypto/cipher"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -44,6 +45,9 @@ type imageStore struct {
 	end               int64
 	totalBytes        int64
 	media             []mediaEntry
+	cipher            *spoolCipher
+	starts            []spoolStart
+	sealedBlock       []byte
 	digests           map[[sha256.Size]byte]int
 	pathCache         map[string]int
 	bytesCache        map[weak.Pointer[bytesSource]]int
@@ -192,6 +196,9 @@ func (s *imageStore) readBlock(index int, offset int64, target []byte) (int, err
 	if errors.Is(err, io.EOF) && read > 0 {
 		err = nil
 	}
+	if s.cipher != nil {
+		s.cipher.streamAt(s.starts[index], offset).XORKeyStream(target[:read], target[:read])
+	}
 	return read, err
 }
 
@@ -226,7 +233,7 @@ func (s *imageStore) writeSpool(chunk []byte, position int64) error {
 	return err
 }
 
-func (s *imageStore) register(digest [sha256.Size]byte, start, length int64, info imageInfo) (int, error) {
+func (s *imageStore) register(digest [sha256.Size]byte, start, length int64, info imageInfo, cipherStart spoolStart) (int, error) {
 	if err := s.assertActive(); err != nil {
 		return 0, err
 	}
@@ -246,6 +253,9 @@ func (s *imageStore) register(digest [sha256.Size]byte, start, length int64, inf
 	s.totalBytes += length
 	s.media = append(s.media, mediaEntry{offset: start, length: length, kind: info.kind, width: uint32(info.width), height: uint32(info.height)})
 	s.end = start + length
+	if s.cipher != nil {
+		s.starts = append(s.starts, cipherStart)
+	}
 	index := len(s.media) - 1
 	s.digests[digest] = index
 	return index, nil
@@ -411,6 +421,9 @@ type ingest struct {
 	start  int64
 	length int64
 	parser imageHeaderParser
+
+	cipherStart spoolStart
+	encryption  cipher.Stream
 }
 
 func (s *imageStore) newIngest(where string) (*ingest, error) {
@@ -418,7 +431,17 @@ func (s *imageStore) newIngest(where string) (*ingest, error) {
 		return nil, err
 	}
 	s.hasher.Reset()
-	return &ingest{store: s, where: where, start: s.end}, nil
+	ingestion := &ingest{store: s, where: where, start: s.end}
+	if s.cipher == nil {
+		return ingestion, nil
+	}
+	start, err := s.cipher.newStart()
+	if err != nil {
+		return nil, err
+	}
+	ingestion.cipherStart = start
+	ingestion.encryption = s.cipher.streamAt(start, 0)
+	return ingestion, nil
 }
 
 func (g *ingest) push(chunk []byte) error {
@@ -434,7 +457,27 @@ func (g *ingest) push(chunk []byte) error {
 	if failure := g.parser.push(chunk); failure != nil {
 		return g.headerError(failure)
 	}
-	return g.store.writeSpool(chunk, g.start+g.length-int64(len(chunk)))
+	position := g.start + g.length - int64(len(chunk))
+	if g.encryption == nil {
+		return g.store.writeSpool(chunk, position)
+	}
+	return g.writeEncrypted(chunk, position)
+}
+
+func (g *ingest) writeEncrypted(chunk []byte, position int64) error {
+	if g.store.sealedBlock == nil {
+		g.store.sealedBlock = make([]byte, imageBlockSize)
+	}
+	for len(chunk) > 0 {
+		block := g.store.sealedBlock[:min(len(chunk), imageBlockSize)]
+		g.encryption.XORKeyStream(block, chunk[:len(block)])
+		if err := g.store.writeSpool(block, position); err != nil {
+			return err
+		}
+		position += int64(len(block))
+		chunk = chunk[len(block):]
+	}
+	return nil
 }
 
 func (g *ingest) finish() (int, error) {
@@ -444,7 +487,7 @@ func (g *ingest) finish() (int, error) {
 	}
 	var digest [sha256.Size]byte
 	g.store.hasher.Sum(digest[:0])
-	return g.store.register(digest, g.start, g.length, info)
+	return g.store.register(digest, g.start, g.length, info, g.cipherStart)
 }
 
 func (g *ingest) headerError(failure *imageHeaderError) error {
