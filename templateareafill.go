@@ -109,6 +109,7 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 		}
 	}
 	fill.lookup = newKeyLookup(fill.columnKeys, plan.kind == areaFromTable)
+	fill.tags = &cellTags{cStart: "<c", cEnd: "</c>", fStart: "<f", fEnd: "</f>"}
 	if tag.childPrefix != "" {
 		fill.tags = newCellTags(tag.childPrefix)
 		fill.bodies = make([]string, len(plan.cells))
@@ -236,16 +237,32 @@ func (f *areaFill) buildRow(index int, cells []gridCell) ([]byte, error) {
 	return buffer, nil
 }
 
+func appendTemplateFormula(dst []byte, tags *cellTags, column, row []byte, template *templateRowCell, formula []byte) []byte {
+	dst = append(dst, tags.cStart...)
+	dst = append(dst, ` r="`...)
+	dst = append(dst, column...)
+	dst = append(dst, row...)
+	dst = append(dst, `" s="`...)
+	dst = strconv.AppendInt(dst, int64(template.style), 10)
+	dst = append(dst, `">`...)
+	dst = append(dst, tags.fStart...)
+	if template.arrayCell {
+		dst = append(dst, ` t="array" ref="`...)
+		dst = append(dst, column...)
+		dst = append(dst, row...)
+		dst = append(dst, '"')
+	}
+	dst = append(dst, '>')
+	dst = appendEscapedXML(dst, string(formula))
+	dst = append(dst, tags.fEnd...)
+	return append(dst, tags.cEnd...)
+}
+
 func (f *areaFill) appendPrefixedTemplateCell(buffer []byte, template *templateRowCell, position, index int) []byte {
-	var cell gridCell
 	switch template.kind {
 	case cellFormula:
 		f.shifted = appendShifted(f.shifted[:0], f.formulas[position], index, 0)
-		cell = gridCell{kind: kindEmpty, formula: string(f.shifted)}
-		if template.arrayCell {
-			cell.array = &arrayFormula{rangeText: string(f.columnNames[position]) + string(f.rowText)}
-		}
-		return appendPrefixedCellXML(buffer, f.tags, f.columnNames[position], f.rowText, template.style, &cell, &f.numbers, template.column-1)
+		return appendTemplateFormula(buffer, f.tags, f.columnNames[position], f.rowText, template, f.shifted)
 	case cellConstant:
 		buffer = append(buffer, f.tags.cStart...)
 		buffer = append(buffer, ` r="`...)
@@ -276,11 +293,7 @@ func (f *areaFill) appendTemplateCell(buffer []byte, template *templateRowCell, 
 	switch template.kind {
 	case cellFormula:
 		f.shifted = appendShifted(f.shifted[:0], f.formulas[position], index, 0)
-		cell := gridCell{kind: kindEmpty, formula: string(f.shifted)}
-		if template.arrayCell {
-			cell.array = &arrayFormula{rangeText: string(f.columnNames[position]) + string(f.rowText)}
-		}
-		return appendCellXML(buffer, f.columnNames[position], f.rowText, template.style, &cell, &f.numbers, template.column-1)
+		return appendTemplateFormula(buffer, f.tags, f.columnNames[position], f.rowText, template, f.shifted)
 	case cellConstant:
 		buffer = append(buffer, `<c r="`...)
 		buffer = append(buffer, f.columnNames[position]...)

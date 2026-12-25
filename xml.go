@@ -1,8 +1,10 @@
 package xlsx
 
 import (
+	"bytes"
 	"math"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -61,6 +63,53 @@ func isXMLRune(r rune, size int) bool {
 
 func escapeXML(text string) string {
 	return string(appendEscapedXML(nil, text))
+}
+
+const escapedUnderscore = "_x005F_"
+
+func appendExcelText(dst []byte, text string) []byte {
+	start := len(dst)
+	dst = appendEscapedXML(dst, text)
+	for index := start; ; {
+		found := bytes.IndexByte(dst[index:], '_')
+		if found < 0 {
+			return dst
+		}
+		index += found + 1
+		if index < len(dst) && dst[index] == 'x' {
+			return appendEscapedForms(dst, start)
+		}
+	}
+}
+
+func appendEscapedForms(dst []byte, start int) []byte {
+	end, last := len(dst), start
+	for index := start; index < end; index++ {
+		if dst[index] != '_' {
+			continue
+		}
+		if _, form := escapedUnit(dst[:end], index); form {
+			dst = append(dst, dst[last:index]...)
+			dst = append(dst, escapedUnderscore...)
+			last = index + 1
+		}
+	}
+	if len(dst) == end {
+		return dst
+	}
+	dst = append(dst, dst[last:end]...)
+	return dst[:start+copy(dst[start:], dst[end:])]
+}
+
+func escapeExcelText(text string) string {
+	return string(appendExcelText(nil, text))
+}
+
+func escapeForms(text string) string {
+	if !strings.Contains(text, "_x") {
+		return text
+	}
+	return string(appendEscapedForms([]byte(text), 0))
 }
 
 func appendColumnName(dst []byte, columnIndex int) []byte {

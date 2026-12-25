@@ -814,7 +814,7 @@ func (w *workbook) appendDataValidations(sheet *openSheet) {
 		sheet.pending = appendColumnName(sheet.pending, index)
 		sheet.pending = strconv.AppendInt(sheet.pending, int64(rangeEnd), 10)
 		sheet.pending = append(sheet.pending, `"><formula1>`...)
-		sheet.pending = appendEscapedXML(sheet.pending, list.formula)
+		sheet.pending = appendExcelText(sheet.pending, list.formula)
 		sheet.pending = append(sheet.pending, `</formula1></dataValidation>`...)
 		w.flushWhenFull(sheet)
 	}
@@ -1018,7 +1018,7 @@ func appendCellXML(xml []byte, column, row []byte, styleIndex int, cell *gridCel
 		return appendBooleanValue(xml, cell.flag)
 	}
 	xml = append(xml, `" t="inlineStr"><is><t xml:space="preserve">`...)
-	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
+	xml = appendExcelText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
 	return append(xml, "</t></is></c>"...)
 }
 
@@ -1075,7 +1075,7 @@ func appendPrefixedCellXML(xml []byte, tags *cellTags, column, row []byte, style
 	xml = append(xml, tags.isStart...)
 	xml = append(xml, tags.tStart...)
 	xml = append(xml, ` xml:space="preserve">`...)
-	xml = appendEscapedXML(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
+	xml = appendExcelText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
 	xml = append(xml, tags.tEnd...)
 	xml = append(xml, tags.isEnd...)
 	return append(xml, tags.cEnd...)
@@ -1101,7 +1101,7 @@ func appendPrefixedFormulaCell(xml []byte, tags *cellTags, cell *gridCell) []byt
 	} else {
 		xml = append(xml, '>')
 	}
-	xml = appendEscapedXML(xml, cell.formula)
+	xml = appendExcelText(xml, cell.formula)
 	xml = append(xml, tags.fEnd...)
 	switch {
 	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
@@ -1120,7 +1120,7 @@ func appendPrefixedFormulaCell(xml []byte, tags *cellTags, cell *gridCell) []byt
 	case cell.kind == kindText:
 		xml = append(xml, tags.vStart...)
 		xml = append(xml, '>')
-		xml = appendEscapedXML(xml, truncateUTF16(cell.text, maxCellTextLength))
+		xml = appendExcelText(xml, truncateUTF16(cell.text, maxCellTextLength))
 		xml = append(xml, tags.vEnd...)
 	}
 	return append(xml, tags.cEnd...)
@@ -1154,7 +1154,7 @@ func appendFormulaCell(xml []byte, cell *gridCell) []byte {
 	} else {
 		xml = append(xml, "<f>"...)
 	}
-	xml = appendEscapedXML(xml, cell.formula)
+	xml = appendExcelText(xml, cell.formula)
 	xml = append(xml, "</f>"...)
 	switch {
 	case cell.kind == kindNumber && !math.IsNaN(cell.number) && !math.IsInf(cell.number, 0):
@@ -1169,7 +1169,7 @@ func appendFormulaCell(xml []byte, cell *gridCell) []byte {
 		}
 	case cell.kind == kindText:
 		xml = append(xml, "<v>"...)
-		xml = appendEscapedXML(xml, truncateUTF16(cell.text, maxCellTextLength))
+		xml = appendExcelText(xml, truncateUTF16(cell.text, maxCellTextLength))
 		xml = append(xml, "</v>"...)
 	}
 	return append(xml, "</c>"...)
@@ -1411,7 +1411,7 @@ func filterDefinedNames(tabs []*sheetRecord) string {
 		}
 		sheetName := "'" + strings.ReplaceAll(tab.name, "'", "''") + "'"
 		names.WriteString(`<definedName name="_xlnm._FilterDatabase" localSheetId="` + strconv.Itoa(index) + `" hidden="1">` +
-			escapeXML(sheetName) + "!" + tab.filterRange + "</definedName>")
+			escapeExcelText(sheetName) + "!" + tab.filterRange + "</definedName>")
 	}
 	if names.Len() == 0 {
 		return ""
@@ -1464,7 +1464,7 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 		if tab.state != SheetVisible {
 			stateAttribute = ` state="` + string(tab.state) + `"`
 		}
-		sheetElements.WriteString(`<sheet name="` + escapeXML(tab.name) + `" sheetId="` + id + `"` + stateAttribute + ` r:id="rId` + id + `"/>`)
+		sheetElements.WriteString(`<sheet name="` + escapeExcelText(tab.name) + `" sheetId="` + id + `"` + stateAttribute + ` r:id="rId` + id + `"/>`)
 		relationships.WriteString(`<Relationship Id="rId` + id + `" Type="` + relationshipNamespace + `/worksheet" Target="` + target + `"/>`)
 	}
 	return []workbookPart{

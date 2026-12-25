@@ -127,6 +127,7 @@ type worksheetScan struct {
 	cellType     string
 	value        string
 	inlineText   []byte
+	shownText    []byte
 	formula      string
 	formulaType  string
 	formulaRef   string
@@ -489,6 +490,7 @@ func (s *worksheetScan) openCell(attributes *xmlAttributes) error {
 	s.cellType = string(kind)
 	s.value = ""
 	s.inlineText = s.inlineText[:0]
+	s.shownText = s.shownText[:0]
 	s.hasFormula = false
 	s.valueSeen = false
 	s.formula = ""
@@ -544,6 +546,7 @@ func (s *worksheetScan) endText(target int) {
 		s.value = text
 	case targetInline:
 		s.inlineText = append(s.inlineText, text...)
+		s.shownText = append(s.shownText, decodeEscapes(text)...)
 	default:
 		s.formula = text
 	}
@@ -616,8 +619,11 @@ func (s *worksheetScan) closeCell() error {
 	if s.current < 0 {
 		return nil
 	}
-	data := &s.result.areas[s.current]
 	inlineText := string(s.inlineText)
+	if shownText := string(s.shownText); decodeEscapes(inlineText) != shownText {
+		inlineText = escapeForms(shownText)
+	}
+	data := &s.result.areas[s.current]
 	data.chars += utf16Length(text) + utf16Length(s.value) + utf16Length(inlineText) + utf16Length(marker)
 	if data.chars > maxTemplateRowChars {
 		return readError(CodeLimit, fmt.Sprintf("The area row has more than %d characters of formulas, constants and keys", maxTemplateRowChars))
@@ -661,11 +667,12 @@ func (s *worksheetScan) markerOf() string {
 		return s.options.placeholders[int(number)]
 	}
 	text := s.value
-	if kind == "inlineStr" {
-		if len(s.inlineText) > maxMarkerBytes {
-			return ""
-		}
-		text = string(s.inlineText)
+	if kind == "str" {
+		text = decodeEscapes(text)
+	} else if len(s.shownText) > maxMarkerBytes {
+		return ""
+	} else {
+		text = string(s.shownText)
 	}
 	key, _ := matchPlaceholder(text)
 	return key

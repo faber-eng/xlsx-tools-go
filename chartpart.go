@@ -78,7 +78,7 @@ func appendChartTitle(dst []byte, text string, size int) []byte {
 func appendSeriesName(dst []byte, series *resolvedSeries, data chartDataSheet) []byte {
 	if series.name != "" {
 		dst = append(dst, "<c:tx><c:v>"...)
-		dst = appendEscapedXML(dst, series.name)
+		dst = appendExcelText(dst, series.name)
 		return append(dst, "</c:v></c:tx>"...)
 	}
 	if series.values.wholeColumn && data.headerRows > 0 {
@@ -98,7 +98,7 @@ func appendFill(dst []byte, color string) []byte {
 
 func appendNumberFormat(dst []byte, format string) []byte {
 	dst = append(dst, `<c:numFmt formatCode="`...)
-	dst = appendEscapedXML(dst, format)
+	dst = appendExcelText(dst, format)
 	return append(dst, `" sourceLinked="0"/>`...)
 }
 

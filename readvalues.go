@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -124,6 +125,13 @@ func appendDecodedEscapes(destination, text []byte) []byte {
 		destination = utf8.AppendRune(destination, rune(unit))
 	}
 	return destination
+}
+
+func decodeEscapes(text string) string {
+	if !strings.Contains(text, "_x") {
+		return text
+	}
+	return string(appendDecodedEscapes(nil, []byte(text)))
 }
 
 func validUTF8String(text []byte) string {

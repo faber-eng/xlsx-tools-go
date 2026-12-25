@@ -2,6 +2,7 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Text of the form `_xHHHH_`](memory/2026-12-25-escaped-text.md) - Excel reads it as one character. The writer escapes it only where Excel decodes. The reader decodes each run alone and sheet names.
 - [Cost of small files](memory/2026-12-26-cost-of-small-files.md) — The owner accepted 10 to 11% more processor time for small new files in v0.21.0. The 4% limit against v0.19.1 stays for everything else. Fewer file calls do not help.
 - [The .ods reader](memory/2026-12-25-ods-reader.md) - Values from the attributes, repeats as numbers, a temporary file for late sheets. Plain spaces stay, because LibreOffice writes them.
 - [Limits for names and namespaces in strict XML](memory/2026-12-25-strict-xml-limits.md) - 1,024 characters for an element name, 1,048,576 for the declarations in scope. A memory test with one text in each block.
