@@ -486,15 +486,17 @@ func TestAHeaderAndObjectsTakeRichTextAndTheReaderGivesThePlainText(t *testing.T
 	}
 }
 
-func TestTheCSVWriterAndARuleRefuseRichText(t *testing.T) {
-	writer, err := NewCSVWriter(&bytes.Buffer{}, CSVWriterOptions{})
-	mustWrite(t, err)
-	err = writer.WriteRow([]Value{Text("a"), RichText(Run("b"))})
-	var failure *ConvertError
-	if !errors.As(err, &failure) || failure.Code != ConvertBadValue || !strings.Contains(failure.Message, "Row 1") {
-		t.Errorf("CSV: %v", err)
+func TestTheCSVWriterRefusesFormulasAndRichTextAndARuleRefusesRichText(t *testing.T) {
+	for _, value := range []Value{RichText(Run("b")), Formula("A1").Value()} {
+		writer, err := NewCSVWriter(&bytes.Buffer{}, CSVWriterOptions{})
+		mustWrite(t, err)
+		err = writer.WriteRow([]Value{Text("a"), value})
+		var failure *ConvertError
+		if !errors.As(err, &failure) || failure.Code != ConvertBadValue || !strings.Contains(failure.Message, "Row 1") {
+			t.Errorf("CSV: %v", err)
+		}
 	}
-	_, err = NewWriter(&bytes.Buffer{}, Options{ConditionalFormats: []ConditionalFormat{
+	_, err := NewWriter(&bytes.Buffer{}, Options{ConditionalFormats: []ConditionalFormat{
 		CellValueFormat("A1:A2", OperatorEqual, RichText(Run("a"))).WithStyle(ConditionalStyle{Color: "#ff0000"}),
 	}})
 	if err == nil || !strings.Contains(err.Error(), "value must be a number, a text, a boolean, a Date or { formula }") {
