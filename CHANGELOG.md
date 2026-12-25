@@ -15,6 +15,7 @@
 ### Fixed
 
 - A `DateTime` cell of a SpreadsheetML file with a date before 1900 now stays text, as in the npm package. 1899-12-30 and 1899-12-31 hold a time only.
+- **`CSVWriter` lost formula values.** It wrote a formula value as an empty field with no error. Now `WriteRow` and `WriteRows` give a `*ConvertError` with `ConvertBadValue`, as the npm package does. An export with such a value stops now. To write the result, give the field `Result` of the formula.
 
 ## 0.20.3 (2026-12-25)
 
