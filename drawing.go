@@ -1,13 +1,7 @@
 package xlsx
 
 import (
-	"crypto/cipher"
-	"errors"
-	"fmt"
-	"io"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 )
 
@@ -17,7 +11,6 @@ const (
 	pointsPerPixel       = 0.75
 	defaultColumnPixels  = 64
 	twipsPerPixel        = 15
-	drawingBufferLength  = 64 * 1024
 	lastAnchorColumn     = 16383
 	lastAnchorRow        = 1048575
 	drawingContentType   = "application/vnd.openxmlformats-officedocument.drawing+xml"
@@ -221,22 +214,10 @@ type drawingRelationship struct {
 }
 
 type drawingSheet struct {
-	workDirectory func() (string, error)
-	assertActive  func() error
-	name          string
+	textSpool
 	shapeCount    int
 	relationships []drawingRelationship
 	imageIDs      map[int]int
-	pending       []byte
-	file          *os.File
-	path          string
-	cipher        *spoolCipher
-	cipherStart   spoolStart
-	encryption    cipher.Stream
-}
-
-func newDrawingSheet(workDirectory func() (string, error), assertActive func() error, name string) *drawingSheet {
-	return &drawingSheet{workDirectory: workDirectory, assertActive: assertActive, name: name, imageIDs: make(map[int]int)}
 }
 
 func (d *drawingSheet) nextShapeID() int {
@@ -259,125 +240,17 @@ func (d *drawingSheet) chartRelationshipID(chart int) int {
 	return len(d.relationships)
 }
 
-func (d *drawingSheet) flushWhenFull() error {
-	if len(d.pending) >= drawingBufferLength {
-		return d.flush()
+func sheetRelationshipsXML(drawingNumber, commentsNumber int) string {
+	items := ""
+	if drawingNumber != 0 {
+		items = `<Relationship Id="rId1" Type="` + relationshipNamespace + `/drawing" Target="../drawings/drawing` + strconv.Itoa(drawingNumber) + `.xml"/>`
 	}
-	return nil
-}
-
-func (d *drawingSheet) flush() error {
-	if len(d.pending) == 0 {
-		return nil
+	if commentsNumber != 0 {
+		number := strconv.Itoa(commentsNumber)
+		items += `<Relationship Id="rId2" Type="` + relationshipNamespace + `/vmlDrawing" Target="../drawings/vmlDrawing` + number + `.vml"/>` +
+			`<Relationship Id="rId3" Type="` + relationshipNamespace + `/comments" Target="../comments` + number + `.xml"/>`
 	}
-	if d.file == nil {
-		directory, err := d.workDirectory()
-		if err != nil {
-			return err
-		}
-		path := filepath.Join(directory, d.name)
-		file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-		if err != nil {
-			return fmt.Errorf("xlsx: cannot open the temporary file of the anchors: %w", err)
-		}
-		d.file = file
-		d.path = path
-		if err := d.startEncryption(); err != nil {
-			return err
-		}
-	}
-	if err := d.assertActive(); err != nil {
-		return err
-	}
-	if d.encryption != nil {
-		d.encryption.XORKeyStream(d.pending, d.pending)
-	}
-	if _, err := d.file.Write(d.pending); err != nil {
-		return err
-	}
-	d.pending = d.pending[:0]
-	return nil
-}
-
-func (d *drawingSheet) startEncryption() error {
-	if d.cipher == nil {
-		return nil
-	}
-	start, err := d.cipher.newStart()
-	if err != nil {
-		return err
-	}
-	d.cipherStart = start
-	d.encryption = d.cipher.streamAt(start, 0)
-	return nil
-}
-
-func (d *drawingSheet) writeTo(output io.Writer) error {
-	if d.file == nil {
-		if _, err := io.WriteString(output, drawingHeader); err != nil {
-			return err
-		}
-		if _, err := output.Write(d.pending); err != nil {
-			return err
-		}
-		_, err := io.WriteString(output, drawingFooter)
-		return err
-	}
-	if err := d.flush(); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(output, drawingHeader); err != nil {
-		return err
-	}
-	block := make([]byte, drawingBufferLength)
-	var decryption cipher.Stream
-	if d.cipher != nil {
-		decryption = d.cipher.streamAt(d.cipherStart, 0)
-	}
-	var position int64
-	for {
-		read, err := d.file.ReadAt(block, position)
-		if read > 0 {
-			if decryption != nil {
-				decryption.XORKeyStream(block[:read], block[:read])
-			}
-			if _, writeErr := output.Write(block[:read]); writeErr != nil {
-				return writeErr
-			}
-			position += int64(read)
-		}
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return err
-		}
-	}
-	_, err := io.WriteString(output, drawingFooter)
-	return err
-}
-
-func (d *drawingSheet) close() error {
-	var closeErr, removeErr error
-	if d.file != nil {
-		closeErr = d.file.Close()
-		d.file = nil
-	}
-	if d.path != "" {
-		removeErr = os.Remove(d.path)
-		if errors.Is(removeErr, os.ErrNotExist) {
-			removeErr = nil
-		}
-		d.path = ""
-	}
-	d.pending = nil
-	return errors.Join(closeErr, removeErr)
-}
-
-func sheetRelationshipsXML(drawingNumber int) string {
-	return relationshipsOpening +
-		`<Relationship Id="rId1" Type="` + relationshipNamespace + `/drawing" Target="../drawings/drawing` + strconv.Itoa(drawingNumber) + `.xml"/>` +
-		`</Relationships>`
+	return relationshipsOpening + items + `</Relationships>`
 }
 
 func (d *drawingSheet) relationshipsXML(mediaName func(media int) string) string {

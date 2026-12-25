@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strconv"
@@ -38,6 +39,9 @@ type cssCache struct {
 	styles      map[cssKey]Style
 	readsLocked bool
 	rich        *htmlRichText
+
+	logger              func(string)
+	commentSizeReported bool
 }
 
 func newCSSCache() *cssCache {
@@ -46,10 +50,19 @@ func newCSSCache() *cssCache {
 
 func newWriterCSSCache(options Options) *cssCache {
 	cache := newCSSCache()
+	cache.logger = options.Logger
 	if options.RichText {
 		cache.rich = newHTMLRichText(options.Logger)
 	}
 	return cache
+}
+
+func (c *cssCache) reportCommentSize() {
+	if c.commentSizeReported || c.logger == nil {
+		return
+	}
+	c.commentSizeReported = true
+	c.logger(fmt.Sprintf("A comment size must be from %d to %d pixels. The writer uses the default size.", minCommentSide, maxCommentSide))
 }
 
 func (c *cssCache) parse(styleAttribute, classAttribute string) Style {

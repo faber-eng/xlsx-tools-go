@@ -7,3 +7,4 @@ testdata/csvwriter/** -text
 testdata/write-password/** -text
 testdata/sheet-rules/** -text
 testdata/rich-text/** -text
+testdata/comments/** -text

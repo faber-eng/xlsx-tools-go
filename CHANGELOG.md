@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 (2026-12-25)
+
+### Added
+
+- **Comments.** `Comment`, `RichComment` and, for HTML, `data-comment` put a note of Excel on a cell, with an author, a box size and a visible setting. See "Comments" in the README.
+- The value kind `ValueComment`.
+
 ## 0.25.0 (2026-12-27)
 
 ### Added

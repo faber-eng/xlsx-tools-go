@@ -45,5 +45,6 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [No comments in the Go code](memory/2026-12-06-no-comments-in-go.md) — The README documents the API. Reasons go into this folder.
 - [Template: pin to npm 0.28.3](memory/2026-12-20-template-npm-0-28-3.md) — one budget of shared formula text for all sheets. New conformance cases.
 - [Rich text](memory/2026-12-25-rich-text.md) — Runs travel in the `Value`, so a cell does not grow. HTML needs `Options.RichText`. Same bytes as npm.
+- [Comments](memory/2026-12-25-comments.md) — The text goes to a spool at once. The box waits for the row heights. Same bytes as npm.
 
 The decisions of the npm package also apply. See [its MEMORY.md](https://github.com/faber-eng/xlsx-tools/blob/main/MEMORY.md). Examples: HTML first, and the header declares the cell types.
