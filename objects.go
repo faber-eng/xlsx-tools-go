@@ -42,12 +42,15 @@ func (f FormulaValue) WithArray(rangeText string) FormulaValue {
 
 func (f FormulaValue) Value() Value {
 	f.Result = flatResult(f.Result)
-	return Value{kind: ValueFormula, formula: &f}
+	return Value{kind: ValueFormula, detail: &valueDetail{formula: f}}
 }
 
 func flatResult(result Value) Value {
-	if result.kind == ValueFormula {
-		return result.formula.Result
+	switch {
+	case result.kind == ValueFormula:
+		return result.detail.formula.Result
+	case result.kind == ValueRichText && result.detail.rich.err == nil:
+		return Text(result.text)
 	}
 	return result
 }

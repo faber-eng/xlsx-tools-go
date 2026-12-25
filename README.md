@@ -104,6 +104,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Streaming with flat memory | Yes | Yes | 1,000,000 rows at 1 CPU: write 4.1 s, read 3.9 s, peak memory 20 MB and 15 MB (Go 1.27). The tests check that the heap stays flat. | [Performance](#performance) |
 | Cell types | Numbers, dates, true/false: declare them in the header, or give typed values | `ValueText`, `ValueNumber`, `ValueDate`, `ValueBoolean`, `ValueEmpty` | Values are text by default. Dates before 1900-03-01 stay text. | [Numbers and dates](#numbers-and-dates) |
 | Styles from CSS | Yes | No | Background, color, font size and weight, alignment, borders, wrap, underline. 65,490 different styles in each file. | [Styles](#styles) |
+| Rich text | `RichText`, or HTML with `Options.RichText` | The plain text | Bold, italic, underline, strikethrough, color, size, superscript and subscript. 1,024 runs in a cell. | [Rich text](#rich-text) |
 | Merged cells | Yes, from `colspan` and `rowspan` | No | 1,048,576 in each sheet. A `rowspan` continues across batches. | [Merged cells](#merged-cells) |
 | Formulas | Yes, also array formulas | Yes, with `Formulas: true` (`.xlsx`, SpreadsheetML) | 8,192 characters. The library does not calculate formulas. | [Read formulas](#read-formulas) |
 | Links | Yes (`HYPERLINK` formula) | The cell text | `http`, `https`, `mailto`, `ftp`, `file`, `#Sheet!A1`. 255 characters. | [Formulas, links and dropdown lists](#formulas-links-and-dropdown-lists) |
@@ -502,6 +503,50 @@ Classes: `text-left`, `text-center`, `text-right`, `bold`, `font-bold`, `font-no
 The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and no fill. Excel shows its gridlines. Set `BackgroundColor` or the CSS `background-color` to fill a cell. The values `none` and `transparent` also give no fill.
 
 `Style.Underline` is `UnderlineOn` or `UnderlineOff`. In CSS, `text-decoration: underline` and `text-decoration: none` set it.
+
+### Rich text
+
+A cell can have parts of a text with their own format. Use `RichText` with a list of runs. `Run` makes one run.
+
+```go
+note := xlsx.RichText(xlsx.Run("Pay before "), xlsx.Run("Friday").Bold().Color("#c00000"))
+if err := writer.WriteRows([]xlsx.Row{{Cells: []xlsx.Cell{{Value: note}}}}); err != nil {
+	return err
+}
+```
+
+You can use `RichText` in `WriteRows`, `WriteValues`, `WriteObjects`, `WriteHeaderRows` and the area rows of a template. The option `RichText` is not necessary for it. `RichText` copies the runs, so you can change your slice after the call. A wrong run causes an error in the call that writes the value.
+
+| Method of `TextRun` | What it does |
+|---|---|
+| `Bold`, `Italic`, `Underline`, `Strike` | Adds the format. |
+| `WithoutBold`, `WithoutItalic`, `WithoutUnderline`, `WithoutStrike` | Removes the format of the cell style. |
+| `Color(hex)` | A hex color such as `#c00000`. |
+| `FontSize(points)` | 1 to 409 points. |
+| `Superscript`, `Subscript` | Moves the text up or down. |
+
+For HTML, set `Options.RichText` or `TemplateWriterOptions.RichText`. It is `false` by default, and then the tags change nothing. `Convert` takes `Options.RichText`. The conversions take it in the field `Writer`.
+
+| HTML tag | Format |
+|---|---|
+| `<b>`, `<strong>` | Bold |
+| `<i>`, `<em>` | Italic |
+| `<u>`, `<ins>` | Underline |
+| `<s>`, `<strike>`, `<del>` | Strikethrough |
+| `<sub>`, `<sup>` | Subscript, superscript |
+| `<span>` | No format of its own. Use it with `style`. |
+
+Each of these tags takes a `style` with `color`, `font-weight`, `font-style`, `text-decoration` and `font-size`. The colors are the colors of [Styles](#styles). `text-decoration: none` removes the underline and the strikethrough of an outer tag.
+
+Know these points:
+
+- **The cell style applies to each part.** A setting of a run has priority over it. In a template, the font of the marked cell applies.
+- **Numbers and dates have no parts.** A cell type or `DetectNumbers` can make the cell a number, a boolean or a date. The format of the parts is then lost. A cell with a formula, a link, `data-value` or `data-type` has no parts.
+- **Limits.** A cell has 1,024 runs at most. More runs from `RichText` cause an error. In HTML, the rest of the text then has the format of the cell. A cell keeps 32,767 characters in total.
+- **HTML open tags.** A cell can have 256 open format tags. The writer ignores the next ones.
+- **Characters.** A run border that cuts a UTF-8 character moves to the end of the character. A surrogate pair is not one character in a Go text, so do not put its halves in two runs.
+- **`AsText` gives the plain text** of such a value. The reader gives the plain text of the cell.
+- **Not supported:** a font name, a line height, lists and links in a part of a text. A `{{key}}` cell of a template outside the area takes no rich text: the error has the code `UNSUPPORTED_FEATURE`. The CSV writer and the conditional formats refuse rich text.
 
 ### Merged cells
 
@@ -1783,6 +1828,7 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `ExpectedRows` | `0` | The number of data rows that you expect. If this number is more than the sheet limit, `NewWriter` fails before it writes data. |
 | `MaxRows` | `1048576` | The maximum number of rows in each sheet. Use a smaller value to test the limit. |
 | `MaxHTMLCells` | `500000000` | The most cells that the writer makes from HTML, on all sheets. 0 means the default and `math.MaxInt64` means no limit. See [HTML cell limit](#html-cell-limit). |
+| `RichText` | `false` | `true`: HTML format tags make [rich text](#rich-text) in a cell. |
 | `DetectNumbers` | `false` | Converts plain number text such as `1234.5` in body cells to numbers. Text with a leading zero (`007`) or more than 11 digits stays text. |
 | `SheetState` | `SheetVisible` | The state of the first sheet: `SheetVisible`, `SheetHidden` or `SheetVeryHidden`. See [Hidden sheets](#hidden-sheets). The conversions refuse it. |
 | `Location` | `time.Local` | The time zone for a `time.Time` value. Use `time.UTC` to keep UTC times. Date text with `Z` or an offset does not use it. |
@@ -1956,6 +2002,7 @@ Each function returns a `*Template` and an error. `OpenTemplate` reads and check
 | `MaxRows` | 1,048,576 | The most rows in a sheet. A higher number becomes 1,048,576. A negative number is an error. |
 | `MaxHTMLCells` | 500,000,000 | The most cells that `WriteChunk` and `WriteHTML` make from HTML, in all areas. 0 means the default. See [HTML cell limit](#html-cell-limit). |
 | `Async` | `false` | `true` compresses the sheet in a second goroutine. The file is the same. See [CPU time with 2 CPUs](#cpu-time-with-2-cpus). |
+| `RichText` | `false` | `true`: HTML format tags make [rich text](#rich-text) in a cell. |
 | `DetectNumbers` | `false` | A text cell that looks like a number becomes a number, as in `Options.DetectNumbers`. |
 | `Location` | `time.UTC` | The time zone of a `time.Time` value. |
 | `Logger` | none | A function that receives progress messages. |
@@ -2024,6 +2071,7 @@ The writer and the reader use one `Value` type. Use `Kind()`, `AsText`, `AsNumbe
 | `Bool(bool)` | `ValueBoolean` | `AsBool` | TRUE or FALSE. |
 | `Date(time.Time)` | `ValueDate` | `AsTime` | A date. Excel shows it with the number format of the cell or the column. |
 | `Empty()` | `ValueEmpty` | `Kind()` | An empty cell. The zero `Value` is also empty. |
+| `RichText(runs...)` with `Run(text)` | `ValueRichText` | `AsText` | Text with formats in its parts. See [Rich text](#rich-text). |
 | `Formula(text)` with `WithResult`, `WithArray` | `ValueFormula` | `AsFormula` | A live formula. See [Read formulas](#read-formulas). |
 | `Link(url)` with `WithText`, `Image(source)` | | | A link or a picture, in `WriteObjects`. |
 
@@ -2181,6 +2229,8 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Reader limits for a template | `WithMaxCells`, `WithMaxTextBytes` and `WithMaxTextChars` do nothing. | The options do not exist. |
 | Media parts of the file | Deflate level 1. | Not applicable. |
 | Width sample | 35 MB at most. | 25 MB at most. |
+| Rich text | `RichText` takes `Run` values with methods. A wrong run causes an error in the call that writes the value. | `richText` takes objects and throws at once. |
+| A rich text value in a conditional format | The error tells the types that a value can have. | The error tells that the rule has no setting `text`. |
 | Sheet protection | `*SheetProtection` with `Allow` and `Deny` fields. An empty `Password` means no password. `WithoutProtection` turns it off. | `true` or `{ password, allow }`. An empty password is an error. `protection: false` turns it off. |
 | `Convert` | Takes `Protection` and `ConditionalFormats`. | The `convert` functions do not have these options. |
 | Conditional formats | Constructors such as `CellValueFormat`. A color scale takes 2 or 3 points in order. | Objects with `type`. A color scale takes `min`, `mid` and `max`. |
@@ -2268,6 +2318,9 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Text value in a conditional format | 255 characters (also the limit of Excel) | fixed | Error |
 | Formulas and texts of the conditional formats of a sheet | 1,048,576 characters | fixed | Error |
 | Number format | 255 characters | fixed | Error |
+| Runs in a rich text cell | 1,024 | fixed | `RichText` causes an error. In HTML, the rest of the text has the format of the cell. |
+| Open format tags in an HTML rich text cell | 256 | fixed | The writer ignores the next tags. |
+| Font size of a run | 1 to 409 points | fixed | `RichText` causes an error. In HTML, the writer ignores the size. |
 | Merged cells in a sheet | 1,048,576 | fixed | Error |
 | Formula | 8,192 characters | fixed | Error |
 | Link (the limit of `HYPERLINK` in Excel) | 255 characters | fixed | Error |
@@ -2806,7 +2859,8 @@ Other agents can read the same file. It is a Markdown file.
 - [x] Step 9, second part: save `.xlsx` files with a password
 - [x] Step 9, third part: sheet protection
 - [x] Step 9, fourth part: conditional formats
-- [ ] Step 9: comments and rich text
+- [x] Step 9, fifth part: rich text in a cell
+- [ ] Step 9: comments
 - [ ] Speed pass and API review
 - [ ] 1.0.0
 
@@ -2825,13 +2879,13 @@ flowchart TB
     subgraph p3["Phase 3: sheet processing and generation"]
         direction LR
         s4["4. Done: .xls reader"] --> s4b["4b. Done: HTML and XML<br/>files named .xls"] --> s5["5. Done: images"] --> s6["6. Done: charts"] --> s6b["6b. Done: read formulas"] --> s6c["6c. Done: column width,<br/>input encodings"] --> s7["7. Done: fill templates"]
-        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9["9. Comments,<br/>rich text"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
+        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9r["9. Done: rich text"] --> s9["9. Comments"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
     end
     p1 --> p2 --> p3
 
     classDef finished fill:#257de0,stroke:#257de0,color:#ffffff
     classDef planned fill:#ffffff,stroke:#a8a8a8,color:#191919
-    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b finished
+    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r finished
     class s9,sp,s10 planned
     style p1 fill:#f6f6f6,stroke:#c2c2c2
     style p2 fill:#f6f6f6,stroke:#c2c2c2

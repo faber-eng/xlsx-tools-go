@@ -122,7 +122,7 @@ func (w *CSVWriter) addRow(values []Value) error {
 		return convertError(ConvertTooManyFields, w.rows+1, "Row %d has more than %d fields. Excel cannot show more columns.", w.rows+1, maxCSVWriterFields)
 	}
 	for index := range values {
-		if values[index].kind == ValueFormula {
+		if values[index].kind >= ValueFormula {
 			return convertError(ConvertBadValue, w.rows+1, "Row %d: A value must be a text, a number, a boolean, a date or empty", w.rows+1)
 		}
 	}
