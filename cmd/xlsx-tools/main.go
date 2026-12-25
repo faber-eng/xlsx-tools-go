@@ -23,10 +23,10 @@ const (
 	exitOK              = 0
 	exitConversionError = 1
 	exitUsageError      = 2
-	fallbackVersion     = "0.20.3"
+	fallbackVersion     = "0.21.0"
 )
 
-const help = `xlsx-tools: convert .xlsx files, .xls files, HTML tables, SpreadsheetML 2003 files and tab-separated text to and from CSV and JSON. Memory use stays flat.
+const help = `xlsx-tools: convert .xlsx files, .xls files, .ods files, HTML tables, SpreadsheetML 2003 files and tab-separated text to and from CSV and JSON. Memory use stays flat.
 
 Usage:
   xlsx-tools convert <input> <output> [options]
@@ -36,20 +36,20 @@ Usage:
 
 Commands:
   convert   Convert a file. The formats come from the file extensions:
-            .xlsx, .xls, .htm, .html, .xml, .csv, .tsv, .json, .ndjson and .jsonl.
+            .xlsx, .xls, .ods, .ots, .htm, .html, .xml, .csv, .tsv, .json, .ndjson and .jsonl.
             You can convert a workbook to CSV or JSON, CSV or JSON to .xlsx, and a workbook to .xlsx.
-            A workbook is an .xlsx file, an .xls file (Excel 97-2003, BIFF8, no password), an HTML table file,
-            a SpreadsheetML 2003 file (.xml) or a tab-separated text file with the name .xls.
+            A workbook is an .xlsx file, an .xls file (Excel 97-2003, BIFF8, no password), an OpenDocument spreadsheet
+            (.ods or .ots, no password), an HTML table file, a SpreadsheetML 2003 file (.xml) or a tab-separated text file with the name .xls.
             The tool finds the format from the first bytes, not from the name.
             For a .txt file with tabs, use --from xls.
-            The tool does not write .xls, HTML or XML files.
+            The tool does not write .xls, .ods, HTML or XML files. It does not read flat .fods files.
             A conversion from CSV to JSON is not supported. Convert to .xlsx first.
             Use - for standard input or standard output. Then --from or --to is required.
   sheets    Print one line for each sheet: index, name, state and type, separated by tabs.
 
 Options for all conversions:
-  --from <format>            xlsx, xls, html, xml, spreadsheetml, csv, tsv, json or ndjson. Overrides the extension of the input.
-                             The names xls, html, xml and spreadsheetml all mean a workbook file.
+  --from <format>            xlsx, xls, ods, html, xml, spreadsheetml, csv, tsv, json or ndjson. Overrides the extension of the input.
+                             The names xls, ods, html, xml and spreadsheetml all mean a workbook file.
   --to <format>              The same list. Overrides the extension of the output.
   --sheet <name|index>       The sheet to read from a workbook file. An HTML file has the sheets Table1, Table2 and so on. The default is the first worksheet.
                              For an .xlsx output from CSV or JSON, this is the name of the sheet.
@@ -136,17 +136,17 @@ var optionSpecs = map[string]optionSpec{
 	"version":                {short: "v"},
 }
 
-var formats = []string{"xlsx", "xls", "html", "xml", "spreadsheetml", "csv", "tsv", "json", "ndjson"}
+var formats = []string{"xlsx", "xls", "ods", "html", "xml", "spreadsheetml", "csv", "tsv", "json", "ndjson"}
 
 const workbookFormat = "workbook"
 
 var formatNames = map[string]string{
-	"xlsx": "xlsx", "xls": workbookFormat, "html": workbookFormat, "xml": workbookFormat, "spreadsheetml": workbookFormat,
+	"xlsx": "xlsx", "xls": workbookFormat, "ods": workbookFormat, "html": workbookFormat, "xml": workbookFormat, "spreadsheetml": workbookFormat,
 	"csv": "csv", "tsv": "tsv", "json": "json", "ndjson": "ndjson",
 }
 
 var extensionFormats = map[string]string{
-	".xlsx": "xlsx", ".xls": workbookFormat, ".htm": workbookFormat, ".html": workbookFormat, ".xml": workbookFormat,
+	".xlsx": "xlsx", ".xls": workbookFormat, ".ods": workbookFormat, ".ots": workbookFormat, ".fods": workbookFormat, ".htm": workbookFormat, ".html": workbookFormat, ".xml": workbookFormat,
 	".csv": "csv", ".tsv": "tsv", ".json": "json", ".ndjson": "ndjson", ".jsonl": "ndjson",
 }
 
@@ -747,6 +747,9 @@ func runConvert(arguments parsedArguments, env environment) error {
 		}
 		if target == "xls" {
 			return usagef("The tool does not write .xls files. Use .xlsx for the output.")
+		}
+		if target == "ods" || target == "ots" || target == "fods" {
+			return usagef("The tool does not write .ods files. Use .xlsx, CSV or JSON for the output.")
 		}
 		return usagef("The tool does not write HTML or XML files. Use .xlsx, CSV or JSON for the output.")
 	}

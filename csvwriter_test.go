@@ -455,3 +455,19 @@ func TestCSVWriterRoundTripWithCSVToXlsx(t *testing.T) {
 	expectValues(t, read[1], 1.0, `Ann, "A."`, 12.5, true, "line\nbreak")
 	expectValues(t, read[2][:4], 2.0, "Bob", -3.0, false)
 }
+
+func TestTheCSVWriterRefusesAFormulaValue(t *testing.T) {
+	var output bytes.Buffer
+	writer, err := NewCSVWriter(&output, CSVWriterOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = writer.WriteRows([][]Value{{Text("a")}, {Text("b"), Formula("A1").Value()}})
+	var failure *ConvertError
+	if !errors.As(err, &failure) || failure.Code != ConvertBadValue || failure.Record != 2 {
+		t.Fatalf("got %v", err)
+	}
+	if _, err := writer.Close(); err == nil {
+		t.Error("Close gave no error after the refused value")
+	}
+}

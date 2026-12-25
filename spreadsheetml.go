@@ -666,7 +666,12 @@ func excelSerialFromISOText(source string, date1904 bool) (float64, bool) {
 		if int(moment.Month()) != month {
 			return 0, false
 		}
-		if date1904 {
+		if year < 1900 {
+			if moment.Before(time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)) {
+				return 0, false
+			}
+			days = 0
+		} else if date1904 {
 			days = float64(moment.Unix()-time.Date(1904, 1, 1, 0, 0, 0, 0, time.UTC).Unix()) / 86400
 		} else {
 			days = float64(moment.Unix()-time.Date(1899, 12, 31, 0, 0, 0, 0, time.UTC).Unix()) / 86400
