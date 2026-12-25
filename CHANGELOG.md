@@ -16,6 +16,12 @@
 
 - A `DateTime` cell of a SpreadsheetML file with a date before 1900 now stays text, as in the npm package. 1899-12-30 and 1899-12-31 hold a time only.
 
+## 0.20.3 (2026-12-25)
+
+### Security
+
+- A small crafted template file could keep the processor busy for a long time in `OpenTemplate`. The time is now in proportion to the size of the file. Update if you open templates from people you do not trust. All older versions with templates have this fault.
+
 ## 0.20.2 (2026-12-25)
 
 ### Fixed

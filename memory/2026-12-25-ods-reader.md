@@ -11,7 +11,7 @@ Date: 2026-12-25. Version 0.21.0. It gives the same rows, limits and error codes
 - **Two old dates differ from LibreOffice on purpose.** LibreOffice gives 1899-12-31 the serial number 1, and we give 0 with `SerialDates`. LibreOffice gives 1850-01-01 the number -18260, and we give the text. Excel has no dates before 1900.
 - **A duration gives a date, as in `.xlsx`.** This is a poor type for 36 hours. The review before 1.0.0 decides about it.
 
-Differences from npm: there is no row queue, so the rows before an error come out first. The error that comes first in the document wins. The default text budget counts bytes.
+Differences from npm: there is no row queue, so the rows before an error come out first. The error that comes first in the document wins. The default text budget counts bytes. The limit for the inflated bytes counts each read and not each block. A full read gives the same total. After `Close`, a loop over a small sheet that is completely in memory can end without `CodeClosed`.
 
 `ods_conformance_test.go` compares the files in `testdata/read/ods` with the results of npm. To make them again, run `XLSX_TOOLS_WRITE_ODS_FIXTURES=1 go test -run TestWriteODSConformanceFiles .`, and then `node ods.mjs` in `conformance`.
 
