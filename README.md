@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.25.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.26.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -2268,7 +2268,6 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Width sample | 35 MB at most. | 25 MB at most. |
 | Rich text | `RichText` takes `Run` values with methods. A wrong run causes an error in the call that writes the value. | `richText` takes objects and throws at once. |
 | Comments | `Comment(text)` takes methods, and `.On(value)` makes the value. `OnLink` is for a link in `WriteObjects`. A wrong note causes an error in the call that writes the value. A size of 0 is the default. | `comment(value, note)` takes an object and throws at once. A size of 0 is an error. |
-| A skipped picture with alt text in a commented cell of HTML | The cell shows the alt text. | The alt text is lost. |
 | A rich text value in a conditional format | The error tells the types that a value can have. | The error tells that the rule has no setting `text`. |
 | Sheet protection | `*SheetProtection` with `Allow` and `Deny` fields. An empty `Password` means no password. `WithoutProtection` turns it off. | `true` or `{ password, allow }`. An empty password is an error. `protection: false` turns it off. |
 | `Convert` | Takes `Protection` and `ConditionalFormats`. | The `convert` functions do not have these options. |
@@ -2483,7 +2482,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Merged cells in each sheet, with the repeated merges | 1,048,576 | fixed | `*WorkbookLimitError` |
 | Rows in the sheet with the areas | 1,048,576 | `TemplateWriterOptions.MaxRows` (lower only) | `*SheetRowLimitError` |
 
-LibreOffice does not finish to open a file with a comment in the last cell of a sheet (XFD1048576). Excel opens it.
+Do not put a comment in the last cell of a sheet (XFD1048576). LibreOffice then needs 7 minutes or more to open the file. Excel opens it.
 
 - A row with "fixed" in the third column has an Excel limit or a hard limit of the library. Excel cannot open a file past an Excel limit.
 - Set lower values than the defaults on a server. See [Read files from users](#read-files-from-users).
