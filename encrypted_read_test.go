@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -546,4 +547,26 @@ func TestEncryptedZipEntriesAndODSFilesSayThatNoPasswordOpensThem(t *testing.T) 
 
 func oneCellSpec() xlsSpec {
 	return xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: [][]byte{xLabel(0, 0, "cell", 0)}}}}
+}
+
+func TestNoErrorOfAnEncryptedFileShowsThePassword(t *testing.T) {
+	const password = "Zq9hidden"
+	data := encryptedBytes(t, buildXlsxBytes(t, Options{}, manyValues(4000)), password)
+	damaged := bytes.Clone(data)
+	damaged[len(damaged)/2] ^= 1
+	for _, check := range []struct {
+		data     []byte
+		password string
+	}{{data, password + "x"}, {damaged, password}, {data[:len(data)/2], password}} {
+		book, err := readerOf(check.data, WithPassword(check.password))
+		if err == nil {
+			book.Close()
+			t.Fatal("the file opened")
+		}
+		for _, shown := range []string{err.Error(), fmt.Sprintf("%+v %#v", err, err)} {
+			if strings.Contains(shown, "Zq9") {
+				t.Fatalf("the error shows the password: %s", shown)
+			}
+		}
+	}
 }

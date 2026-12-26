@@ -294,6 +294,7 @@ type workbook struct {
 	drawingSheets int
 	drawingCount  int
 	chartCount    int
+	sealed        *encryptedSink
 
 	drawingMu       sync.Mutex
 	drawingFolder   string
@@ -390,6 +391,7 @@ func newWorkbook(output io.Writer, options workbookOptions) *workbook {
 		directory:  zipEndRecordBytes,
 		entryLimit: entryLimit,
 	}
+	book.sealed, _ = output.(*encryptedSink)
 	book.normalFlate.level = zipDefaultLevel
 	book.fastFlate.level = flate.BestSpeed
 	book.counter = &zipCounter{target: buffered, limit: zipLimit, reserved: &book.directory}
@@ -628,7 +630,7 @@ func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) erro
 
 func (w *workbook) finish() (result Result, failure error) {
 	defer func() {
-		if disposeErr := w.disposeImages(); disposeErr != nil && failure == nil {
+		if disposeErr := errors.Join(w.disposeImages(), w.sealed.dispose()); disposeErr != nil && failure == nil {
 			result, failure = Result{}, disposeErr
 		}
 	}()
@@ -664,6 +666,11 @@ func (w *workbook) finishWorkbook() (Result, error) {
 	}
 	if err := w.output.Flush(); err != nil {
 		return Result{}, err
+	}
+	if w.sealed != nil {
+		if err := w.sealed.seal(nil); err != nil {
+			return Result{}, err
+		}
 	}
 	w.state = stateFinished
 	return w.result(), nil
@@ -705,6 +712,7 @@ func (w *workbook) abort(cause error) error {
 	if sheet != nil && sheet.stream != nil {
 		streamErr = sheet.stream.finish(nil)
 	}
+	disposeErr = errors.Join(disposeErr, w.sealed.dispose())
 	if closable {
 		return errors.Join(closeErr, disposeErr)
 	}

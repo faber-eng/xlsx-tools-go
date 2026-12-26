@@ -348,6 +348,7 @@ func describeReadError(err error) error {
 - `.ods` files give the results of formulas, not the formulas. Use `SerialDates` for durations: 36 hours is `1.5`. Call `Close` on a workbook from `OpenWorkbook`, because an `.ods` file with many sheets can use a temporary file. The library does not write `.ods` files.
 - Comma-separated text causes `CodeUnsupported`. Use `CSVToXlsx` for it.
 - For an `.xlsx` or `.xls` file with a password, add `xlsx.WithPassword(password)` to the open options. It also works for `OpenTemplate` and for the field `Open` of the conversion options. Without it, the code is `CodeEncrypted`. An `.ods` file with a password does not open. The command line takes `--password-file <file>` or the variable `XLSX_TOOLS_PASSWORD`. Never put a password in a log or in the arguments of a process.
+- To write a file with a password, set `Options.Password`, or `TemplateWriterOptions.Password` for a template. A conversion takes it in `Writer.Password`. **An empty text means no password**, so check that the variable has a value before you use it. The first byte of the output arrives in `Close`. The command line takes `--output-password-file <file>` or the variable `XLSX_TOOLS_OUTPUT_PASSWORD`.
 
 ### Read formulas
 

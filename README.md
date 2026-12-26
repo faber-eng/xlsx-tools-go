@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.22.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.23.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -25,7 +25,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 
 | Format | File names | Read | Write | Convert from | Convert to | Notes |
 |---|---|---|---|---|---|---|
-| Excel workbook (Office Open XML) | `.xlsx` | Yes | Yes | To CSV, JSON, NDJSON | From CSV, JSON, NDJSON, `.xls`, `.ods`, HTML, SpreadsheetML, tab text | A file with a password opens with `WithPassword`. A template can be an `.xlsx` or `.xltx` file. |
+| Excel workbook (Office Open XML) | `.xlsx` | Yes | Yes | To CSV, JSON, NDJSON | From CSV, JSON, NDJSON, `.xls`, `.ods`, HTML, SpreadsheetML, tab text | The reader opens a file with a password. The writer can set one. A template can be an `.xlsx` or `.xltx` file. |
 | Excel 97-2003 (BIFF8) | `.xls` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | 65,536 rows and 256 columns in each sheet. A file with a password opens with `WithPassword`. Excel 5.0, 95 and 2.x to 4.x files cause `CodeUnsupported`. |
 | OpenDocument spreadsheet (LibreOffice) | `.ods`, `.ots` | Yes | No | To CSV, JSON, NDJSON, `.xlsx` | No | Results of formulas only. A file with a password causes `CodeEncrypted`. |
 | HTML table | `.html`, `.htm`, or `.xls` | Yes. One sheet for each `<table>`. | The input of the writer | To CSV, JSON, NDJSON, `.xlsx` | No | The writer takes HTML rows as input. It does not write an HTML file. |
@@ -37,7 +37,7 @@ This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng
 
 **The reader finds the format from the first bytes, not from the file name.** A file with the wrong extension works. This is the reason that bank and SAP `.xls` files work. See [Read HTML tables, SpreadsheetML and tab-separated text](#read-html-tables-spreadsheetml-and-tab-separated-text) for the detection order.
 
-Not supported: `.xlsb`, `.fods`, Excel 5.0/95 and older `.xls` files, the write of `.xls`, `.ods`, HTML or XML files. Also `.ods` files with a password, and the write of files with a password.
+Not supported: `.xlsb`, `.fods`, Excel 5.0/95 and older `.xls` files, the write of `.xls`, `.ods`, HTML or XML files. Also not supported: `.ods` files with a password.
 
 ### Text encodings
 
@@ -111,7 +111,7 @@ See [Read a file in another encoding](#read-a-file-in-another-encoding) and [Fro
 | Pictures | PNG, JPEG, GIF | Ignored | In a cell or on the sheet. 16 MiB for each picture. 100,000 in each workbook. | [Pictures](#pictures) |
 | Charts | Column, bar, line, pie | Ignored | 255 series. 64 charts on a sheet. No cached values. | [Charts](#charts) |
 | Many sheets | Yes, any tab order | Yes, by name or index. `SheetInfo.Type` tells a worksheet from a chart sheet. | You write one sheet at a time. | [More than one sheet](#more-than-one-sheet) |
-| Files with a password | No | `.xlsx` and `.xls`, with `WithPassword`. Also templates and conversions. | No decrypted data goes to the disk. | [Open a file with a password](#open-a-file-with-a-password) |
+| Files with a password | `.xlsx`, with `Options.Password`. Also templates and conversions. | `.xlsx` and `.xls`, with `WithPassword`. Also templates and conversions. | The writer and the reader put no decrypted data on the disk. | [Write](#write-a-file-with-a-password), [open](#open-a-file-with-a-password) |
 | Sheet layout | Freeze rows, filter buttons, column widths, wrap, row height | No | The writer calculates widths from the first 1,000 rows. | [Sheet layout](#sheet-layout) |
 | Column width | Calculated from the content: wide characters count 2, the longest line, the text of the number format, the font size. A `Colspan` cell does not count. `AutoWidthOff` turns it off. `MaxColumnWidth` sets the maximum. | No | 10 to 50 characters by default. Fixed widths always win. | [Column widths](#column-widths) |
 | Templates | A styled `.xlsx` or `.xltx` file with `{{key}}` cells. The library writes your rows into the marked rows, moves the rows below, and keeps the formulas, charts and tables right. | No | One or more areas, single values, hidden names for totals above the data. 64 areas. 100,000 rows at 1 CPU with `WriteValues`: 0.52 s of CPU time, peak memory 10 MB. | [Fill a template](#fill-a-template) |
@@ -682,6 +682,42 @@ The error `*ChartError` has `Code` and `Message`. `Error()` starts with `xlsx: `
 - The reader ignores charts. `ReadRows` gives the same rows with and without charts.
 - This version has no percent stacked, area, scatter or doughnut charts. It has no second axis, axis limits, trend lines, 3D, colors for single points, charts on their own sheet or cached values.
 
+### Write a file with a password
+
+Set `Options.Password`. Excel and LibreOffice then ask for this password when a person opens the file. The library uses AES with a key of 256 bits and SHA-512, as Excel does (agile encryption). For a filled template, set `TemplateWriterOptions.Password`.
+
+**An empty `Password` means no password.** The writer then makes a plain file and gives no error. A variable that is not set must not give a plain file, so do the check in the example.
+
+```go
+func writeProtected(path string, rows []xlsx.Row) error {
+	password := os.Getenv("REPORT_PASSWORD")
+	if password == "" {
+		return errors.New("REPORT_PASSWORD is not set")
+	}
+	writer, err := xlsx.CreateFile(path, xlsx.Options{Password: password})
+	if err != nil {
+		return err
+	}
+	defer writer.Abort(nil)
+	if err := writer.WriteRows(rows); err != nil {
+		return err
+	}
+	_, err = writer.Close()
+	return err
+}
+```
+
+- **Calls.** `NewWriter`, `CreateFile` and `Convert` take `Options.Password`. The conversions to `.xlsx` take it in the field `Writer` of their options. `NewWriter` and `CreateFile` of a template take `TemplateWriterOptions.Password`. `NewCSVWriter` and the conversions to CSV or JSON write no workbook, so they have no password.
+- **The password.** It has 1 to 255 UTF-16 units. The library refuses `VelvetSweatshop`, because Excel opens such a file without a question. A bad value is an error before the first byte of output, and an old file stays. The library does not normalize the text. The password is for the whole workbook.
+- **A source with a password does not protect the output.** A conversion or a filled template writes a plain file, unless you set the password of the output.
+- **Temporary files.** The writer encrypts the package before it writes it to a temporary file. It also encrypts the temporary files of pictures and drawings. The password does not change the temporary copies of an input, for example of a stream that you read. Such a copy of a plain input is plain.
+- **When the bytes arrive.** The output gets its first byte in `Close`. A stream or an HTTP response gets no data while you write rows.
+- **Disk space.** The temporary folder holds one copy of the package until `Close` ends. `Options.TempDir` sets the folder. A template writer uses the system temporary folder.
+- **Size.** A file with a password holds a package of 2,097,152,000 bytes at most. A larger export stops with `*WorkbookLimitError`.
+- **Cost.** The password adds the time for the key (100,000 rounds of SHA-512) and for the encryption of the file. The writer does not hold the package in memory.
+- **A lost password cannot be found again.** Keep it in a safe place.
+- **What the password does not do.** It does not prove who made the file. A short or common password does not protect the file, because a person can try many passwords on a copy.
+
 ### Fill a template
 
 Use a template when a person or a designer owns the look of the file. The template has the logo, the header, the number formats, the formulas and the charts. Your program writes only the rows. The output is an `.xlsx` file. The library copies every part of the template that your rows do not change, and it does not hold the rows in memory.
@@ -1105,7 +1141,7 @@ func readProtected(path, password string) error {
 - **Files with no password to open.** Excel can encrypt a file with a fixed password, for example to protect the structure of a workbook. Such a file opens without the option.
 - **Data.** The library decrypts while it reads. No decrypted byte goes to the disk, and the package is not held in memory. For a stream, the temporary file holds the encrypted bytes.
 - **Integrity.** A file of Excel 2010 or later has a check value. The library verifies it before the first row. A damaged or changed file causes `CodeBadZip`. Excel 2007 files and `.xls` files have no check value.
-- **Output.** The library does not write files with a password. The output of a conversion or a template fill has no password.
+- **Output.** The password of the input does not go to the output. A conversion or a template fill writes a plain file, unless you set the password of the output. See [Write a file with a password](#write-a-file-with-a-password).
 
 #### Read an .ods file
 
@@ -1602,7 +1638,8 @@ When a method returns an error, the writer stops the export. The next calls retu
 | `Compression` | `CompressionDefault` | `CompressionFast` compresses all entries at the fastest deflate level. The file is larger and the CPU time is smaller. `CompressionDefault` keeps the bytes of earlier versions. Other values are an error. It works with and without pictures, with `Async`, and in the `Writer` options of the conversions. See [Compression](#compression). |
 | `Logger` | none | A function that receives progress messages. The writer does not write to the console. |
 | `ResolveImage` | none | A function `func(src string) (ImageSource, error)` that gives the picture for an HTML `<img src>` that is not a `data:` URI. Return `nil, nil` to skip the picture. The writer calls it one time for each different `src`. |
-| `TempDir` | the system temporary folder | The folder for the temporary files of the pictures. |
+| `TempDir` | the system temporary folder | The folder for the temporary files of the pictures and of a file with a password. |
+| `Password` | `""` | The password of the new file. An empty text means no password. See [Write a file with a password](#write-a-file-with-a-password). |
 | `MaxImageBytes` | 16 MiB | The maximum size of one picture. The writer skips a bigger picture. The maximum value is 4,000,000,000. |
 | `MaxImages` | `100000` | The maximum number of pictures that the writer tries to place, with the skipped pictures. More pictures stop the export. |
 | `MaxImageFiles` | `10000` | The maximum number of different pictures. The maximum value is 60,000. More stop the export. |
@@ -1936,6 +1973,7 @@ The two fields with `No` in the name are on by default, because the zero value o
 |---|---|
 | `--from <format>`, `--to <format>` | `xlsx`, `xls`, `html`, `xml`, `spreadsheetml` (these four are input only and all mean a workbook file), `csv`, `tsv`, `json` or `ndjson`. They replace the extension. |
 | `--password-file <file>` | The first line of the file is the password of an `.xlsx` or `.xls` input, for `convert` and `sheets`. The file has 4,096 bytes at most. |
+| `--output-password-file <file>` | The first line of the file is the password of the .xlsx output of `convert`. The file has 4,096 bytes at most. |
 | `--sheet <name or index>` | The sheet to read. The default is the first worksheet. A value of only digits is the name of a sheet that has this name, and an index when there is none. For .xlsx output, it is the name of the sheet. |
 | `--delimiter <character>` | Also `tab`, `comma`, `semicolon`, `pipe`, and `auto` for CSV input. |
 | `--bom`, `--eol <lf\|crlf>`, `--escape-formulas` | CSV output. |
@@ -1955,7 +1993,7 @@ The two fields with `No` in the name are on by default, because the zero value o
 
 Each of these five limit options also takes the value `none`, for no limit.
 
-**Files with a password.** Give the password with `--password-file <file>`, or set the variable `XLSX_TOOLS_PASSWORD`. The option wins over the variable. There is no `--password` option, because other users of the computer can see the arguments of a process. The output has no password.
+**Files with a password.** For the input, use `--password-file <file>` or the variable `XLSX_TOOLS_PASSWORD`. For the .xlsx output of `convert`, use `--output-password-file <file>` or the variable `XLSX_TOOLS_OUTPUT_PASSWORD`. An option wins over its variable. A variable that is set and empty is an error for the output. There is no `--password` or `--output-password` option, because other users of the computer can see the arguments of a process. An output to CSV or JSON has no password.
 
 Exit codes: 0 done, 1 conversion error, 2 usage error. The command prints the message and the code to standard error, for example `xlsx-tools: error: ... [BAD_CSV]`. It prints no stack trace. When the reader of standard output closes early (`| head`), the command stops and exits with 0. The command ignores SIGPIPE for this purpose.
 
@@ -2082,6 +2120,8 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Cells that the writer makes from HTML | 500,000,000 | `MaxHTMLCells` | `*WorkbookLimitError` with the code `LIMIT` |
 | Zip entries in the output | 20,000 | fixed | `*ImageError` `CodeTooManyEntries`, `*WorkbookLimitError` |
 | Size of the output, size of a zip entry | 4,294,967,295 bytes | fixed | `*WorkbookLimitError` with the code `LIMIT` |
+| Password of a new file | 1 to 255 UTF-16 units, not `VelvetSweatshop` | fixed | Plain error |
+| Package of a file with a password | 2,097,152,000 bytes | fixed | `*WorkbookLimitError` with the code `LIMIT` |
 | **Pictures** | | | |
 | One picture | 16 MiB, at most 4,000,000,000 bytes | `MaxImageBytes` | Skip, or `CodeImageTooLarge` |
 | Pictures in a workbook (with skipped pictures) | 100,000 | `MaxImages` | `CodeTooManyImages` |
@@ -2451,6 +2491,7 @@ The parts of memory that grow have a hard limit. See [Memory of the writer](#mem
 | Formulas and links | Only while the writer writes the row. A link does not use a `<hyperlinks>` element, because this element would keep all links until the end of the sheet. |
 | Pictures | No picture bytes. A different picture uses about 100 bytes in memory (offset, size, type, hash). The writer also remembers each different HTML `src`, file path and data URI. Each different picture goes one time to a temporary file in `TempDir`, with mode `0600`. The anchors of a sheet go to a second temporary file. The writer removes both files when the export ends, on `Abort` and on an error. The media parts of the file use deflate level 1. |
 | Charts | A small description for each chart, until its sheet closes. |
+| A file with a password | Buffers of a fixed size. The package goes encrypted to a temporary file in `TempDir`, with mode `0600`. |
 | `Convert` | All rows of the HTML. |
 
 ### Memory of the reader
@@ -2598,6 +2639,7 @@ Other agents can read the same file. It is a Markdown file.
 ### Next
 
 - [x] Step 9, first part: open `.xlsx` and `.xls` files with a password
+- [x] Step 9, second part: save `.xlsx` files with a password
 - [ ] Step 9: protection, comments, conditional formats and rich text
 - [ ] Speed pass and API review
 - [ ] 1.0.0

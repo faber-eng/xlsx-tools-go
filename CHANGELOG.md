@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 (2026-12-26)
+
+### Added
+
+- **Save `.xlsx` files with a password.** `Options.Password` and `TemplateWriterOptions.Password` set the password that Excel and LibreOffice ask for. It works with the writers, the conversions to `.xlsx` and the templates. An empty text means no password.
+- The writer encrypts the package and the temporary files of pictures and drawings. Temporary copies of an input do not change.
+- The output of such a writer gets its first byte in `Close`. The package has 2,097,152,000 bytes at most.
+- The command line has `--output-password-file <file>` and the variable `XLSX_TOOLS_OUTPUT_PASSWORD`. There is no `--output-password` option.
+
 ## 0.22.0 (2026-12-26)
 
 ### Added

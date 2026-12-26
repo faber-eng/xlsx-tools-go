@@ -114,13 +114,18 @@ func (o *templateOutput) copyRaw(source *zipArchive, entry zipEntry, closed *ato
 	return copyRawZipEntry(o.archive, source, entry, closed)
 }
 
-func (o *templateOutput) finish() error {
+func (o *templateOutput) finish(check func() error) error {
 	o.counter.ending = true
 	if err := o.archive.Close(); err != nil {
 		return err
 	}
 	if err := o.buffered.Flush(); err != nil {
 		return err
+	}
+	if sealed, ok := o.target.(*encryptedSink); ok {
+		if err := sealed.seal(check); err != nil {
+			return err
+		}
 	}
 	o.finished = true
 	return nil
@@ -142,5 +147,6 @@ func (o *templateOutput) abort(cause error) error {
 	if o.entry != nil {
 		o.entry.stop()
 	}
-	return errors.Join(closeErr)
+	sealed, _ := o.target.(*encryptedSink)
+	return errors.Join(closeErr, sealed.dispose())
 }

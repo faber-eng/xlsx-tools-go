@@ -309,6 +309,7 @@ func runValuesScenario(t *testing.T, scenario valuesScenario, feed valuesFeed, a
 		t.Fatal(err)
 	}
 	if err := scenario.write(writer, feed); err != nil {
+		writer.Abort(err)
 		return valuesOutcome{err: err.Error()}
 	}
 	result, err := writer.Close()

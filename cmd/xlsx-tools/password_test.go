@@ -93,7 +93,7 @@ func TestPasswordsAndOtherInputs(t *testing.T) {
 	csv := writtenFile(t, "a,b\n")
 	output := filepath.Join(t.TempDir(), "out.xlsx")
 	refused := invoke(t, "", "convert", csv, output, "--from", "csv", "--password-file", writtenFile(t, "secret"))
-	expectOutcome(t, refused, 2, "The output of this tool has no password.")
+	expectOutcome(t, refused, 2, "use --output-password-file")
 	if _, err := os.Stat(output); err == nil {
 		t.Error("the refused conversion made a file")
 	}
@@ -102,5 +102,21 @@ func TestPasswordsAndOtherInputs(t *testing.T) {
 	help := invoke(t, "", "--help")
 	for _, text := range []string{"--password-file <file>", "XLSX_TOOLS_PASSWORD", "There is no --password option, because"} {
 		expectOutcome(t, help, 0, text)
+	}
+}
+
+func TestNoErrorOfTheCommandShowsThePassword(t *testing.T) {
+	t.Setenv(passwordVariable, "")
+	data, err := os.ReadFile(passwordFixture("excel-password.xlsx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := writtenFile(t, string(data[:len(data)/2]))
+	password := writtenFile(t, "Zq9hidden\n")
+	for _, input := range []string{passwordFixture("excel-password.xlsx"), passwordFixture("excel-password.xls"), damaged} {
+		result := invoke(t, "", "sheets", input, "--password-file", password)
+		if result.code != 1 || strings.Contains(result.stdout+result.stderr, "Zq9") {
+			t.Fatalf("exit %d: %q", result.code, result.stderr)
+		}
 	}
 }

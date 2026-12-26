@@ -47,7 +47,11 @@ func Convert(output io.Writer, html string, options Options) error {
 	if err != nil {
 		return err
 	}
-	book := newWorkbook(output, settings)
+	sink, err := sinkFor(options)
+	if err != nil {
+		return err
+	}
+	book := newWorkbook(sink.wrap(output), settings)
 	layout := newTableLayout(book, typingFrom(options), width)
 	for _, row := range rows {
 		if err := layout.addRow(row); err != nil {
