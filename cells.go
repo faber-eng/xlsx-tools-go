@@ -70,19 +70,26 @@ const (
 
 type gridCell struct {
 	kind   cellKind
+	flag   bool
 	text   string
 	number float64
-	flag   bool
 	style  Style
 
 	formula     string
 	array       *arrayFormula
 	listFormula string
 	listLastRow int
-	omitted     bool
+	extra       *cellExtra
 	spanned     bool
 	image       *placedImage
 }
+
+type cellExtra struct {
+	omitted bool
+	runs    []textRun
+}
+
+var omittedCellExtra = &cellExtra{omitted: true}
 
 type arrayFormula struct {
 	rangeText   string

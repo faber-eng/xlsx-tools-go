@@ -401,6 +401,7 @@ type styleDeriver struct {
 	formatIDs map[string]int
 	xfs       []string
 	formats   []derivedNumberFormat
+	runFonts  map[int]*runFont
 }
 
 func newStyleDeriver(plan *templateStylesPlan) *styleDeriver {

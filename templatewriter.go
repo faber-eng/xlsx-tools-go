@@ -33,6 +33,7 @@ type TemplateWriterOptions struct {
 	Logger        func(string)
 	MaxHTMLCells  int64
 	Password      string
+	RichText      bool
 
 	defaultCells   int64
 	maxSealedBytes int64
@@ -153,10 +154,15 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 		return nil, err
 	}
 	for _, marker := range singleMarkers(t.base, choices) {
-		if _, has := values[marker.key]; !has {
+		raw, has := values[marker.key]
+		if !has {
 			return nil, templateError(TemplateMissingValue, fmt.Sprintf(
 				"The template has a {{%s}} cell outside the area, and NewWriter got no value for it. "+
 					"Fix: pass TemplateWriterOptions{Values: map[string]any{\"%s\": ...}} to NewWriter or CreateFile, or remove the cell from the template.", marker.key, marker.key))
+		}
+		if isRichTextValue(raw) {
+			return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
+				"The value of {{%s}} is rich text. Rich text in a cell outside the area is not supported yet. Fix: give a plain value.", marker.key))
 		}
 	}
 	plan, err := t.planFor(choices)
@@ -188,6 +194,9 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 	}
 	for index := range plan.areas {
 		writer.handles = append(writer.handles, &TemplateAreaWriter{owner: writer, index: index})
+	}
+	if options.RichText {
+		writer.styles.rich = newHTMLRichText(options.Logger)
 	}
 	if path != nil {
 		writer.path = absolutePath(*path)
@@ -900,6 +909,11 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 	options.addedMergeCount = func() int { return w.addedMerges(areaSheet) }
 	options.writeAddedMerges = func(output io.Writer, prefix string) error { return w.writeAddedMerges(areaSheet, output, prefix) }
 	return options
+}
+
+func isRichTextValue(raw any) bool {
+	var cell Cell
+	return fillObjectCell(&cell, raw) == nil && cell.Value.kind == ValueRichText
 }
 
 type singleCellCapture struct {

@@ -37,6 +37,7 @@ type Options struct {
 	Compression     Compression
 	MaxHTMLCells    int64
 	Password        string
+	RichText        bool
 
 	Protection         *SheetProtection
 	ConditionalFormats []ConditionalFormat
@@ -312,7 +313,7 @@ func newWriter(output io.Writer, options Options, settings workbookOptions) *Wri
 		workbook:        book,
 		layout:          newTableLayout(book, typing, 0),
 		typing:          typing,
-		styles:          newCSSCache(),
+		styles:          newWriterCSSCache(options),
 		log:             log,
 		maxRows:         settings.maxRows,
 		expectedRows:    options.ExpectedRows,
