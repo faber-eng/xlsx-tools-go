@@ -11,15 +11,23 @@ const (
 	ValueBoolean
 	ValueDate
 	ValueFormula
+	ValueRichText
+	ValueComment
 )
 
 type Value struct {
-	kind    ValueKind
-	flag    bool
-	text    string
-	number  float64
-	moment  time.Time
-	formula *FormulaValue
+	kind   ValueKind
+	flag   bool
+	text   string
+	number float64
+	moment time.Time
+	detail *valueDetail
+}
+
+type valueDetail struct {
+	formula FormulaValue
+	rich    *richText
+	comment *commentedValue
 }
 
 func Empty() Value {
@@ -55,7 +63,7 @@ func (v Value) IsEmpty() bool {
 }
 
 func (v Value) AsText() (string, bool) {
-	return v.text, v.kind == ValueText
+	return v.text, v.kind == ValueText || v.kind == ValueRichText
 }
 
 func (v Value) AsNumber() (float64, bool) {
@@ -74,5 +82,5 @@ func (v Value) AsFormula() (FormulaValue, bool) {
 	if v.kind != ValueFormula {
 		return FormulaValue{}, false
 	}
-	return *v.formula, true
+	return v.detail.formula, true
 }

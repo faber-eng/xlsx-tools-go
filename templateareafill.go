@@ -75,6 +75,7 @@ type areaFill struct {
 	suffix      string
 	rowEnd      string
 	childPrefix string
+	runPrefix   string
 	bodies      []string
 	tags        *cellTags
 	width       int
@@ -111,6 +112,7 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 	fill.lookup = newKeyLookup(fill.columnKeys, plan.kind == areaFromTable)
 	fill.tags = &cellTags{cStart: "<c", cEnd: "</c>", fStart: "<f", fEnd: "</f>"}
 	if tag.childPrefix != "" {
+		fill.runPrefix = tag.childPrefix + ":"
 		fill.tags = newCellTags(tag.childPrefix)
 		fill.bodies = make([]string, len(plan.cells))
 		for position := range plan.cells {
@@ -138,6 +140,7 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 		}
 	}
 	fill.layout = newTableLayout(fill, owner.typing, 0)
+	fill.layout.refuseComments = "Comments in the rows of a template are not supported yet."
 	sheet := owner.areaSheetOf(plan.sheetIndex)
 	fill.mergeBase = sheet.mergeCount
 	for _, earlier := range sheet.areas {
@@ -226,7 +229,10 @@ func (f *areaFill) buildRow(index int, cells []gridCell) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if f.childPrefix == "" {
+		if given.extra != nil && given.extra.runs != nil {
+			font := f.owner.deriver.runFont(template.style)
+			buffer = appendRichCell(buffer, f.runPrefix, f.columnNames[position], f.rowText, style, given.text, given.extra.runs, font)
+		} else if f.childPrefix == "" {
 			buffer = appendCellXML(buffer, f.columnNames[position], f.rowText, style, given, &f.numbers, template.column-1)
 		} else {
 			buffer = appendPrefixedCellXML(buffer, f.tags, f.columnNames[position], f.rowText, style, given, &f.numbers, template.column-1)

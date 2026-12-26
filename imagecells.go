@@ -144,7 +144,10 @@ func (s *imageStore) resolverSource(src, where string) (ImageSource, error) {
 }
 
 func isEmptyValue(value Value) bool {
-	return value.kind == ValueEmpty || (value.kind == ValueText && value.text == "")
+	if value.kind == ValueComment {
+		return isEmptyValue(value.detail.comment.value)
+	}
+	return value.kind == ValueEmpty || ((value.kind == ValueText || value.kind == ValueRichText) && value.text == "")
 }
 
 func (w *Writer) resolveRowImages(row Row) (Row, error) {
@@ -184,7 +187,11 @@ func resolveCellImage(store *imageStore, cell *Cell, spec *imageSpec, where stri
 	cell.Image = ImageValue{}
 	if !placed {
 		if isEmptyValue(cell.Value) && spec.alt != "" {
-			cell.Value = Text(spec.alt)
+			if cell.Value.kind == ValueComment {
+				cell.Value = cell.Value.withCommented(Text(spec.alt))
+			} else {
+				cell.Value = Text(spec.alt)
+			}
 		}
 		return nil
 	}

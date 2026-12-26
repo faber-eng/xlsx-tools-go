@@ -1,6 +1,7 @@
 package xlsx
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strconv"
@@ -25,6 +26,7 @@ var (
 	channelSeparator   = regexp.MustCompile(`[\s,/]+`)
 
 	underlineWordPattern = regexp.MustCompile(`\bunderline\b`)
+	strikeWordPattern    = regexp.MustCompile(`\bline-through\b`)
 	noneWordPattern      = regexp.MustCompile(`\bnone\b`)
 )
 
@@ -36,10 +38,31 @@ type cssKey struct {
 type cssCache struct {
 	styles      map[cssKey]Style
 	readsLocked bool
+	rich        *htmlRichText
+
+	logger              func(string)
+	commentSizeReported bool
 }
 
 func newCSSCache() *cssCache {
 	return &cssCache{styles: make(map[cssKey]Style)}
+}
+
+func newWriterCSSCache(options Options) *cssCache {
+	cache := newCSSCache()
+	cache.logger = options.Logger
+	if options.RichText {
+		cache.rich = newHTMLRichText(options.Logger)
+	}
+	return cache
+}
+
+func (c *cssCache) reportCommentSize() {
+	if c.commentSizeReported || c.logger == nil {
+		return
+	}
+	c.commentSizeReported = true
+	c.logger(fmt.Sprintf("A comment size must be from %d to %d pixels. The writer uses the default size.", minCommentSide, maxCommentSide))
 }
 
 func (c *cssCache) parse(styleAttribute, classAttribute string) Style {
@@ -357,6 +380,56 @@ func removeFirstImportant(value string) string {
 		return value
 	}
 	return value[:location[0]] + value[location[1]:]
+}
+
+func parseRunStyle(styleAttribute string) runStyle {
+	var style runStyle
+	for _, declaration := range strings.Split(styleAttribute, ";") {
+		separator := strings.IndexByte(declaration, ':')
+		if separator < 0 {
+			continue
+		}
+		property := strings.ToLower(jsTrim(declaration[:separator]))
+		value := strings.ToLower(jsTrim(removeFirstImportant(declaration[separator+1:])))
+		applyRunDeclaration(&style, property, value)
+	}
+	return style
+}
+
+func applyRunDeclaration(style *runStyle, property, value string) {
+	switch property {
+	case "color":
+		if color, valid := parseColor(value); valid {
+			style.colored, style.color = true, argbNumber(color)
+		}
+	case "font-weight":
+		var parsed Style
+		applyFontWeight(&parsed, value)
+		if parsed.FontWeight != "" {
+			style.weight = parsed.FontWeight
+		}
+	case "font-style":
+		switch value {
+		case "italic", "oblique":
+			style.italic = ItalicOn
+		case "normal":
+			style.italic = ItalicOff
+		}
+	case "text-decoration", "text-decoration-line":
+		if noneWordPattern.MatchString(value) {
+			style.underline, style.strike = UnderlineOff, StrikeOff
+		}
+		if underlineWordPattern.MatchString(value) {
+			style.underline = UnderlineOn
+		}
+		if strikeWordPattern.MatchString(value) {
+			style.strike = StrikeOn
+		}
+	case "font-size":
+		if size, valid := jsParseInt(value); valid && size >= minRunFontSize && size <= maxFontSize {
+			style.size = float64(size)
+		}
+	}
 }
 
 func parseCellStyle(styleAttribute, classAttribute string) Style {

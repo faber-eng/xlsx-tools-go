@@ -33,6 +33,7 @@ type TemplateWriterOptions struct {
 	Logger        func(string)
 	MaxHTMLCells  int64
 	Password      string
+	RichText      bool
 
 	defaultCells   int64
 	maxSealedBytes int64
@@ -153,10 +154,20 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 		return nil, err
 	}
 	for _, marker := range singleMarkers(t.base, choices) {
-		if _, has := values[marker.key]; !has {
+		raw, has := values[marker.key]
+		if !has {
 			return nil, templateError(TemplateMissingValue, fmt.Sprintf(
 				"The template has a {{%s}} cell outside the area, and NewWriter got no value for it. "+
 					"Fix: pass TemplateWriterOptions{Values: map[string]any{\"%s\": ...}} to NewWriter or CreateFile, or remove the cell from the template.", marker.key, marker.key))
+		}
+		kind := markerValueKind(raw)
+		if kind == ValueComment {
+			return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
+				"The value of {{%s}} has a comment. Comments in a template are not supported yet. Fix: give a plain value.", marker.key))
+		}
+		if kind == ValueRichText {
+			return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
+				"The value of {{%s}} is rich text. Rich text in a cell outside the area is not supported yet. Fix: give a plain value.", marker.key))
 		}
 	}
 	plan, err := t.planFor(choices)
@@ -188,6 +199,9 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 	}
 	for index := range plan.areas {
 		writer.handles = append(writer.handles, &TemplateAreaWriter{owner: writer, index: index})
+	}
+	if options.RichText {
+		writer.styles.rich = newHTMLRichText(options.Logger)
 	}
 	if path != nil {
 		writer.path = absolutePath(*path)
@@ -902,6 +916,14 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 	return options
 }
 
+func markerValueKind(raw any) ValueKind {
+	var cell Cell
+	if fillObjectCell(&cell, raw) != nil {
+		return ValueEmpty
+	}
+	return cell.Value.kind
+}
+
 type singleCellCapture struct {
 	cell *gridCell
 }
@@ -927,6 +949,7 @@ func (w *TemplateWriter) markerXML(marker markerCell, row int) (string, error) {
 	}
 	var captured gridCell
 	layout := newTableLayout(singleCellCapture{cell: &captured}, w.typing, 0)
+	layout.refuseComments = "Comments in the cells of a template are not supported yet."
 	if err := layout.addRow(Row{Cells: []Cell{cell}}); err != nil {
 		return "", err
 	}

@@ -170,7 +170,7 @@ func rulesScalePoint(t testing.TB, point *rulesPoint) ScalePoint {
 	case "percentile":
 		return ScalePercentile(value.number, point.Color)
 	case "formula":
-		return ScaleFormula(value.formula.Formula, point.Color)
+		return ScaleFormula(value.detail.formula.Formula, point.Color)
 	}
 	return ScalePoint{kind: point.Type, value: value, color: point.Color}
 }

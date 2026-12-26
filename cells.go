@@ -70,19 +70,26 @@ const (
 
 type gridCell struct {
 	kind   cellKind
+	flag   bool
 	text   string
 	number float64
-	flag   bool
 	style  Style
 
 	formula     string
 	array       *arrayFormula
 	listFormula string
 	listLastRow int
-	omitted     bool
+	extra       *cellExtra
 	spanned     bool
 	image       *placedImage
 }
+
+type cellExtra struct {
+	runs    []textRun
+	comment *resolvedNote
+}
+
+var omittedCellExtra = &cellExtra{}
 
 type arrayFormula struct {
 	rangeText   string
@@ -90,7 +97,7 @@ type arrayFormula struct {
 }
 
 func (c *gridCell) isBlank() bool {
-	return c.kind == kindEmpty && c.style == (Style{}) && c.formula == "" && c.image == nil
+	return c.kind == kindEmpty && c.style == (Style{}) && c.formula == "" && c.image == nil && c.extra == nil
 }
 
 func emptyCell(style Style) gridCell {

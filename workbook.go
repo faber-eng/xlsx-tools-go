@@ -224,6 +224,7 @@ type sheetRecord struct {
 	rows          int
 	filterRange   string
 	drawingNumber int
+	hasComments   bool
 	headerRows    int
 	state         SheetState
 }
@@ -260,6 +261,7 @@ type openSheet struct {
 	columnLists     []columnList
 	widths          []float64
 	drawing         *drawingSheet
+	comments        *commentSheet
 	charts          []pendingChart
 }
 
@@ -307,6 +309,12 @@ type workbook struct {
 	chartCount    int
 	sealed        *encryptedSink
 
+	commentCount        int
+	commentUnits        int
+	commentSheets       int
+	sharedRelationships int
+	nextShapeBlock      int
+
 	drawingMu       sync.Mutex
 	drawingFolder   string
 	drawingsStopped bool
@@ -332,6 +340,7 @@ type workbook struct {
 	columnNames   [][]byte
 	hashes        protectionHashes
 	formatCount   int
+	hasRunSizes   bool
 }
 
 type packedShape struct {
@@ -403,6 +412,8 @@ func newWorkbook(output io.Writer, options workbookOptions) *workbook {
 		options:    options,
 		directory:  zipEndRecordBytes,
 		entryLimit: entryLimit,
+
+		nextShapeBlock: 1,
 	}
 	book.sealed, _ = output.(*encryptedSink)
 	book.normalFlate.level = zipDefaultLevel
@@ -769,6 +780,9 @@ func (w *workbook) closeSheet() (failure error) {
 		if sheet.drawing != nil {
 			failure = errors.Join(failure, sheet.drawing.close())
 		}
+		if sheet.comments != nil {
+			failure = errors.Join(failure, sheet.comments.close())
+		}
 	}()
 	if sheet.sampling {
 		if err := w.startSheetData(sheet); err != nil {
@@ -786,19 +800,33 @@ func (w *workbook) closeSheet() (failure error) {
 	if drawing != nil {
 		w.append(drawingElement)
 	}
+	comments := sheet.comments
+	if comments != nil {
+		if err := w.finishComments(sheet); err != nil {
+			return err
+		}
+	}
 	w.append(sheetEnd)
 	if sheet.stream != nil {
 		w.failure = sheet.stream.finish(sheet.pending)
 		sheet.stream = nil
 	}
 	w.sheet = nil
-	if w.failure != nil || drawing == nil {
+	if w.failure != nil {
 		return w.failure
 	}
-	if err := w.writeDrawing(sheet.record, drawing); err != nil {
-		return err
+	if drawing != nil {
+		if err := w.writeDrawing(sheet.record, drawing); err != nil {
+			return err
+		}
+		if err := w.writeCharts(sheet.charts); err != nil {
+			return err
+		}
 	}
-	return w.writeCharts(sheet.charts)
+	if !sheet.record.hasComments {
+		return nil
+	}
+	return w.writeComments(sheet.record, comments)
 }
 
 func (w *workbook) appendAutoFilter(sheet *openSheet) {
@@ -929,6 +957,12 @@ func sampleCharacters(cells []gridCell) int {
 		if cell.formula != "" {
 			characters += utf16Length(cell.formula)
 		}
+		if cell.extra != nil {
+			characters += len(cell.extra.runs) * sampleCharactersPerRun
+			if cell.extra.comment != nil {
+				characters += cell.extra.comment.units
+			}
+		}
 	}
 	return characters
 }
@@ -965,6 +999,10 @@ func (w *workbook) appendPackedRow(cells []gridCell, rowIndex int, shape packedS
 	return w.failure
 }
 
+func (w *workbook) measureRunSizes() {
+	w.hasRunSizes = true
+}
+
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	sheet := w.sheet
 	sheet.columnCount = max(sheet.columnCount, len(cells))
@@ -974,6 +1012,9 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight, &w.numbers)
 	} else {
 		height = rowHeight(cells, sheet.maxRowHeight, &w.numbers)
+	}
+	if w.hasRunSizes {
+		height = max(height, largeRunRowHeight(sheet, cells))
 	}
 	w.rowText = strconv.AppendInt(w.rowText[:0], int64(rowIndex+1), 10)
 	hasImages := w.images != nil && rowHasPlacedImages(cells)
@@ -987,11 +1028,12 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	xml = appendJSNumber(xml, height)
 	xml = append(xml, `" customHeight="1">`...)
 	for columnIndex := range cells {
-		if cells[columnIndex].omitted {
-			continue
-		}
 		var err error
-		xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		if cells[columnIndex].extra == nil {
+			xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		} else {
+			xml, err = w.appendExtraCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		}
 		if err != nil {
 			return err
 		}
@@ -1011,10 +1053,43 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 			return err
 		}
 	}
+	if sheet.comments != nil || rowIndex >= firstTailRow {
+		if err := w.commentsOf(sheet).addRow(rowIndex, rowPixels(height)); err != nil {
+			return err
+		}
+	}
 	return w.failure
 }
 
 func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
+	styleIndex, err := w.prepareCell(cell, rowIndex, columnIndex)
+	if err != nil {
+		return xml, err
+	}
+	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+}
+
+func (w *workbook) appendExtraCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
+	if cell.extra == omittedCellExtra {
+		return xml, nil
+	}
+	if cell.extra.comment != nil {
+		if err := w.addComment(cell.extra.comment, rowIndex, columnIndex); err != nil {
+			return xml, err
+		}
+	}
+	if cell.extra.runs == nil {
+		return w.appendCell(xml, cell, rowIndex, columnIndex)
+	}
+	styleIndex, err := w.prepareCell(cell, rowIndex, columnIndex)
+	if err != nil {
+		return xml, err
+	}
+	font := cellRunFont(&cell.style)
+	return appendRichCell(xml, "", w.columnName(columnIndex), w.rowText, styleIndex, cell.text, cell.extra.runs, &font), nil
+}
+
+func (w *workbook) prepareCell(cell *gridCell, rowIndex, columnIndex int) (int, error) {
 	var styleIndex int
 	var err error
 	if columnIndex < w.sheet.styledColumns {
@@ -1023,7 +1098,7 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 		styleIndex, err = w.styleIndex(&cell.style, columnIndex)
 	}
 	if err != nil {
-		return xml, err
+		return 0, err
 	}
 	if cell.listFormula != "" {
 		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2, cell.listLastRow)
@@ -1031,7 +1106,7 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	if cell.formula != "" {
 		w.hasFormulas = true
 	}
-	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+	return styleIndex, nil
 }
 
 func (w *workbook) columnStyleIndex(style *Style, columnIndex int) (int, error) {
@@ -1497,7 +1572,8 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 	if hasFormulas {
 		calculation = `<calcPr fullCalcOnLoad="1"/>`
 	}
-	var overrides, drawingOverrides, mediaDefaults, sheetElements, relationships strings.Builder
+	var overrides, drawingOverrides, commentOverrides, mediaDefaults, sheetElements, relationships strings.Builder
+	vmlDefault := ""
 	for _, kind := range mediaTypes {
 		mediaDefaults.WriteString(`<Default Extension="` + kind.extension() + `" ContentType="` + kind.contentType() + `"/>`)
 	}
@@ -1510,6 +1586,10 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 		overrides.WriteString(`<Override PartName="/xl/` + target + `" ContentType="` + worksheetContentType + `"/>`)
 		if tab.drawingNumber != 0 {
 			drawingOverrides.WriteString(`<Override PartName="/xl/drawings/drawing` + strconv.Itoa(tab.drawingNumber) + `.xml" ContentType="` + drawingContentType + `"/>`)
+		}
+		if tab.hasComments {
+			vmlDefault = vmlContentDefault
+			commentOverrides.WriteString(`<Override PartName="/xl/comments` + id + `.xml" ContentType="` + commentsContentType + `"/>`)
 		}
 		stateAttribute := ""
 		if tab.state != SheetVisible {
@@ -1532,9 +1612,9 @@ func workbookParts(tabs []*sheetRecord, hasFormulas bool, mediaTypes []imageType
 			`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
 			`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
 			`<Default Extension="xml" ContentType="application/xml"/>` +
-			mediaDefaults.String() +
+			mediaDefaults.String() + vmlDefault +
 			`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
-			overrides.String() + drawingOverrides.String() +
+			overrides.String() + drawingOverrides.String() + commentOverrides.String() +
 			`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
 	}, nil
 }
