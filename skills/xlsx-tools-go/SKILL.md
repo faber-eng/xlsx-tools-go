@@ -139,7 +139,7 @@ The function `exportOrders` is your code. It writes all rows, calls `Abort` on a
 
 ## Context and cancel
 
-No function of the library takes a `context.Context`. Check `ctx.Err()` between batches. Stop the export with `Abort`:
+No function of the library takes a `context.Context`. Check `ctx.Err()` between batches. Stop the export with `Abort`. Call it from the goroutine of the writer. For a timeout, check the context between the writes:
 
 ```go
 func exportOrders(ctx context.Context, writer *xlsx.Writer) error {
@@ -351,6 +351,7 @@ func describeReadError(err error) error {
 - To write a file with a password, set `Options.Password`, or `TemplateWriterOptions.Password` for a template. A conversion takes it in `Writer.Password`. **An empty text means no password**, so check that the variable has a value before you use it. The first byte of the output arrives in `Close`. The command line takes `--output-password-file <file>` or the variable `XLSX_TOOLS_OUTPUT_PASSWORD`.
 - To protect a sheet from changes by accident, set `Options.Protection` to `&xlsx.SheetProtection{Password: password, AllowSort: true}`, or use `xlsx.WithProtection` in `AddSheet`. Unlock cells with `Style{Locked: xlsx.LockOff}`, `Column{Locked: xlsx.LockOff}` or `data-locked="false"`. It is not security: to protect the content, use `Options.Password`. Excel sorts only unlocked cells. No protection of the workbook structure and no hidden formulas.
 - Rich text in one cell: `xlsx.RichText(xlsx.Run("Pay "), xlsx.Run("today").Bold().Color("#c00000"))`. For HTML tags such as `<b>` and `<span style="color:red">`, set `Options.RichText`. A number, a formula or a link has no parts. A cell has 1,024 runs at most.
+- A note on a cell: `xlsx.Comment("Check this").WithAuthor("Ann").On(xlsx.Int(42))`, or `data-comment` in HTML. `RichComment` takes runs. A workbook has 65,536 comments at most. Templates and the CSV writer refuse a comment, and the reader does not read comments.
 - Conditional formats: `Options.ConditionalFormats` or `xlsx.WithConditionalFormats`, with `xlsx.CellValueFormat("C2:C", xlsx.OperatorGreaterThan, xlsx.Int(1000)).WithStyle(...)`, `xlsx.ColorScaleFormat` and `xlsx.DataBarFormat`. `C2:C` ends at the last row. Colors are hex only. Never put text from a stranger into a formula. No icon sets, formula rules or text rules.
 
 ### Read formulas

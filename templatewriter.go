@@ -160,7 +160,12 @@ func (t *Template) newWriter(output io.Writer, path *string, options TemplateWri
 				"The template has a {{%s}} cell outside the area, and NewWriter got no value for it. "+
 					"Fix: pass TemplateWriterOptions{Values: map[string]any{\"%s\": ...}} to NewWriter or CreateFile, or remove the cell from the template.", marker.key, marker.key))
 		}
-		if isRichTextValue(raw) {
+		kind := markerValueKind(raw)
+		if kind == ValueComment {
+			return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
+				"The value of {{%s}} has a comment. Comments in a template are not supported yet. Fix: give a plain value.", marker.key))
+		}
+		if kind == ValueRichText {
 			return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
 				"The value of {{%s}} is rich text. Rich text in a cell outside the area is not supported yet. Fix: give a plain value.", marker.key))
 		}
@@ -911,9 +916,12 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 	return options
 }
 
-func isRichTextValue(raw any) bool {
+func markerValueKind(raw any) ValueKind {
 	var cell Cell
-	return fillObjectCell(&cell, raw) == nil && cell.Value.kind == ValueRichText
+	if fillObjectCell(&cell, raw) != nil {
+		return ValueEmpty
+	}
+	return cell.Value.kind
 }
 
 type singleCellCapture struct {
@@ -941,6 +949,7 @@ func (w *TemplateWriter) markerXML(marker markerCell, row int) (string, error) {
 	}
 	var captured gridCell
 	layout := newTableLayout(singleCellCapture{cell: &captured}, w.typing, 0)
+	layout.refuseComments = "Comments in the cells of a template are not supported yet."
 	if err := layout.addRow(Row{Cells: []Cell{cell}}); err != nil {
 		return "", err
 	}

@@ -12,6 +12,7 @@ const (
 	ValueDate
 	ValueFormula
 	ValueRichText
+	ValueComment
 )
 
 type Value struct {
@@ -26,6 +27,7 @@ type Value struct {
 type valueDetail struct {
 	formula FormulaValue
 	rich    *richText
+	comment *commentedValue
 }
 
 func Empty() Value {

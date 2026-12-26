@@ -147,7 +147,11 @@ func (w *workbook) entryCount(mediaCount, extraCharts int) int {
 	if w.sheet != nil && w.sheet.drawing == nil {
 		pending = 1
 	}
-	return fixedEntryCount + len(w.tabs) + 3*(w.drawingSheets+pending) + mediaCount + w.chartCount + extraCharts
+	shared := w.sharedRelationships
+	if pending == 1 && w.sheet.record.hasComments {
+		shared++
+	}
+	return fixedEntryCount + len(w.tabs) + 3*(w.drawingSheets+pending) + mediaCount + w.chartCount + extraCharts + 3*w.commentSheets - shared
 }
 
 func (w *workbook) mediaCount() int {
@@ -184,8 +188,10 @@ func (w *workbook) drawingOf(sheet *openSheet) (*drawingSheet, error) {
 		return nil, err
 	}
 	w.drawingSheets++
-	sheet.drawing = newDrawingSheet(w.drawingDirectory, w.assertDrawingsActive, "anchors-"+strconv.Itoa(sheet.record.sheetID)+".tmp")
-	sheet.drawing.cipher = w.spoolCipher()
+	if sheet.record.hasComments {
+		w.sharedRelationships++
+	}
+	sheet.drawing = &drawingSheet{textSpool: w.newSpool("anchors-"+strconv.Itoa(sheet.record.sheetID)+".tmp", "anchors"), imageIDs: make(map[int]int)}
 	if err := w.checkEntryBudget(w.mediaCount()); err != nil {
 		return nil, err
 	}
@@ -235,10 +241,10 @@ func (w *workbook) writeDrawing(record *sheetRecord, drawing *drawingSheet) erro
 	if err != nil {
 		return err
 	}
-	if err := drawing.writeTo(entry); err != nil {
+	if err := drawing.writeTo(entry, drawingHeader, drawingFooter); err != nil {
 		return err
 	}
-	if err := w.addPart("xl/worksheets/_rels/sheet"+strconv.Itoa(record.sheetID)+".xml.rels", []byte(sheetRelationshipsXML(number))); err != nil {
+	if err := w.addSheetRelationships(record); err != nil {
 		return err
 	}
 	return w.addPart("xl/drawings/_rels/drawing"+strconv.Itoa(number)+".xml.rels", []byte(drawing.relationshipsXML(w.mediaName)))
@@ -284,10 +290,13 @@ func (w *workbook) writeMedia() ([]imageType, error) {
 }
 
 func (w *workbook) disposeImages() error {
-	var drawingErr, storeErr, folderErr error
+	var drawingErr, commentErr, storeErr, folderErr error
 	w.stopDrawings()
 	if w.sheet != nil && w.sheet.drawing != nil {
 		drawingErr = w.sheet.drawing.close()
+	}
+	if w.sheet != nil && w.sheet.comments != nil {
+		commentErr = w.sheet.comments.close()
 	}
 	if w.images != nil {
 		storeErr = w.images.dispose()
@@ -299,7 +308,7 @@ func (w *workbook) disposeImages() error {
 	if folder != "" {
 		folderErr = os.RemoveAll(folder)
 	}
-	return errors.Join(drawingErr, storeErr, folderErr)
+	return errors.Join(drawingErr, commentErr, storeErr, folderErr)
 }
 
 func (w *workbook) placeImage(media int, size pixelSize, alt string, column, row, offsetX, offsetY int) error {

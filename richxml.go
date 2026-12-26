@@ -114,6 +114,12 @@ func appendRichCell(xml []byte, prefix string, column, row []byte, styleIndex in
 	xml = strconv.AppendInt(xml, int64(styleIndex), 10)
 	xml = append(xml, `" t="inlineStr">`...)
 	xml = appendElementStart(xml, prefix, "is>")
+	xml = appendRunsContent(xml, prefix, text, runs, font, false)
+	xml = appendElementEnd(xml, prefix, "is")
+	return appendElementEnd(xml, prefix, "c")
+}
+
+func appendRunsContent(xml []byte, prefix, text string, runs []textRun, font *runFont, plainRuns bool) []byte {
 	emitted := false
 	for index, run := range runs {
 		end := len(text)
@@ -122,7 +128,7 @@ func appendRichCell(xml []byte, prefix string, column, row []byte, styleIndex in
 		}
 		mark := len(xml)
 		xml = appendElementStart(xml, prefix, "r>")
-		if emitted || run.bits != 0 || run.size != 0 {
+		if (emitted && !plainRuns) || run.bits != 0 || run.size != 0 {
 			xml = appendRunProperties(xml, prefix, font, run.runFormat)
 		}
 		xml = appendElementStart(xml, prefix, `t xml:space="preserve">`)
@@ -140,8 +146,7 @@ func appendRichCell(xml []byte, prefix string, column, row []byte, styleIndex in
 		xml = appendElementStart(xml, prefix, `t xml:space="preserve">`)
 		xml = appendElementEnd(xml, prefix, "t")
 	}
-	xml = appendElementEnd(xml, prefix, "is")
-	return appendElementEnd(xml, prefix, "c")
+	return xml
 }
 
 func largestRunSize(runs []textRun) float64 {

@@ -140,6 +140,7 @@ func newAreaFill(plan *templateAreaPlan, index int, owner *TemplateWriter, tag r
 		}
 	}
 	fill.layout = newTableLayout(fill, owner.typing, 0)
+	fill.layout.refuseComments = "Comments in the rows of a template are not supported yet."
 	sheet := owner.areaSheetOf(plan.sheetIndex)
 	fill.mergeBase = sheet.mergeCount
 	for _, earlier := range sheet.areas {

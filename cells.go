@@ -85,11 +85,11 @@ type gridCell struct {
 }
 
 type cellExtra struct {
-	omitted bool
 	runs    []textRun
+	comment *resolvedNote
 }
 
-var omittedCellExtra = &cellExtra{omitted: true}
+var omittedCellExtra = &cellExtra{}
 
 type arrayFormula struct {
 	rangeText   string
@@ -97,7 +97,7 @@ type arrayFormula struct {
 }
 
 func (c *gridCell) isBlank() bool {
-	return c.kind == kindEmpty && c.style == (Style{}) && c.formula == "" && c.image == nil
+	return c.kind == kindEmpty && c.style == (Style{}) && c.formula == "" && c.image == nil && c.extra == nil
 }
 
 func emptyCell(style Style) gridCell {

@@ -51,6 +51,15 @@ type tagAttributes struct {
 	width       string
 	height      string
 	alt         string
+	note        *noteAttributes
+}
+
+type noteAttributes struct {
+	seen   uint16
+	text   string
+	author string
+	width  string
+	height string
 }
 
 func (a *tagAttributes) has(attribute uint16) bool {
@@ -95,12 +104,42 @@ func (a *tagAttributes) read(key, value []byte) {
 		a.set(attributeHeight, &a.height, value)
 	case "alt":
 		a.set(attributeAlt, &a.alt, value)
+	case "data-comment":
+		a.noteOf().set(noteText, &a.note.text, value)
+	case "data-comment-author":
+		a.noteOf().set(noteAuthor, &a.note.author, value)
+	case "data-comment-width":
+		a.noteOf().set(noteWidth, &a.note.width, value)
+	case "data-comment-height":
+		a.noteOf().set(noteHeight, &a.note.height, value)
 	case "data-locked":
 		if !a.has(attributeDataLocked) {
 			a.seen |= attributeDataLocked
 			a.locked = parseLock(value)
 		}
 	}
+}
+
+const (
+	noteText uint16 = 1 << iota
+	noteAuthor
+	noteWidth
+	noteHeight
+)
+
+func (a *tagAttributes) noteOf() *noteAttributes {
+	if a.note == nil {
+		a.note = &noteAttributes{}
+	}
+	return a.note
+}
+
+func (n *noteAttributes) set(attribute uint16, field *string, value []byte) {
+	if n.seen&attribute != 0 {
+		return
+	}
+	n.seen |= attribute
+	*field = string(value)
 }
 
 func parseLock(value []byte) Lock {
@@ -475,6 +514,9 @@ func (p *htmlRowParser) toCell() Cell {
 	if attributes.has(attributeDataList) {
 		cell.List = splitList(attributes.dataList)
 	}
+	if note := attributes.note; note != nil && note.seen&noteText != 0 {
+		cell.Value = p.commentNote(note).On(cell.Value)
+	}
 	return cell
 }
 
@@ -491,6 +533,23 @@ func (p *htmlRowParser) cellValue(value string) Value {
 		return Text(value)
 	}
 	return richValue(value, &richText{runs: runs})
+}
+
+func (p *htmlRowParser) commentNote(given *noteAttributes) CommentNote {
+	width := p.commentNoteSide(given, noteWidth, given.width)
+	height := p.commentNoteSide(given, noteHeight, given.height)
+	return Comment(given.text).WithAuthor(given.author).WithSize(width, height)
+}
+
+func (p *htmlRowParser) commentNoteSide(given *noteAttributes, attribute uint16, text string) int {
+	if given.seen&attribute == 0 {
+		return 0
+	}
+	if side := htmlImageSide(text); side >= minCommentSide && side <= maxCommentSide {
+		return side
+	}
+	p.styles.reportCommentSize()
+	return 0
 }
 
 func splitList(text string) []string {

@@ -228,6 +228,9 @@ func reflectedValue(raw any) (Value, error) {
 	if stringer, isStringer := raw.(fmt.Stringer); isStringer {
 		return Text(stringer.String()), nil
 	}
+	if _, isNote := raw.(CommentNote); isNote {
+		return Empty(), errors.New("xlsx: a comment note needs a value. Use Comment(text).On(value)")
+	}
 	return jsonValue(raw)
 }
 

@@ -76,6 +76,7 @@ type tableLayout struct {
 	packedColumns  []int
 	arrayAreas     arrayAreas
 	allowance      *cellAllowance
+	refuseComments string
 }
 
 func newTableLayout(target layoutTarget, options typingOptions, minimumColumnCount int) *tableLayout {
@@ -404,10 +405,49 @@ func (l *tableLayout) bodyCell(dst *gridCell, input *Cell, rowIndex, column int,
 }
 
 func (l *tableLayout) detailedValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
-	if input.Value.kind == ValueRichText {
+	switch input.Value.kind {
+	case ValueComment:
+		return l.commentValueCell(header, input, rowIndex, column, columnSpan)
+	case ValueRichText:
 		return l.richValueCell(header, input, rowIndex, column, columnSpan)
 	}
 	return l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+}
+
+func (l *tableLayout) commentValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+	if l.refuseComments != "" {
+		return gridCell{}, templateError(TemplateUnsupportedFeature, l.refuseComments)
+	}
+	commented := input.Value.detail.comment
+	if commented.err != nil {
+		return gridCell{}, commented.err
+	}
+	resolved := *input
+	resolved.Value = commented.value
+	if commented.linked {
+		if input.Link != "" {
+			return gridCell{}, fmt.Errorf("xlsx: the cell in row %d has a link value and a link. Use one of them", rowIndex+1)
+		}
+		resolved.Link = commented.url
+	}
+	var cell gridCell
+	var err error
+	switch {
+	case resolved.Value.kind >= ValueFormula:
+		cell, err = l.detailedValueCell(header, &resolved, rowIndex, column, columnSpan)
+	case header:
+		cell, err = l.headerCell(&resolved, rowIndex, column, columnSpan)
+	default:
+		err = l.bodyCell(&cell, &resolved, rowIndex, column, resolved.Type)
+	}
+	if err == nil && commented.note != nil {
+		extra := &cellExtra{comment: commented.note}
+		if cell.extra != nil {
+			extra.runs = cell.extra.runs
+		}
+		cell.extra = extra
+	}
+	return cell, err
 }
 
 func (l *tableLayout) richValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
@@ -435,8 +475,11 @@ func (l *tableLayout) richValueCell(header bool, input *Cell, rowIndex, column, 
 
 func (l *tableLayout) formulaValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
 	formulaValue := input.Value.detail.formula
-	if formulaValue.Result.kind == ValueRichText {
+	switch formulaValue.Result.kind {
+	case ValueRichText:
 		return gridCell{}, formulaValue.Result.detail.rich.err
+	case ValueComment:
+		return gridCell{}, fmt.Errorf("xlsx: the formula result in row %d has a comment. Put the comment on the formula value", rowIndex+1)
 	}
 	if input.Formula != "" {
 		return gridCell{}, fmt.Errorf("xlsx: the cell in row %d has a formula value and a formula. Use one of them", rowIndex+1)
