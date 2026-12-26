@@ -32,7 +32,9 @@ func Convert(output io.Writer, html string, options Options) error {
 	if err != nil {
 		return err
 	}
-	rows, tableCount, err := collectHTMLRows(html, newCSSCache())
+	styles := newCSSCache()
+	styles.readsLocked = settings.layout.protection != nil
+	rows, tableCount, err := collectHTMLRows(html, styles)
 	if err != nil {
 		return err
 	}

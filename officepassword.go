@@ -76,12 +76,16 @@ func (k *packageKey) clearIntegrity() {
 }
 
 func checkPassword(password string) error {
+	return checkNamedPassword(password, "Password")
+}
+
+func checkNamedPassword(password, name string) error {
 	if !utf8.ValidString(password) {
-		return errors.New("xlsx: Password must be valid UTF-8 text")
+		return errors.New("xlsx: " + name + " must be valid UTF-8 text")
 	}
 	units := utf16Length(password)
 	if units == 0 || units > maxPasswordUnits {
-		return errors.New("xlsx: Password must be a string of 1 to 255 UTF-16 units")
+		return errors.New("xlsx: " + name + " must be a string of 1 to 255 UTF-16 units")
 	}
 	return nil
 }

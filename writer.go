@@ -38,6 +38,9 @@ type Options struct {
 	MaxHTMLCells    int64
 	Password        string
 
+	Protection         *SheetProtection
+	ConditionalFormats []ConditionalFormat
+
 	ResolveImage       func(src string) (ImageSource, error)
 	TempDir            string
 	MaxImageBytes      int64
@@ -51,6 +54,7 @@ type Options struct {
 	defaultCells   int64
 	maxSealedBytes int64
 	random         io.Reader
+	rules          *sheetRules
 }
 
 type Compression uint8
@@ -81,6 +85,11 @@ type sheetSettings struct {
 	maxRowHeight   float64
 	autoWidth      AutoWidth
 	maxColumnWidth float64
+	protection     *SheetProtection
+	hasProtection  bool
+	formats        []ConditionalFormat
+	hasFormats     bool
+	shared         *sheetRules
 }
 
 type SheetOption func(*sheetSettings)
@@ -225,6 +234,7 @@ func resolveOptions(options Options) (workbookOptions, error) {
 		maxEntryBytes:   options.maxEntryBytes,
 		async:           options.Async,
 		compression:     options.Compression,
+		random:          options.random,
 	}
 	if err := checkCompression(options.Compression); err != nil {
 		return settings, err
@@ -258,6 +268,13 @@ func resolveOptions(options Options) (workbookOptions, error) {
 	if err := validateSheetLayout(settings.layout); err != nil {
 		return settings, err
 	}
+	rules := options.rules
+	if rules == nil {
+		if rules, err = planSheetRules(options); err != nil {
+			return settings, err
+		}
+	}
+	settings.layout.protection, settings.layout.formats = rules.protection, rules.formats
 	if settings.layout.columnWidths != nil {
 		settings.layout.columnWidths = append([]float64{}, settings.layout.columnWidths...)
 	}
@@ -324,7 +341,7 @@ func (w *Writer) WriteHeader(htmlRows string) error {
 	if err := w.startHeader(); err != nil {
 		return err
 	}
-	rows, _, err := collectHTMLRows(htmlRows, w.styles)
+	rows, _, err := collectHTMLRows(htmlRows, w.htmlStyles())
 	if err != nil {
 		return w.fail(err)
 	}
@@ -367,7 +384,7 @@ func (w *Writer) writeHeaderRows(rows []Row, add func(Row) error) error {
 
 func (w *Writer) WriteChunk(htmlRows string) error {
 	w.dataWritten = true
-	if _, err := parseHTMLText(htmlRows, w.styles, w.addHTMLRow); err != nil {
+	if _, err := parseHTMLText(htmlRows, w.htmlStyles(), w.addHTMLRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()
@@ -375,10 +392,19 @@ func (w *Writer) WriteChunk(htmlRows string) error {
 
 func (w *Writer) WriteHTML(input io.Reader) error {
 	w.dataWritten = true
-	if _, err := parseHTMLRows(input, w.styles, maxHTMLTagBytes, w.imageTagBytes, w.addHTMLRow); err != nil {
+	if _, err := parseHTMLRows(input, w.htmlStyles(), maxHTMLTagBytes, w.imageTagBytes, w.addHTMLRow); err != nil {
 		return w.fail(err)
 	}
 	return w.afterRows()
+}
+
+func (w *Writer) htmlStyles() *cssCache {
+	if sheet := w.workbook.sheet; sheet != nil {
+		w.styles.readsLocked = sheet.protected
+	} else {
+		w.styles.readsLocked = w.workbook.options.layout.protection != nil
+	}
+	return w.styles
 }
 
 func (w *Writer) WriteRows(rows []Row) error {
@@ -423,6 +449,10 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 		return w.fail(err)
 	}
 	namesFirstSheet := w.workbook.totalRows == 0 && len(w.workbook.tabs) == 0
+	layout := settings.layout(namesFirstSheet, w.workbook.options.layout)
+	if err := settings.planRules(&layout, name, w.typing.location); err != nil {
+		return w.fail(err)
+	}
 	w.closeKeys()
 	if err := w.layout.finish(); err != nil {
 		return w.fail(err)
@@ -431,7 +461,7 @@ func (w *Writer) AddSheet(name string, options ...SheetOption) error {
 	if settings.hasPosition {
 		position = settings.position
 	}
-	if err := w.workbook.startSheet(name, position, settings.layout(namesFirstSheet, w.workbook.options.layout)); err != nil {
+	if err := w.workbook.startSheet(name, position, layout); err != nil {
 		return w.fail(err)
 	}
 	w.layout = newTableLayout(w.workbook, w.typing, 0)
@@ -454,6 +484,7 @@ func (s sheetSettings) layout(useFallback bool, fallback sheetLayout) sheetLayou
 		autoWidth:      s.autoWidth,
 		maxColumnWidth: s.maxColumnWidth,
 	}
+	s.inheritRules(&layout, useFallback, fallback)
 	if !useFallback {
 		return layout
 	}

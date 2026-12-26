@@ -34,7 +34,8 @@ type cssKey struct {
 }
 
 type cssCache struct {
-	styles map[cssKey]Style
+	styles      map[cssKey]Style
+	readsLocked bool
 }
 
 func newCSSCache() *cssCache {
@@ -90,6 +91,9 @@ func inheritStyle(rowStyle, cellStyle Style) Style {
 	}
 	if cellStyle.Underline != UnderlineDefault {
 		merged.Underline = cellStyle.Underline
+	}
+	if cellStyle.Locked != LockDefault {
+		merged.Locked = cellStyle.Locked
 	}
 	return merged
 }

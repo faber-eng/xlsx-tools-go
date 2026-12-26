@@ -2,6 +2,8 @@
 
 Decisions for this library, newest first. Read the entry before you change that area.
 
+- [Conditional formats](memory/2026-12-25-conditional-formats.md) - The XML and the messages of npm. The rules are copied one time and checked before the first byte. Formulas and `val` use the Excel escape.
+- [Sheet protection](memory/2026-12-25-sheet-protection.md) - The XML of npm. A sheet without protection has no new check for each cell. `Lock` is not in the style key.
 - [Files with a password](memory/2026-12-25-passwords.md) - Decrypt at read, no plain temporary file. The same codes as npm. A block hash table stops a file that changes after open. The writer gives the bytes of npm and encrypts its temporary files.
 - [Text of the form `_xHHHH_`](memory/2026-12-25-escaped-text.md) - Excel reads it as one character. The writer escapes it only where Excel decodes. The reader decodes each run alone and sheet names.
 - [Cost of small files](memory/2026-12-26-cost-of-small-files.md) — The owner accepted 10 to 11% more processor time for small new files in v0.21.0. The 4% limit against v0.19.1 stays for everything else. Fewer file calls do not help.

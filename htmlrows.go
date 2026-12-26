@@ -31,10 +31,12 @@ const (
 	attributeWidth
 	attributeHeight
 	attributeAlt
+	attributeDataLocked
 )
 
 type tagAttributes struct {
 	seen        uint16
+	locked      Lock
 	style       string
 	class       string
 	colspan     string
@@ -93,7 +95,22 @@ func (a *tagAttributes) read(key, value []byte) {
 		a.set(attributeHeight, &a.height, value)
 	case "alt":
 		a.set(attributeAlt, &a.alt, value)
+	case "data-locked":
+		if !a.has(attributeDataLocked) {
+			a.seen |= attributeDataLocked
+			a.locked = parseLock(value)
+		}
 	}
+}
+
+func parseLock(value []byte) Lock {
+	switch strings.ToLower(jsTrim(string(value))) {
+	case "true":
+		return LockOn
+	case "false":
+		return LockOff
+	}
+	return LockDefault
 }
 
 func (a *tagAttributes) spanOrOne(attribute uint16, value string) int {
@@ -311,7 +328,7 @@ func (p *htmlRowParser) rowOpen(depth int) error {
 	if attributes := p.rowAttributes; attributes != nil {
 		p.tag = tagAttributes{}
 		p.tag.readAll(attributes)
-		p.rowStyle = p.styles.parse(p.tag.style, p.tag.class)
+		p.rowStyle = p.parseStyle(&p.tag)
 	}
 	p.onlyHeaderCells = true
 	p.rowOverflowed = false
@@ -389,9 +406,17 @@ func (p *htmlRowParser) appendCellText(text []byte) {
 	}
 }
 
+func (p *htmlRowParser) parseStyle(attributes *tagAttributes) Style {
+	style := p.styles.parse(attributes.style, attributes.class)
+	if p.styles.readsLocked {
+		style.Locked = attributes.locked
+	}
+	return style
+}
+
 func (p *htmlRowParser) toCell() Cell {
 	attributes := &p.cellAttributes
-	style := inheritStyle(p.rowStyle, p.styles.parse(attributes.style, attributes.class))
+	style := inheritStyle(p.rowStyle, p.parseStyle(attributes))
 	if attributes.has(attributeDataFormat) && jsTrim(attributes.dataFormat) != "" {
 		style.NumberFormat = attributes.dataFormat
 	}
