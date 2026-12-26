@@ -15,6 +15,7 @@
 - After `Abort`, each write method and `Close` returns a `*ReadError` with `CodeClosed`, which wraps the cause. This is true for the call that runs at that time and for each later call. So `errors.Is(err, context.DeadlineExceeded)` works after a timeout. Before, a call returned "the writer is closed", an error of the output, or no error. If your code compares the text, use `errors.Is` or the code.
 - The `CloseWithError` method of your own output can now run while its `Write` runs. Make it safe for two goroutines if you call `Abort` from a different goroutine.
 - A panic that leaves a call of a `Writer` or a `CSVWriter` now aborts the writer and removes its temporary files. The `Logger` then gets "Export stopped: xlsx: the writer stopped on a panic". `runtime.Goexit` in a callback does the same.
+- **Each `WriteRow` call of a `CSVWriter` needs about 10 nanoseconds more processor time than in 0.26.0.** This is the price of the safe `Abort`. A row of one short text shows it most: about 16% more, or about 0.01 seconds for 1,000,000 rows. `WriteRows` pays this price one time for each call, not for each row.
 
 ## 0.26.0 (2026-12-27)
 
