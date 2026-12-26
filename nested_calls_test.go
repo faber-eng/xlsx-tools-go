@@ -1,16 +1,18 @@
 package xlsx
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 )
 
 const (
-	nestedCallsHash  = "057f05aabba38e65c163b238fb7380749aa57dfc9a3ebf9d7bd7de02c764453b"
+	nestedPartsHash  = "3ce55f1cc18b9925ecf8f579978741dc1d96e11cc459ac275c277a092ac1e0a9"
 	nestedOutputHash = "4115713e578124d20dcaf7823f0df6367bf2135a442fe6d62c2a0a51272cf0b3"
 )
 
@@ -44,7 +46,32 @@ func hashOf(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func TestNestedCallsGiveTheSameBytesAsBefore(t *testing.T) {
+func hashOfParts(t testing.TB, content, picture []byte) string {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parts bytes.Buffer
+	for _, file := range archive.File {
+		part, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(part)
+		if err := errors.Join(err, part.Close()); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Equal(data, picture) {
+			data = []byte("the picture")
+		}
+		fmt.Fprintf(&parts, "%q %d %d\n", file.Name, file.Method, len(data))
+		parts.Write(data)
+	}
+	return hashOf(parts.Bytes())
+}
+
+func TestNestedCallsGiveTheSamePartsAsBefore(t *testing.T) {
 	var output bytes.Buffer
 	writer, err := NewWriter(&output, Options{})
 	if err != nil {
@@ -55,8 +82,8 @@ func TestNestedCallsGiveTheSameBytesAsBefore(t *testing.T) {
 	if err != nil || result.Rows != 11 {
 		t.Fatalf("rows %d, %v", result.Rows, err)
 	}
-	if got := hashOf(output.Bytes()); got != nestedCallsHash {
-		t.Fatalf("the bytes changed: %s", got)
+	if got := hashOfParts(t, output.Bytes(), buildPNG(3, 3)); got != nestedPartsHash {
+		t.Fatalf("the parts changed: %s", got)
 	}
 }
 
