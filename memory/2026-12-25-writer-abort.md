@@ -20,3 +20,9 @@
 - The image store reads the stop flag before each write to the spool, so a long picture read ends at its next block. The folder goes away when the call ends. A reader that blocks in `Read` keeps the folder until it returns.
 - An aborted workbook keeps its sheet record, because `RowCount` can read it.
 - The commit point of an output with no file is the end of `Close`, for all three writers.
+
+**Both atomic additions of a call are necessary (2026-12-26)**
+- Do not remove one of them to make a benchmark faster. At the start, a call shows that it runs, and then it looks for a stop. At the end, it shows that it does not run, and then it looks for a stop. `Abort` sets the stop, and then it looks for a running call.
+- Each side must write first and read after that. Without this order at the start, a call and the clean-up can run at the same time. Without it at the end, each side can leave the clean-up to the other side, and the temporary file stays.
+- The defer in each call is necessary for a panic and for `runtime.Goexit`.
+- The cost is approximately 15 ns for each call on one PC. The two additions are 9 ns of this. A row with one short text shows the cost most. `WriteRows` pays it one time for each call.
