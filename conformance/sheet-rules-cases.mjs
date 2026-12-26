@@ -38,7 +38,7 @@ function protectionCases(add) {
     ]))
     add('protect-first-sheet-option', { protection: { password: 'edit' } }, [sheet('named'), rows(row(1)), sheet('plain'), rows(row(2))])
     add('protect-first-sheet-off', { protection: true }, [sheet('named', { protection: false }), chunk(LOCKED_HTML)])
-    add('unlocked-cell-styles', { protection: true }, [
+    add('unlocked-cell-styles', { protection: true, dateTimeZone: 'utc' }, [
         rows({ cells: [{ value: 1 }, { value: 2, style: { locked: false } }, { value: 3, style: { locked: true } }, { value: null, style: { locked: false } }] }),
         rows({ cells: [{ value: 'link', link: 'https://example.com', style: { locked: false } }, { value: { date: '2026-01-01T00:00:00Z' }, style: { locked: false } }] }),
         rows({ cells: [{ value: 'f', formula: 'A1+1', style: { locked: false } }, { value: 'x', list: ['x', 'y'], style: { locked: false } }] }),

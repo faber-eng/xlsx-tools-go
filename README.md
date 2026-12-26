@@ -848,7 +848,7 @@ if _, err := writer.Close(); err != nil {
 - `Date` from 1900-03-01. It uses `Options.Location`.
 - `Formula("$H$1").Value()`, with or without the leading `=`. A `Text` is always a text.
 
-**Style.** `ConditionalStyle` has `Color`, `BackgroundColor`, `FontWeight` (`"normal"` or `"bold"`), `Italic`, `Underline` and `Strike`. Set one field or more. A color is hex text: `#rgb`, `#rrggbb` or `#aarrggbb`, with or without `#`. A color name is an error.
+**Style.** `ConditionalStyle` has `Color`, `BackgroundColor`, `FontWeight` (`"normal"` or `"bold"`), `Italic`, `Underline` and `Strike`. `Italic` is `ItalicOn` or `ItalicOff`. `Underline` and `Strike` have the same two values: `UnderlineOn`, `UnderlineOff`, `StrikeOn` and `StrikeOff`. Set one field or more. A color is hex text: `#rgb`, `#rrggbb` or `#aarrggbb`, with or without `#`. A color name is an error.
 
 **Points** of a color scale. Give two points (the minimum and the maximum) or three points (with a middle point).
 
