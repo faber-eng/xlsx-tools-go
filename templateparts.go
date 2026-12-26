@@ -312,14 +312,18 @@ func chartFix(set *planSet, where string, areaSheetKeys []string) *xmlRewriteHan
 					if len(text) > maxNameFormulaChars && utf16Length(text) > maxNameFormulaChars {
 						return "", readError(CodeLimit, fmt.Sprintf("A formula in %s is longer than %d characters", where, maxNameFormulaChars))
 					}
-					moved, err := set.move(text, moveOptions{owner: -1, where: "part " + where, inside: -1, singleCellGrows: grows})
+					escaped := escapeForms(text)
+					moved, err := set.move(escaped, moveOptions{owner: -1, where: "part " + where, inside: -1, singleCellGrows: grows})
 					if err != nil {
 						return "", err
 					}
-					if moved != text || mentionsSheet(text, areaSheetKeys) {
+					if moved != escaped || mentionsSheet(escaped, areaSheetKeys) {
 						dropCache = true
 					}
-					return moved, nil
+					if moved == escaped {
+						return text, nil
+					}
+					return decodeEscapes(moved), nil
 				}, maxNameFormulaChars+1)
 			case dropCache && isChartCache(name):
 				edit.drop()

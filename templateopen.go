@@ -84,10 +84,11 @@ type areaChoice struct {
 }
 
 type templateSheetPlan struct {
-	name  string
-	index int
-	part  string
-	state SheetState
+	name      string
+	shownName string
+	index     int
+	part      string
+	state     SheetState
 }
 
 type templateBase struct {
@@ -278,7 +279,7 @@ func describeRows(rows []*markerRow, sheets []templateSheetPlan) string {
 		if len(row.markers) > 4 {
 			more = ", ..."
 		}
-		parts = append(parts, fmt.Sprintf("sheet \"%s\" row %d (%s%s)", sheets[row.sheetIndex].name, row.row, strings.Join(keys, ", "), more))
+		parts = append(parts, fmt.Sprintf("sheet \"%s\" row %d (%s%s)", sheets[row.sheetIndex].shownName, row.row, strings.Join(keys, ", "), more))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -352,7 +353,7 @@ func deriveAreas(base *templateBase, values map[string]any) ([]areaChoice, error
 			if choices[index].sheetIndex == choices[other].sheetIndex && choices[index].row == choices[other].row {
 				return nil, templateError(TemplateBadArea, fmt.Sprintf(
 					"The areas \"%s\" and \"%s\" are in the same row %d of the sheet \"%s\". The library cannot fill areas that are side by side. Fix: put each area in its own rows.",
-					choices[index].name, choices[other].name, choices[index].row, base.sheets[choices[index].sheetIndex].name))
+					choices[index].name, choices[other].name, choices[index].row, base.sheets[choices[index].sheetIndex].shownName))
 			}
 		}
 	}
@@ -364,7 +365,7 @@ func deriveAreas(base *templateBase, values map[string]any) ([]areaChoice, error
 			if choice.sheetIndex == marker.sheetIndex && choice.row == marker.row {
 				return nil, templateError(TemplateBadArea, fmt.Sprintf(
 					"The cell %s%d on the sheet \"%s\" has {{%s}}, a single value, in the row of the area \"%s\". Fix: move the cell out of the area row, or remove the key from values.",
-					appendColumnName(nil, marker.column-1), marker.row, base.sheets[marker.sheetIndex].name, marker.key, choice.name))
+					appendColumnName(nil, marker.column-1), marker.row, base.sheets[marker.sheetIndex].shownName, marker.key, choice.name))
 			}
 		}
 	}
@@ -419,13 +420,13 @@ func sheetKey(name string) string {
 func sheetIndexByName(sheets []templateSheetPlan, name string, worksheetIndexes []int) (int, error) {
 	key := sheetKey(name)
 	for _, index := range worksheetIndexes {
-		if sheetKey(sheets[index].name) == key {
+		if sheetKey(sheets[index].shownName) == key {
 			return index, nil
 		}
 	}
 	names := make([]string, 0, len(worksheetIndexes))
 	for _, index := range worksheetIndexes {
-		names = append(names, sheets[index].name)
+		names = append(names, sheets[index].shownName)
 	}
 	return -1, templateError(TemplateNoArea, fmt.Sprintf("The template has no sheet named \"%s\". The sheets are: %s.", name, listNames(names)))
 }
@@ -612,7 +613,7 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 				part = resolveTarget(baseDirectory, related.target)
 			}
 		}
-		sheets = append(sheets, templateSheetPlan{name: item.name, index: index, part: part, state: item.state})
+		sheets = append(sheets, templateSheetPlan{name: item.name, shownName: decodeEscapes(item.name), index: index, part: part, state: item.state})
 	}
 	sharedStringsPart, stylesPart, calcChainPart := "", "", ""
 	for _, item := range workbookRels.items {
@@ -674,7 +675,7 @@ func buildTemplateBase(archive *zipArchive, closed *atomic.Bool, maxUncompressed
 	var expandedBudget int64
 	for _, index := range worksheetIndexes {
 		scan := newWorksheetScan(sheetScanOptions{
-			partName: sheets[index].part, sheetName: sheets[index].name, sheetIndex: index, placeholders: placeholders.found,
+			partName: sheets[index].part, sheetName: sheets[index].shownName, sheetIndex: index, placeholders: placeholders.found,
 			markerBudget: &budget, maxExpandedChars: maxUncompressed, expandedBudget: &expandedBudget,
 		})
 		if _, err := scanArchivePart(archive, closed, sheets[index].part, scan, true); err != nil {
@@ -892,13 +893,13 @@ func resolveArea(choice areaChoice, target templateSheetPlan, scan areaRowScan) 
 	if choice.kind == areaFromMarkers && choice.name != defaultAreaName {
 		prefixLength = len(choice.name) + 1
 	}
-	cells, err := buildCells(scan.cells, firstColumn, lastColumn, target.name, choice.row, prefixLength)
+	cells, err := buildCells(scan.cells, firstColumn, lastColumn, target.shownName, choice.row, prefixLength)
 	if err != nil {
 		return templateAreaPlan{}, err
 	}
 	keys, keySlots := buildKeyMap(cells, choice.tableColumns, firstColumn)
 	return templateAreaPlan{
-		name: choice.name, sheetIndex: choice.sheetIndex, sheetName: target.name, sheetPart: target.part, row: choice.row,
+		name: choice.name, sheetIndex: choice.sheetIndex, sheetName: target.shownName, sheetPart: target.part, row: choice.row,
 		firstColumn: firstColumn, lastColumn: lastColumn, keys: keys, kind: choice.kind, tablePart: choice.tablePart, cells: cells,
 		keySlots: keySlots, merges: scan.merges, rowsBelow: scan.rowsBelow, sharedMasters: scan.sharedMasters, rowExists: scan.seen,
 		previousRow: scan.previousRow, hasKeys: len(keys) > 0,
@@ -955,7 +956,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 		}
 		sheetIndex := index
 		options := sheetScanOptions{
-			partName: part, sheetName: sheets[index].name, sheetIndex: index, placeholders: base.placeholders, markerBudget: new(int),
+			partName: part, sheetName: sheets[index].shownName, sheetIndex: index, placeholders: base.placeholders, markerBudget: new(int),
 			maxExpandedChars: base.maxUncompressed, expandedBudget: &expandedBudget,
 			check: func(text, where string, rule bool) (bool, error) {
 				set := hypothetical
@@ -1071,7 +1072,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			if _, refused := worksheetRefusedRelationships[kind]; refused {
 				return nil, templateError(TemplateUnsupportedFeature, fmt.Sprintf(
 					"The sheet \"%s\" has a %s (%s), which is a pivot table, a query table, an OLE object or a form control. The library cannot move it when it adds rows. Fix: put the area on a sheet without it.",
-					sheet.name, kind, target))
+					sheet.shownName, kind, target))
 			}
 			switch kind {
 			case "drawing":
@@ -1084,7 +1085,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 					element = "threadedComment"
 				}
 				scan := &attributeScan{element: element, attribute: "ref", onValue: func(value string) error {
-					return refuseCommentsBelow(target, value, firstRow, sheet.name)
+					return refuseCommentsBelow(target, value, firstRow, sheet.shownName)
 				}}
 				if _, err := scanArchivePart(archive, closed, target, scan, false); err != nil {
 					return nil, err
@@ -1154,7 +1155,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			if !exists {
 				continue
 			}
-			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys}
+			scan := &formulaTextScan{names: map[string]struct{}{"f": {}}, mover: planMover{hypothetical}, owner: -1, where: entry.name, sheetKeys: areaSheetKeys, isChart: true}
 			if _, err := scanArchivePart(archive, closed, entry.name, scan, true); err != nil {
 				return nil, err
 			}
@@ -1386,7 +1387,7 @@ func listMarkers(base *templateBase) []TemplateMarkerInfo {
 	for _, marker := range base.markers {
 		name, _, _ := splitAreaKey(marker.key)
 		cell := string(appendColumnName(nil, marker.column-1)) + fmt.Sprint(marker.row)
-		list = append(list, TemplateMarkerInfo{Key: marker.key, Area: name, Sheet: base.sheets[marker.sheetIndex].name, Cell: cell})
+		list = append(list, TemplateMarkerInfo{Key: marker.key, Area: name, Sheet: base.sheets[marker.sheetIndex].shownName, Cell: cell})
 	}
 	return list
 }

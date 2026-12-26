@@ -10,7 +10,7 @@ import (
 
 const (
 	maxContentTypeOverrides = 40000
-	maxSharedItemTextChars  = 260
+	maxSharedItemTextChars  = 7 * 260
 	maxFillNameDigits       = 15
 	maxTableColumns         = 16384
 	fillNamePrefix          = "_fill_"
@@ -161,6 +161,8 @@ type placeholderScan struct {
 	found    map[int]string
 	index    int
 	buffer   []byte
+	runStart int
+	decoded  []byte
 	units    int
 	tooLong  bool
 	inItem   bool
@@ -182,6 +184,7 @@ func (s *placeholderScan) open(name []byte, _ *xmlAttributes) error {
 		s.index++
 		s.inItem = true
 		s.buffer = s.buffer[:0]
+		s.runStart = 0
 		s.units = 0
 		s.tooLong = false
 		s.phonetic = 0
@@ -189,6 +192,7 @@ func (s *placeholderScan) open(name []byte, _ *xmlAttributes) error {
 		s.phonetic++
 	case "t":
 		if s.inItem && s.phonetic == 0 {
+			s.endRun()
 			s.reading = true
 		}
 	}
@@ -200,18 +204,27 @@ func (s *placeholderScan) text(text []byte) error {
 		return nil
 	}
 	if len(text) > 3*maxSharedItemTextChars {
-		s.tooLong = true
-		s.buffer = s.buffer[:0]
+		s.discard()
 		return nil
 	}
 	s.units += utf16UnitsOfBytes(text)
 	if s.units > maxSharedItemTextChars {
-		s.tooLong = true
-		s.buffer = s.buffer[:0]
+		s.discard()
 		return nil
 	}
 	s.buffer = append(s.buffer, text...)
 	return nil
+}
+
+func (s *placeholderScan) discard() {
+	s.tooLong = true
+	s.buffer = s.buffer[:0]
+	s.runStart = 0
+}
+
+func (s *placeholderScan) endRun() {
+	s.buffer, s.decoded = appendDecodedRun(s.buffer, s.runStart, s.decoded)
+	s.runStart = len(s.buffer)
 }
 
 func (s *placeholderScan) close(name []byte) error {
@@ -222,9 +235,10 @@ func (s *placeholderScan) close(name []byte) error {
 		s.phonetic--
 	case "si":
 		s.inItem = false
-		if s.tooLong || s.units < 5 {
+		if s.tooLong {
 			return nil
 		}
+		s.endRun()
 		key, ok := matchPlaceholder(string(s.buffer))
 		if !ok {
 			return nil
@@ -403,10 +417,10 @@ func (s *tableScan) open(name []byte, attributes *xmlAttributes) error {
 	switch string(name) {
 	case "table":
 		value, _ := attributes.get("name")
-		s.name = string(value)
+		s.name = decodeEscapes(string(value))
 		s.displayName = s.name
 		if display, found := attributes.get("displayName"); found {
-			s.displayName = string(display)
+			s.displayName = decodeEscapes(string(display))
 		}
 		ref, _ := attributes.get("ref")
 		s.ref = string(ref)
@@ -421,7 +435,7 @@ func (s *tableScan) open(name []byte, attributes *xmlAttributes) error {
 			return readError(CodeLimit, fmt.Sprintf("A table has more than %d columns", maxTableColumns))
 		}
 		value, _ := attributes.get("name")
-		s.columns = append(s.columns, string(value))
+		s.columns = append(s.columns, decodeEscapes(string(value)))
 	}
 	return nil
 }
@@ -436,6 +450,7 @@ type formulaTextScan struct {
 	owner     int
 	where     string
 	sheetKeys []string
+	isChart   bool
 	affected  bool
 	mentions  bool
 	buffer    []byte
@@ -478,6 +493,11 @@ func (s *formulaTextScan) close(name []byte) error {
 	units := s.units
 	s.buffer = s.buffer[:0]
 	s.units = 0
+	if s.isChart {
+		escaped := escapeForms(text)
+		units += len(escaped) - len(text)
+		text = escaped
+	}
 	if units > maxNameFormulaChars {
 		return readError(CodeLimit, fmt.Sprintf("A formula in %s is longer than %d characters", s.where, maxNameFormulaChars))
 	}

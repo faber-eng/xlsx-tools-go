@@ -832,7 +832,7 @@ func (w *TemplateWriter) fillOptions(sheetIndex int) sheetFillOptions {
 	plan := w.plan
 	areaSheet := w.areaSheetOf(sheetIndex)
 	options := sheetFillOptions{
-		sheetName: plan.sheets[sheetIndex].name,
+		sheetName: plan.sheets[sheetIndex].shownName,
 		partName:  plan.sheets[sheetIndex].part,
 		getPlan:   func() (*rowInsertPlan, error) { return w.planSet.planOf(sheetIndex) },
 		moveFormula: func(text string, where func() string, rule bool) (string, error) {

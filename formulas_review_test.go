@@ -206,10 +206,10 @@ func TestMergeOverAnArrayRangeIsAllowedLikeNpm(t *testing.T) {
 	}
 }
 
-func TestWriterDoesNotEscapeEscapeLookingFormulaText(t *testing.T) {
+func TestWriterEscapesEscapeLookingFormulaText(t *testing.T) {
 	file := mustWriteFormulaRows(t, [][]Value{{Text("_x0041_"), formulaCell(`"_x0041_"&"_x0000_"`, Number(1))}})
 	sheet := writtenSheet(t, file)
-	if !strings.Contains(sheet, `<f>&quot;_x0041_&quot;&amp;&quot;_x0000_&quot;</f>`) || !strings.Contains(sheet, `<t xml:space="preserve">_x0041_</t>`) {
+	if !strings.Contains(sheet, `<f>&quot;_x005F_x0041_&quot;&amp;&quot;_x005F_x0000_&quot;</f>`) || !strings.Contains(sheet, `<t xml:space="preserve">_x005F_x0041_</t>`) {
 		t.Fatal(sheet)
 	}
 }

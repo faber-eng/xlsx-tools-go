@@ -289,7 +289,7 @@ func (r *styleRegistry) appendNumberFormats(dst []byte) []byte {
 		dst = append(dst, `<numFmt numFmtId="`...)
 		dst = strconv.AppendInt(dst, int64(firstCustomNumberFormatID+index), 10)
 		dst = append(dst, `" formatCode="`...)
-		dst = appendEscapedXML(dst, formatCode)
+		dst = appendExcelText(dst, formatCode)
 		dst = append(dst, `"/>`...)
 	}
 	return append(dst, "</numFmts>"...)

@@ -491,7 +491,7 @@ func (w *Workbook) load() error {
 				part = resolveTarget(baseDirectory, item.target)
 			}
 		}
-		w.sheets = append(w.sheets, SheetInfo{Name: sheet.name, Index: index, State: sheet.state, Type: sheetType})
+		w.sheets = append(w.sheets, SheetInfo{Name: decodeEscapes(sheet.name), Index: index, State: sheet.state, Type: sheetType})
 		w.sheetParts = append(w.sheetParts, part)
 	}
 	for _, item := range related.items {

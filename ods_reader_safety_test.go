@@ -584,3 +584,37 @@ func TestAnODSTagOverTheTokenLimitStopsTheOpen(t *testing.T) {
 		wantReadFailure(t, fmt.Sprint(padding), err, CodeLimit, "longer than")
 	}
 }
+
+func TestMaxUncompressedBytesCountsAnODSSheetTheSameFromTheZipAndTheTemporaryFile(t *testing.T) {
+	var tables strings.Builder
+	for index := range 4 {
+		tables.WriteString(odsTestTable(fmt.Sprintf("S%d", index), odsRow(odsWord(strings.Repeat("a", 1000))), ""))
+	}
+	file := buildTestODS(t, tables.String(), odsFile{})
+	for _, minimum := range []int64{odsMinimumDroppedBytes, 0} {
+		directory := isolateTemporaryDirectory(t)
+		workbook, err := OpenWorkbookReader(bytes.NewReader(file), int64(len(file)), WithMaxUncompressedBytes(1<<20))
+		if err != nil {
+			t.Fatal(err)
+		}
+		workbook.ods.ranges.minimumDropped = minimum
+		spent := func(sheet int) int64 {
+			before := workbook.ods.inflate.remaining.Load()
+			if _, err := odsSheetRows(workbook, sheet); err != nil {
+				t.Fatal(err)
+			}
+			return before - workbook.ods.inflate.remaining.Load()
+		}
+		for range 3 {
+			spent(3)
+		}
+		size := workbook.ods.content.sheets[3].end - workbook.ods.content.sheets[3].start
+		if got := spent(3); got != size {
+			t.Errorf("minimum %d: the late sheet has %d bytes, and the limit counted %d", minimum, size, got)
+		}
+		if spooled := len(temporaryFiles(t, directory)) > 0; spooled != (minimum == 0) {
+			t.Errorf("minimum %d: temporary file %v", minimum, spooled)
+		}
+		workbook.Close()
+	}
+}

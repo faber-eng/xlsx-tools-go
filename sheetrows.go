@@ -64,6 +64,7 @@ type sheetRowsHandler struct {
 	phoneticDepth int
 	valueText     []byte
 	inlineText    []byte
+	runStart      int
 	decoded       []byte
 	formula       *sheetFormulas
 }
@@ -135,9 +136,11 @@ func (h *sheetRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 	case "is":
 		h.inInline = true
 		h.inlineText = h.inlineText[:0]
+		h.runStart = 0
 		h.hasValue = true
 	case "t":
 		if h.inInline && h.phoneticDepth == 0 {
+			h.endRun()
 			h.inInlineText = true
 			h.wantText = true
 		}
@@ -288,6 +291,7 @@ func (h *sheetRowsHandler) openCell(attributes *xmlAttributes) error {
 	h.hasValue = false
 	h.valueText = h.valueText[:0]
 	h.inlineText = h.inlineText[:0]
+	h.runStart = 0
 	if h.formula != nil {
 		h.formula.kind = formulaNone
 	}
@@ -370,7 +374,8 @@ func (h *sheetRowsHandler) cellValue() (Value, error) {
 		}
 		return Value{}, h.badCell(fmt.Sprintf("it points to the shared string %s, which does not exist", text))
 	case cellInline:
-		return h.textValue(h.inlineText), nil
+		h.endRun()
+		return Text(validUTF8String(h.inlineText)), nil
 	case cellFormulaText:
 		return h.textValue(text), nil
 	case cellBoolean:
@@ -381,6 +386,11 @@ func (h *sheetRowsHandler) cellValue() (Value, error) {
 		}
 	}
 	return Text(validUTF8String(text)), nil
+}
+
+func (h *sheetRowsHandler) endRun() {
+	h.inlineText, h.decoded = appendDecodedRun(h.inlineText, h.runStart, h.decoded)
+	h.runStart = len(h.inlineText)
 }
 
 func (h *sheetRowsHandler) textValue(text []byte) Value {

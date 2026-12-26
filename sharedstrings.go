@@ -97,7 +97,16 @@ type sharedStringsHandler struct {
 	wantText      bool
 	phoneticDepth int
 	current       []byte
+	runStart      int
 	decoded       []byte
+}
+
+func appendDecodedRun(text []byte, runStart int, scratch []byte) ([]byte, []byte) {
+	if !hasEscapes(text[runStart:]) {
+		return text, scratch
+	}
+	scratch = appendDecodedEscapes(scratch[:0], text[runStart:])
+	return append(text[:runStart], scratch...), scratch
 }
 
 func (h *sharedStringsHandler) wantsText() bool {
@@ -108,14 +117,21 @@ func (h *sharedStringsHandler) open(name []byte, _ *xmlAttributes) error {
 	switch string(name) {
 	case "t":
 		if h.phoneticDepth == 0 {
+			h.endRun()
 			h.wantText = true
 		}
 	case "rPh":
 		h.phoneticDepth++
 	case "si":
 		h.current = h.current[:0]
+		h.runStart = 0
 	}
 	return nil
+}
+
+func (h *sharedStringsHandler) endRun() {
+	h.current, h.decoded = appendDecodedRun(h.current, h.runStart, h.decoded)
+	h.runStart = len(h.current)
 }
 
 func (h *sharedStringsHandler) text(text []byte) error {
@@ -133,15 +149,13 @@ func (h *sharedStringsHandler) close(name []byte) error {
 	case "rPh":
 		h.phoneticDepth--
 	case "si":
+		h.endRun()
 		text := h.current
-		if hasEscapes(text) {
-			h.decoded = appendDecodedEscapes(h.decoded[:0], text)
-			text = h.decoded
-		}
 		if !utf8.Valid(text) {
 			text = []byte(validUTF8String(text))
 		}
 		h.current = h.current[:0]
+		h.runStart = 0
 		return h.table.add(text)
 	}
 	return nil
