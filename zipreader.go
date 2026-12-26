@@ -60,6 +60,14 @@ func readAtFull(source io.ReaderAt, offset int64, buffer []byte) error {
 	if err == nil || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return readError(CodeBadZip, "The file ends before the end of a zip record")
 	}
+	return sourceError(err)
+}
+
+func sourceError(err error) error {
+	var failure *ReadError
+	if errors.As(err, &failure) {
+		return failure
+	}
 	return readErrorCause(CodeIO, "Cannot read the file: "+err.Error(), err)
 }
 
@@ -171,7 +179,7 @@ func directoryReadError(err error) error {
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return readError(CodeBadZip, "The zip directory is not complete")
 	}
-	return readErrorCause(CodeIO, "Cannot read the file: "+err.Error(), err)
+	return sourceError(err)
 }
 
 func openZipArchive(source io.ReaderAt, size int64) (*zipArchive, error) {
@@ -304,9 +312,13 @@ type entryReader struct {
 	err      error
 }
 
+func encryptedEntryMessage(name string) string {
+	return fmt.Sprintf("The zip entry %s is encrypted. The reader cannot open it, with or without a password.", name)
+}
+
 func (a *zipArchive) open(entry zipEntry, closed *atomic.Bool) (*entryReader, error) {
 	if entry.encrypted {
-		return nil, readError(CodeEncrypted, fmt.Sprintf("The zip entry %s is encrypted", entry.name))
+		return nil, readError(CodeEncrypted, encryptedEntryMessage(entry.name))
 	}
 	if entry.method != 0 && entry.method != 8 {
 		return nil, readError(CodeUnsupported, fmt.Sprintf("The zip entry %s uses compression method %d. The reader supports only methods 0 and 8.", entry.name, entry.method))
@@ -375,9 +387,13 @@ func (r *entryReader) Read(buffer []byte) (int, error) {
 	if errors.Is(err, io.EOF) {
 		return count, r.finish()
 	}
-	if r.closed.Load() {
+	var failure *ReadError
+	switch {
+	case r.closed.Load():
 		r.err = readErrorCause(CodeClosed, "The workbook is closed", err)
-	} else {
+	case errors.As(err, &failure):
+		r.err = failure
+	default:
 		r.err = readErrorCause(CodeBadZip, fmt.Sprintf("The zip entry %s cannot be read: %s", r.name, err), err)
 	}
 	return count, r.err

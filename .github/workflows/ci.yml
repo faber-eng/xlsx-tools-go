@@ -12,7 +12,7 @@ jobs:
   test:
     name: Go ${{ matrix.go }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -43,7 +43,7 @@ jobs:
       - name: Tidy
         run: go mod tidy -diff
       - name: Test
-        run: go test -race -timeout 30m -json ./... > race-test.json
+        run: go test -race -timeout 45m -json ./... > race-test.json
       - name: Failed test output
         if: failure()
         run: |

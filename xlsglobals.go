@@ -23,6 +23,7 @@ type xlsGlobals struct {
 	globalsEnd   int64
 	date1904     bool
 	dataOffset   int64
+	encryption   *xlsEncryption
 }
 
 type xlsGlobalsData struct {
@@ -64,8 +65,10 @@ func (g *globalsDepth) leave() {
 
 type xlsOpenHandler struct {
 	globalsDepth
-	globals xlsGlobals
-	started bool
+	globals       xlsGlobals
+	started       bool
+	filePass      []byte
+	encryptedFrom int64
 }
 
 func (h *xlsOpenHandler) record(id uint16, body []byte, streamOffset int64) error {
@@ -110,7 +113,12 @@ func (h *xlsOpenHandler) checkBOF(body []byte, streamOffset int64) error {
 func (h *xlsOpenHandler) globalRecord(id uint16, body []byte, streamOffset int64) error {
 	switch id {
 	case recFilepass:
-		return readError(CodeEncrypted, "The .xls file is encrypted. The reader does not open files with a password.")
+		if h.filePass != nil {
+			return badXLS("The .xls file has two FILEPASS records.")
+		}
+		h.filePass = append(make([]byte, 0, len(body)), body...)
+		h.encryptedFrom = streamOffset + biffHeaderBytes + int64(len(body))
+		h.complete = true
 	case recDatemode:
 		if len(body) < 2 {
 			return shortRecord(id, streamOffset)
@@ -272,9 +280,9 @@ func (h *xlsDataHandler) dateStyleFlags() (dateStyleFlags, error) {
 	return flags, nil
 }
 
-func (c *compoundFile) runPass(offset int64, handler biffHandler, budget *readBudget) error {
+func (c *compoundFile) runPass(offset int64, handler biffHandler, budget *readBudget, encryption *xlsEncryption) error {
 	reader := newBiffReader(handler, offset)
-	err := c.readStream(offset, int64(c.workbook.size), budget, func(chunk []byte) error {
+	err := c.workbookStream(offset, int64(c.workbook.size), budget, encryption, func(chunk []byte) error {
 		if err := reader.write(chunk); err != nil {
 			return err
 		}
@@ -295,13 +303,34 @@ func (c *compoundFile) runPass(offset int64, handler biffHandler, budget *readBu
 	return badXLS("The Workbook stream ends before the end of the workbook globals.")
 }
 
-func (c *compoundFile) readGlobals(budget *readBudget) (xlsGlobals, error) {
+func (c *compoundFile) readGlobals(budget *readBudget, password string) (xlsGlobals, error) {
 	handler := &xlsOpenHandler{globals: xlsGlobals{dataOffset: -1}}
-	if err := c.runPass(0, handler, budget); err != nil {
+	if err := c.runPass(0, handler, budget, nil); err != nil {
 		return xlsGlobals{}, err
 	}
+	var encryption *xlsEncryption
+	if handler.filePass != nil {
+		pass, err := parseFilePass(handler.filePass)
+		if err != nil {
+			return xlsGlobals{}, err
+		}
+		keys, err := unlockXls(pass, password)
+		if err != nil {
+			return xlsGlobals{}, err
+		}
+		encryption = &xlsEncryption{keys: keys, from: handler.encryptedFrom}
+		handler.complete = false
+		if err := c.runPass(encryption.from, handler, budget, encryption); err != nil {
+			keys.clear()
+			return xlsGlobals{}, err
+		}
+	}
 	globals := handler.globals
+	globals.encryption = encryption
 	if err := c.assignSheetRanges(&globals); err != nil {
+		if encryption != nil {
+			encryption.keys.clear()
+		}
 		return xlsGlobals{}, err
 	}
 	return globals, nil
@@ -344,7 +373,7 @@ func (c *compoundFile) loadGlobalsData(globals xlsGlobals, maxSharedStringBytes 
 		return &xlsGlobalsData{}, nil
 	}
 	handler := newXlsDataHandler(maxSharedStringBytes)
-	if err := c.runPass(globals.dataOffset, handler, budget); err != nil {
+	if err := c.runPass(globals.dataOffset, handler, budget, globals.encryption); err != nil {
 		return nil, err
 	}
 	if handler.strings != nil {

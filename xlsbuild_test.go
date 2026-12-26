@@ -377,6 +377,7 @@ type xlsSpec struct {
 	formatsAfterX bool
 	date1904      bool
 	filepass      bool
+	filePass      []byte
 	biffVersion   int
 	extraGlobals  [][]byte
 }
@@ -416,6 +417,9 @@ func globalsRecords(spec xlsSpec, offsets []int) [][]byte {
 	records := [][]byte{bofRecord(0x0005, version)}
 	if spec.filepass {
 		records = append(records, biffRecord(0x002f, make([]byte, 54)))
+	}
+	if spec.filePass != nil {
+		records = append(records, biffRecord(0x002f, spec.filePass))
 	}
 	codepage := make([]byte, 2)
 	le.PutUint16(codepage, 0x04b0)

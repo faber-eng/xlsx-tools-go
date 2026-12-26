@@ -1234,6 +1234,7 @@ type Template struct {
 	limits    openLimits
 	file      *os.File
 	temporary bool
+	encrypted *encryptedSource
 	closed    atomic.Bool
 	closeOnce sync.Once
 	closeErr  error
@@ -1304,25 +1305,40 @@ func openTemplateFile(file *os.File, size int64, temporary bool, options Templat
 	return nil, err
 }
 
-func checkTemplateFormat(source io.ReaderAt, size int64, closed *atomic.Bool, limits openLimits) error {
+func notTemplate(format string) *ReadError {
+	return readError(CodeUnsupported, fmt.Sprintf(
+		"The file is not an .xlsx or .xltx file (it looks like %s). A template must be an .xlsx or .xltx file. Open the file in Excel and save it as .xlsx.", format))
+}
+
+func (t *Template) packageSource(source io.ReaderAt, size int64) (io.ReaderAt, int64, error) {
 	head := make([]byte, max(0, min(size, encodingSniffBytes)))
 	if err := readAtFull(source, 0, head); err != nil {
-		return err
+		return nil, 0, err
 	}
-	detected, err := detectSource(head, limits.encoding)
+	detected, err := detectSource(head, t.limits.encoding)
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
-	if detected.format == formatXLSX {
-		return nil
+	switch detected.format {
+	case formatXLSX:
+		return source, size, nil
+	case formatXLS:
+	default:
+		return nil, 0, notTemplate(detected.format)
 	}
-	if detected.format == formatXLS {
-		if _, err := openCompoundFile(source, size, closed); err != nil {
-			return err
-		}
+	file, err := openCompoundFile(source, size, &t.closed)
+	if err != nil {
+		return nil, 0, err
 	}
-	return readError(CodeUnsupported, fmt.Sprintf(
-		"The file is not an .xlsx or .xltx file (it looks like %s). A template must be an .xlsx or .xltx file. Open the file in Excel and save it as .xlsx.", detected.format))
+	if file.encryption == nil {
+		return nil, 0, notTemplate(detected.format)
+	}
+	encrypted, err := openEncryptedSource(file, t.limits.password)
+	if err != nil {
+		return nil, 0, err
+	}
+	t.encrypted = encrypted
+	return encrypted, encrypted.size, nil
 }
 
 func openTemplateSource(source io.ReaderAt, size int64, file *os.File, temporary bool, options TemplateOptions, limits openLimits) (*Template, error) {
@@ -1330,32 +1346,44 @@ func openTemplateSource(source io.ReaderAt, size int64, file *os.File, temporary
 		return nil, err
 	}
 	template := &Template{options: options, limits: limits, file: file, temporary: temporary}
-	if err := checkTemplateFormat(source, size, &template.closed, limits); err != nil {
+	if err := template.load(source, size); err != nil {
+		if template.encrypted != nil {
+			template.encrypted.close()
+		}
 		return nil, err
+	}
+	template.limits.password = ""
+	return template, nil
+}
+
+func (t *Template) load(source io.ReaderAt, size int64) error {
+	source, size, err := t.packageSource(source, size)
+	if err != nil {
+		return err
 	}
 	archive, err := openZipArchive(source, size)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	archive.budget = limits.inflate
+	archive.budget = t.limits.inflate
 	if err := archive.validateForRawCopy(); err != nil {
-		return nil, err
+		return err
 	}
-	base, err := buildTemplateBase(archive, &template.closed, limits.inflate.limit, options)
+	base, err := buildTemplateBase(archive, &t.closed, t.limits.inflate.limit, t.options)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	template.base = base
-	if !options.AllowActiveContent {
+	t.base = base
+	if !t.options.AllowActiveContent {
 		if err := checkActiveContent(base); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := template.prepare(); err != nil {
-		return nil, err
+	if err := t.prepare(); err != nil {
+		return err
 	}
-	template.markers = listMarkers(base)
-	return template, nil
+	t.markers = listMarkers(base)
+	return nil
 }
 
 func (t *Template) prepare() error {
@@ -1409,6 +1437,9 @@ func (t *Template) Close() error {
 	t.closeOnce.Do(func() {
 		t.closed.Store(true)
 		t.abortWriters()
+		if t.encrypted != nil {
+			t.encrypted.close()
+		}
 		if t.file == nil {
 			return
 		}

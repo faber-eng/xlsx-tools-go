@@ -14,7 +14,7 @@ const (
 	maxODSMediaTypeBytes = 1024
 	odsDeclarationBytes  = 1024
 	oldOpenOfficeType    = "application/vnd.sun.xml."
-	odsEncryptedMessage  = "The .ods file is encrypted. The reader does not open files with a password."
+	odsEncryptedMessage  = "The .ods file is encrypted. The reader cannot open it, with or without a password."
 )
 
 var (

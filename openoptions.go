@@ -25,6 +25,15 @@ type openSettings struct {
 	defaultText          int64
 	defaultCells         int64
 	defaultOutput        int64
+	password             string
+	hasPassword          bool
+}
+
+func WithPassword(password string) OpenOption {
+	return func(settings *openSettings) {
+		settings.password = password
+		settings.hasPassword = true
+	}
 }
 
 func WithMaxUncompressedBytes(limit int64) OpenOption {
@@ -88,6 +97,7 @@ type openLimits struct {
 	maxSource    int64
 	hasMaxSource bool
 	outputBytes  int64
+	password     string
 }
 
 func resolveOpenOptions(options []OpenOption) (openLimits, error) {
@@ -96,6 +106,12 @@ func resolveOpenOptions(options []OpenOption) (openLimits, error) {
 		apply(&settings)
 	}
 	var limits openLimits
+	if settings.hasPassword {
+		if err := checkPassword(settings.password); err != nil {
+			return limits, err
+		}
+		limits.password = settings.password
+	}
 	if settings.hasMaxUncompressed {
 		if settings.maxUncompressedBytes < 0 {
 			return limits, errors.New("xlsx: MaxUncompressedBytes must be a number of bytes, 0 or more")

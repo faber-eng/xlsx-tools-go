@@ -13,6 +13,9 @@ go mod tidy
 go test -run '^$' -bench Export -benchmem
 go test -run '^$' -fuzz FuzzXLS -fuzztime 10m
 go test -run '^$' -fuzz FuzzTextWorkbook -fuzztime 10m
+go test -run '^$' -fuzz FuzzEncryptionInfo -fuzztime 5m
+go test -run '^$' -fuzz FuzzFilePass -fuzztime 3m
+go test -run '^$' -fuzz FuzzEncryptedXls -fuzztime 5m -fuzzminimizetime 1x
 go test -run '^$' -fuzz FuzzWriterHTML -fuzztime 5m
 go test -run '^$' -fuzz FuzzCSVToXlsx -fuzztime 5m
 go test -run '^$' -fuzz FuzzISODate -fuzztime 2m
@@ -63,6 +66,11 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `spreadsheetml.go` | The SpreadsheetML pre-pass (sheets, states, styles), the rows handler and `excelSerialFromISOText`. |
 | `tsvreader.go`, `textcelltyping.go` | The tab-separated reader (it uses `csvparser.go`) and the types of HTML and tab-separated cells. |
 | `cfbreader.go` | Reads the compound file of an .xls file with positional reads. Walks each chain one time into a `[]uint32`. The FAT stays in memory up to 8 MiB. |
+| `officepassword.go` | The password rules, the key derivation and the verifier of agile and standard encryption. |
+| `encryptioninfo.go` | The parser of the `EncryptionInfo` stream and its limits. |
+| `encryptedsource.go` | `encryptedSource`: an `io.ReaderAt` of the decrypted package. The integrity check at open and the table of block hashes. |
+| `cfbstream.go` | Positional reads of one stream of a compound file, as runs of sectors. |
+| `xlsencryption.go`, `xlsdecryptor.go` | The `FILEPASS` record, the RC4 keys and the decryption of the Workbook stream. |
 | `biffrecords.go` | Cuts a stream into BIFF records. Strings across `CONTINUE`, RK numbers, error text. |
 | `xlsglobals.go` | The open pass (sheet list, date system) and the data pass (shared strings, date styles) of the Workbook stream. |
 | `xlssheetrows.go` | Turns the cell records of one sheet into rows. A sort window of 1,024 rows. |
@@ -117,6 +125,8 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | `cmd/xlsx-tools` | The `xlsx-tools` command. `--encoding <label>` sets `WithEncoding` for text input and `CSVToXlsxOptions.Encoding` for CSV input. |
 | `bench/read`, `bench/convert` | Read a file or convert it, and print the time and the peak memory. |
 | `xlsbuild_test.go` | Test-only writer for .xls files: records, SST, compound files with sector options. A port of `test/support/build-xls.ts` of the npm package. |
+| `encryptedbuild_test.go` | Test-only builder of files with a password. |
+| `encrypted_read_test.go`, `xls_encrypted_test.go`, `encryption_info_test.go`, `encrypted_memory_test.go`, `conformance/password.mjs` | Tests of files with a password, the fuzz targets `FuzzEncryptionInfo`, `FuzzFilePass` and `FuzzEncryptedXls`, and the comparison with the npm package. |
 | `xls_fuzz_test.go` | `FuzzXLS`. The seeds are the npm fixtures and the builder cases. A failing input goes to `testdata/fuzz`. |
 | `reader_fuzz_time_test.go` | The time limits of `FuzzXLS`, `FuzzTextWorkbook`, `FuzzXlsxWorkbook`, `FuzzFormula` and `FuzzCSVToXlsx`: 5 seconds of CPU time and 10 seconds of clock time for one run. An input fails only when four runs are slow. A slow first run goes to the file in `TEMPLATE_FUZZ_SLOW_FILE`. |
 | `text_fuzz_test.go` | `FuzzTextWorkbook` and `TestTextWorkbookMutants`. The seeds are the files in `testdata/read/text/files`. It also seeds one HTML, one tab-separated and one SpreadsheetML file for each encoding, and a second input picks `WithEncoding`. The test opens each input with `WithMaxCells`, because a row of far-right cells makes a large output by design. |

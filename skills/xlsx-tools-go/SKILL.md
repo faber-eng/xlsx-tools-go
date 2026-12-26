@@ -326,6 +326,8 @@ func describeReadError(err error) error {
 		return fmt.Errorf("the file is too big: %w", err)
 	case xlsx.CodeEncrypted:
 		return fmt.Errorf("the file has a password: %w", err)
+	case xlsx.CodeWrongPassword:
+		return fmt.Errorf("the password is wrong: %w", err)
 	case xlsx.CodeNotZip, xlsx.CodeBadZip, xlsx.CodeBadXLS, xlsx.CodeBadXML:
 		return fmt.Errorf("the file is not a good workbook: %w", err)
 	case xlsx.CodeUnsupported:
@@ -341,10 +343,11 @@ func describeReadError(err error) error {
 - A `ReadRow` has `Number` (the Excel row number, from 1) and `Values` (index 0 is column A, no trailing empty cells). A `ReadObject` has `Get(key)`, `Map()`, `Keys` and `Values`. Do not change `Keys`.
 - A formula cell gives its saved result. With `ReadOptions{Formulas: true}`, an .xlsx or SpreadsheetML formula cell gives a `ValueFormula` value. See below. A date gives a `time.Time`. Set `ReadOptions.SerialDates` to get the number. Set `ReadOptions.Location` for the time zone.
 - **Always set the limits for files from users.** Without an option, the text has a limit of 1 GiB and the cells have a limit of 500,000,000. The size of the source and the inflated bytes have no limit. The options are `WithMaxSourceBytes`, `WithMaxUncompressedBytes`, `WithMaxTextBytes` (or `WithMaxTextChars`) and `WithMaxCells`. They apply to a whole workbook, and they are the last arguments of `ReadRows`, `ReadObjects` and `OpenWorkbook`.
-- A read error is `*xlsx.ReadError`. Use `errors.As`. The field `Code` is one of `CodeNotZip`, `CodeBadZip`, `CodeBadXLS`, `CodeEncrypted`, `CodeMissingPart`, `CodeBadXML`, `CodeBadValue`, `CodeLimit`, `CodeUnsupported`, `CodeUnknownSheet`, `CodeClosed` and `CodeIO`.
-- `.xls` files are BIFF8 only. A sheet has 65,536 rows and 256 columns at most. A password file causes `CodeEncrypted`. Excel 5.0 and 95 files cause `CodeUnsupported`.
+- A read error is `*xlsx.ReadError`. Use `errors.As`. The field `Code` is one of `CodeNotZip`, `CodeBadZip`, `CodeBadXLS`, `CodeEncrypted`, `CodeWrongPassword`, `CodeMissingPart`, `CodeBadXML`, `CodeBadValue`, `CodeLimit`, `CodeUnsupported`, `CodeUnknownSheet`, `CodeClosed` and `CodeIO`.
+- `.xls` files are BIFF8 only. A sheet has 65,536 rows and 256 columns at most. Excel 5.0 and 95 files cause `CodeUnsupported`.
 - `.ods` files give the results of formulas, not the formulas. Use `SerialDates` for durations: 36 hours is `1.5`. Call `Close` on a workbook from `OpenWorkbook`, because an `.ods` file with many sheets can use a temporary file. The library does not write `.ods` files.
 - Comma-separated text causes `CodeUnsupported`. Use `CSVToXlsx` for it.
+- For an `.xlsx` or `.xls` file with a password, add `xlsx.WithPassword(password)` to the open options. It also works for `OpenTemplate` and for the field `Open` of the conversion options. Without it, the code is `CodeEncrypted`. An `.ods` file with a password does not open. The command line takes `--password-file <file>` or the variable `XLSX_TOOLS_PASSWORD`. Never put a password in a log or in the arguments of a process.
 
 ### Read formulas
 

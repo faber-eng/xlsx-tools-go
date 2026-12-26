@@ -251,6 +251,7 @@ type Workbook struct {
 	book              textBook
 	textFile          *textFile
 	ods               *odsBook
+	encrypted         *encryptedSource
 }
 
 func OpenWorkbook(path string, options ...OpenOption) (*Workbook, error) {
@@ -334,36 +335,56 @@ func openWorkbookSource(source io.ReaderAt, size int64, file *os.File, temporary
 	workbook := &Workbook{format: detected.format, file: file, temporary: temporary, text: limits.text, cells: limits.cells, defaultOutput: limits.outputBytes}
 	switch detected.format {
 	case formatXLS:
-		if err := workbook.openXLS(source, size, limits); err != nil {
-			return nil, err
-		}
-		return workbook, nil
+		err = workbook.openCompound(source, size, limits)
 	case formatXLSX:
+		err = workbook.openZip(source, size, limits)
 	default:
-		if err := workbook.openText(source, size, detected, limits); err != nil {
-			return nil, err
+		err = workbook.openText(source, size, detected, limits)
+	}
+	if err != nil {
+		if workbook.encrypted != nil {
+			workbook.encrypted.close()
 		}
-		return workbook, nil
-	}
-	archive, err := openZipArchive(source, size)
-	if err != nil {
-		return nil, err
-	}
-	archive.budget = limits.inflate
-	workbook.archive = archive
-	content, isODS, err := findODSContent(archive, &workbook.closed)
-	if err != nil {
-		return nil, err
-	}
-	if isODS {
-		err = workbook.openODS(content)
-	} else {
-		err = workbook.load()
-	}
-	if err != nil {
 		return nil, err
 	}
 	return workbook, nil
+}
+
+func (w *Workbook) openZip(source io.ReaderAt, size int64, limits openLimits) error {
+	archive, err := openZipArchive(source, size)
+	if err != nil {
+		return err
+	}
+	archive.budget = limits.inflate
+	w.archive = archive
+	content, isODS, err := findODSContent(archive, &w.closed)
+	if err != nil {
+		return err
+	}
+	if !isODS {
+		return w.load()
+	}
+	if w.encrypted != nil {
+		return readError(CodeUnsupported, "The encrypted file holds an .ods file. The reader opens only .xlsx files with a password.")
+	}
+	return w.openODS(content)
+}
+
+func (w *Workbook) openCompound(source io.ReaderAt, size int64, limits openLimits) error {
+	file, err := openCompoundFile(source, size, &w.closed)
+	if err != nil {
+		return err
+	}
+	if file.encryption == nil {
+		return w.openXLS(file, limits)
+	}
+	encrypted, err := openEncryptedSource(file, limits.password)
+	if err != nil {
+		return err
+	}
+	w.encrypted = encrypted
+	w.format = formatXLSX
+	return w.openZip(encrypted, encrypted.size, limits)
 }
 
 func (w *Workbook) openODS(content zipEntry) error {
@@ -402,15 +423,11 @@ func (w *Workbook) openText(source io.ReaderAt, size int64, detected detectedSou
 	return nil
 }
 
-func (w *Workbook) openXLS(source io.ReaderAt, size int64, limits openLimits) error {
-	file, err := openCompoundFile(source, size, &w.closed)
-	if err != nil {
-		return err
-	}
+func (w *Workbook) openXLS(file *compoundFile, limits openLimits) error {
 	if limits.reads != nil && int64(file.workbook.size) > limits.reads.remaining.Load() {
 		return limits.reads.exceeded()
 	}
-	globals, err := file.readGlobals(limits.reads)
+	globals, err := file.readGlobals(limits.reads, limits.password)
 	if err != nil {
 		return err
 	}
@@ -537,6 +554,9 @@ func (w *Workbook) Close() error {
 		w.mutex.Unlock()
 		if w.xls != nil {
 			w.xls.release()
+		}
+		if w.encrypted != nil {
+			w.encrypted.close()
 		}
 		if w.textFile != nil {
 			w.closeErr = w.textFile.close()

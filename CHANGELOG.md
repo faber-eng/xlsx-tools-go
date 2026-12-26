@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.22.0 (2026-12-26)
+
+### Added
+
+- **Open files with a password.** `WithPassword` opens an `.xlsx` file with AES encryption and an `.xls` file with RC4 encryption. It works with the readers, `OpenTemplate` and the conversions. A file that Excel encrypted with its fixed password opens without the option.
+- The library decrypts while it reads. No decrypted byte goes to the disk.
+- The new code `CodeWrongPassword` (`WRONG_PASSWORD`) tells a wrong password.
+- The command line has `--password-file <file>` and the variable `XLSX_TOOLS_PASSWORD`. There is no `--password` option.
+
+### Changed
+
+- **A compound file that holds only one of the two encryption streams** now causes `CodeBadZip`. Before, it caused `CodeEncrypted`.
+- A damaged encryption record can now cause `CodeBadXLS` or `CodeUnsupported` in the place of `CodeEncrypted`.
+- The messages of `CodeEncrypted` changed. Test the code, not the message.
+
 ## 0.21.1 (2026-12-26)
 
 ### Fixed
