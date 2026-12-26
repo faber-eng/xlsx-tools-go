@@ -255,7 +255,12 @@ func pixelOffset(value int, name string) (int, error) {
 	return value, nil
 }
 
-func (w *Writer) AddImage(source ImageSource, cell string, options ...ImageOption) error {
+func (w *Writer) AddImage(source ImageSource, cell string, options ...ImageOption) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if err := w.addImage(source, cell, options); err != nil {
 		return w.fail(err)
 	}

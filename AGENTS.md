@@ -41,6 +41,9 @@ Run the first four commands before each commit. `readme_samples_test.go` compile
 | File | Function |
 |---|---|
 | `writer.go` | The public writer: `NewWriter`, `CreateFile`, `Options`, `Compression`, `WriteRows`, `WriteValues`, `AddSheet`, `Close`, `Abort`, `Escape`. `WriteValues` copies each `[]Value` into a reused `[]Cell` and calls the layout, so the bytes equal those of `WriteRows`. |
+| `callgate.go` | `stopState`: the stop flag, the cause and the commit point that `Writer`, `CSVWriter` and `TemplateWriter` share. |
+| `callcounter.go` | `callCounter` of `Writer` and `CSVWriter`: a count of running calls, not a busy flag, because callbacks call the writer again. Exactly one side cleans up after a stop. |
+| `writergate.go`, `csvwritergate.go` | `Abort`, the start and the end of each call, and the cleanup after a stop. Each public call sets `result = errCallDidNotReturn` before `defer w.leave(&result)`, so that `leave` sees a panic. `fail` uses `abortLocked`, not `Abort`. |
 | `convert.go` | `Convert`: all tables in one HTML string to one sheet. |
 | `workbook.go` | Writes the sheet XML row by row into a zip. Column widths, row heights, merges, the row limit, the sheet state and the `bookViews` of the first visible tab. |
 | `asyncwriter.go` | `sheetSink`: the writer of the sheet entry. `syncWriter` (default) writes in the goroutine of the caller. `asyncWriter` (`Options.Async`) compresses the sheet in a second goroutine. |

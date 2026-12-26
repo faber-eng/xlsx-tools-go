@@ -161,6 +161,8 @@ func WithExpectedRows(rows int) SheetOption {
 }
 
 type Writer struct {
+	callCounter
+	destination     io.Writer
 	workbook        *workbook
 	layout          *tableLayout
 	typing          typingOptions
@@ -195,7 +197,9 @@ func NewWriter(output io.Writer, options Options) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newWriter(sink.wrap(output), options, settings), nil
+	writer := newWriter(sink.wrap(output), options, settings)
+	writer.destination = output
+	return writer, nil
 }
 
 func CreateFile(path string, options Options) (*Writer, error) {
@@ -308,7 +312,7 @@ func newWriter(output io.Writer, options Options, settings workbookOptions) *Wri
 	book := newWorkbook(output, settings)
 	typing := typingFrom(options)
 	htmlCells, _ := newHTMLAllowance(options.MaxHTMLCells, options.defaultCells)
-	return &Writer{
+	writer := &Writer{
 		htmlCells:       htmlCells,
 		workbook:        book,
 		layout:          newTableLayout(book, typing, 0),
@@ -320,6 +324,9 @@ func newWriter(output io.Writer, options Options, settings workbookOptions) *Wri
 		nextProgressRow: progressRowInterval,
 		imageTagBytes:   imageTagLimit(settings.images.maxImageBytes),
 	}
+	book.stopCheck = writer.checkStop
+	book.stopRequest = &writer.stopping
+	return writer
 }
 
 func imageTagLimit(maxImageBytes int64) int {
@@ -331,14 +338,22 @@ func imageTagLimit(maxImageBytes int64) int {
 }
 
 func (w *Writer) RowCount() int {
+	if w.done.Load() {
+		return 0
+	}
 	return w.workbook.rowCount()
 }
 
 func (w *Writer) RemainingRows() int {
-	return w.workbook.remainingRows()
+	return w.maxRows - w.RowCount()
 }
 
-func (w *Writer) WriteHeader(htmlRows string) error {
+func (w *Writer) WriteHeader(htmlRows string) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if err := w.startHeader(); err != nil {
 		return err
 	}
@@ -349,7 +364,12 @@ func (w *Writer) WriteHeader(htmlRows string) error {
 	return w.writeHeaderRows(rows, w.addHTMLRow)
 }
 
-func (w *Writer) WriteHeaderRows(rows []Row) error {
+func (w *Writer) WriteHeaderRows(rows []Row) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if err := w.startHeader(); err != nil {
 		return err
 	}
@@ -383,7 +403,12 @@ func (w *Writer) writeHeaderRows(rows []Row, add func(Row) error) error {
 	return w.afterRows()
 }
 
-func (w *Writer) WriteChunk(htmlRows string) error {
+func (w *Writer) WriteChunk(htmlRows string) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	w.dataWritten = true
 	if _, err := parseHTMLText(htmlRows, w.htmlStyles(), w.addHTMLRow); err != nil {
 		return w.fail(err)
@@ -391,7 +416,12 @@ func (w *Writer) WriteChunk(htmlRows string) error {
 	return w.afterRows()
 }
 
-func (w *Writer) WriteHTML(input io.Reader) error {
+func (w *Writer) WriteHTML(input io.Reader) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	w.dataWritten = true
 	if _, err := parseHTMLRows(input, w.htmlStyles(), maxHTMLTagBytes, w.imageTagBytes, w.addHTMLRow); err != nil {
 		return w.fail(err)
@@ -408,7 +438,12 @@ func (w *Writer) htmlStyles() *cssCache {
 	return w.styles
 }
 
-func (w *Writer) WriteRows(rows []Row) error {
+func (w *Writer) WriteRows(rows []Row) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	w.dataWritten = true
 	for _, row := range rows {
 		if err := w.addRow(row); err != nil {
@@ -418,7 +453,12 @@ func (w *Writer) WriteRows(rows []Row) error {
 	return w.afterRows()
 }
 
-func (w *Writer) WriteValues(rows [][]Value) error {
+func (w *Writer) WriteValues(rows [][]Value) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	w.dataWritten = true
 	for _, values := range rows {
 		if err := w.addValueRow(values); err != nil {
@@ -428,7 +468,12 @@ func (w *Writer) WriteValues(rows [][]Value) error {
 	return w.afterRows()
 }
 
-func (w *Writer) WriteSeq(rows iter.Seq[Row]) error {
+func (w *Writer) WriteSeq(rows iter.Seq[Row]) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	w.dataWritten = true
 	for row := range rows {
 		if err := w.addRow(row); err != nil {
@@ -438,7 +483,12 @@ func (w *Writer) WriteSeq(rows iter.Seq[Row]) error {
 	return w.afterRows()
 }
 
-func (w *Writer) AddSheet(name string, options ...SheetOption) error {
+func (w *Writer) AddSheet(name string, options ...SheetOption) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
 	}
@@ -523,7 +573,16 @@ func nextExpectedRows(namesFirstSheet bool, requested, current int) int {
 	return requested
 }
 
-func (w *Writer) Close() (Result, error) {
+func (w *Writer) Close() (result Result, failure error) {
+	if err := w.enter(); err != nil {
+		return Result{}, err
+	}
+	failure = errCallDidNotReturn
+	defer w.leave(&failure)
+	return w.close()
+}
+
+func (w *Writer) close() (Result, error) {
 	if w.closed {
 		return Result{}, errors.New("xlsx: the writer is closed")
 	}
@@ -538,6 +597,7 @@ func (w *Writer) Close() (Result, error) {
 	if err := w.closeFile(); err != nil {
 		return Result{}, w.fail(err)
 	}
+	w.done.Store(true)
 	w.log(fmt.Sprintf("Export complete: %d rows in %d %s", result.Rows, len(result.Sheets), sheetWord(len(result.Sheets))))
 	return result, nil
 }
@@ -549,17 +609,12 @@ func sheetWord(count int) string {
 	return "sheets"
 }
 
-func (w *Writer) Abort(cause error) error {
-	w.closed = true
-	if cause != nil {
-		w.log("Export stopped: " + cause.Error())
-	}
-	return errors.Join(w.workbook.abort(cause), w.removeFile())
-}
-
 func (w *Writer) addRow(row Row) error {
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
+	}
+	if w.stopping.Load() {
+		return w.stoppedError()
 	}
 	if rowHasImage(row) {
 		resolved, err := w.resolveRowImages(row)
@@ -594,6 +649,9 @@ func (w *Writer) addValueRow(values []Value) error {
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
 	}
+	if w.stopping.Load() {
+		return w.stoppedError()
+	}
 	values = values[:min(len(values), maxColumns+1)]
 	if len(w.valueCells) < len(values) {
 		w.valueCells = slices.Grow(w.valueCells, len(values)-len(w.valueCells))[:len(values)]
@@ -618,7 +676,10 @@ func (w *Writer) afterRows() error {
 }
 
 func (w *Writer) fail(err error) error {
-	if abortErr := w.Abort(err); abortErr != nil {
+	if w.stopRequested() {
+		return err
+	}
+	if abortErr := w.abortLocked(err); abortErr != nil {
 		return errors.Join(err, abortErr)
 	}
 	return err
@@ -626,9 +687,9 @@ func (w *Writer) fail(err error) error {
 
 func (w *Writer) closeFile() error {
 	if w.file == nil {
-		return nil
+		return w.commit()
 	}
-	return w.file.Commit(nil)
+	return w.file.Commit(w.commit)
 }
 
 func (w *Writer) removeFile() error {

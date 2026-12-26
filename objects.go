@@ -80,7 +80,12 @@ func (w *Writer) WriteObjects(objects []map[string]any, columns ...ObjectColumn)
 	return w.WriteObjectSeq(slices.Values(objects), columns...)
 }
 
-func (w *Writer) WriteObjectSeq(objects iter.Seq[map[string]any], columns ...ObjectColumn) error {
+func (w *Writer) WriteObjectSeq(objects iter.Seq[map[string]any], columns ...ObjectColumn) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if w.closed {
 		return errors.New("xlsx: the writer is closed")
 	}

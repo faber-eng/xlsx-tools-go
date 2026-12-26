@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 const (
@@ -331,6 +332,8 @@ type workbook struct {
 	sheet         *openSheet
 	createdSheets int
 	totalRows     int
+	stopCheck     func() error
+	stopRequest   *atomic.Bool
 	state         workbookState
 	failure       error
 	columnStyles  []columnStyle
@@ -711,7 +714,7 @@ func (w *workbook) finishWorkbook() (Result, error) {
 		return Result{}, err
 	}
 	if w.sealed != nil {
-		if err := w.sealed.seal(nil); err != nil {
+		if err := w.sealed.seal(w.stopCheck); err != nil {
 			return Result{}, err
 		}
 	}
@@ -742,7 +745,6 @@ func (w *workbook) abort(cause error) error {
 	}
 	disposeErr := w.disposeImages()
 	sheet := w.sheet
-	w.sheet = nil
 	closer, closable := w.target.(errorCloser)
 	var closeErr error
 	if closable {
@@ -754,6 +756,10 @@ func (w *workbook) abort(cause error) error {
 	var streamErr error
 	if sheet != nil && sheet.stream != nil {
 		streamErr = sheet.stream.finish(nil)
+		sheet.stream, sheet.pending = nil, nil
+	}
+	if sheet != nil {
+		sheet.sampleRows, sheet.sampleIndexes, sheet.samplePacked = nil, nil, nil
 	}
 	disposeErr = errors.Join(disposeErr, w.sealed.dispose())
 	if closable {

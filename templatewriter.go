@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -233,8 +232,8 @@ const (
 )
 
 type TemplateWriter struct {
+	stopState
 	busy        atomic.Bool
-	done        atomic.Bool
 	output      io.Writer
 	path        string
 	rowCount    atomic.Int64
@@ -254,10 +253,6 @@ type TemplateWriter struct {
 	state       writerState
 	closeReason error
 	started     bool
-	stopping    atomic.Bool
-	stopMu      sync.Mutex
-	stopCause   error
-	committed   bool
 
 	out          *templateOutput
 	archive      *zipArchive
@@ -295,43 +290,6 @@ func (w *TemplateWriter) closedError() error {
 		return readError(CodeClosed, "The writer is closed")
 	}
 	return readErrorCause(CodeClosed, "The writer is closed: "+reason.Error(), reason)
-}
-
-func (w *TemplateWriter) requestStop(cause error) {
-	w.stopMu.Lock()
-	if !w.committed && !w.stopping.Load() {
-		w.stopCause = cause
-		w.stopping.Store(true)
-	}
-	w.stopMu.Unlock()
-}
-
-func (w *TemplateWriter) stoppedError() error {
-	w.stopMu.Lock()
-	cause := w.stopCause
-	w.stopMu.Unlock()
-	var readFailure *ReadError
-	if errors.As(cause, &readFailure) && readFailure.Code == CodeClosed {
-		return readFailure
-	}
-	if cause == nil {
-		return readError(CodeClosed, "The writer is closed")
-	}
-	return readErrorCause(CodeClosed, "The writer is closed: "+cause.Error(), cause)
-}
-
-func (w *TemplateWriter) commitOutput() error {
-	w.stopMu.Lock()
-	w.committed = !w.stopping.Load()
-	w.stopMu.Unlock()
-	return w.checkStop()
-}
-
-func (w *TemplateWriter) checkStop() error {
-	if w.stopping.Load() {
-		return w.stoppedError()
-	}
-	return nil
 }
 
 func (w *TemplateWriter) guard(operation func() error) (result error) {
@@ -372,7 +330,7 @@ func (w *TemplateWriter) guard(operation func() error) (result error) {
 
 func (w *TemplateWriter) releaseBusy() {
 	w.busy.Store(false)
-	if !w.stopping.Load() || w.done.Load() || !w.busy.CompareAndSwap(false, true) {
+	if !w.stopRequested() || !w.busy.CompareAndSwap(false, true) {
 		return
 	}
 	w.abortLocked(w.stoppedError())
@@ -573,12 +531,7 @@ func (w *TemplateWriter) Close() (TemplateResult, error) {
 func (w *TemplateWriter) Abort(cause error) error {
 	w.requestStop(cause)
 	if w.output != nil && !w.done.Load() {
-		if closer, closable := w.output.(errorCloser); closable {
-			if cause == nil {
-				cause = ErrExportStopped
-			}
-			closer.CloseWithError(cause)
-		}
+		interruptOutput(w.output, cause)
 	}
 	if !w.busy.CompareAndSwap(false, true) {
 		return nil
@@ -621,9 +574,12 @@ func (w *TemplateWriter) abortLocked(cause error) error {
 
 func (w *TemplateWriter) closeFile() error {
 	if w.file == nil {
+		if err := w.commit(); err != nil {
+			return joinAbort(err, closeWithCause(w.output, w.recordedCause()))
+		}
 		return nil
 	}
-	return w.file.Commit(w.commitOutput)
+	return w.file.Commit(w.commit)
 }
 
 func (w *TemplateWriter) removeFile() error {

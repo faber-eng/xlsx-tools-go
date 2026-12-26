@@ -13,7 +13,12 @@ type sheetKeys struct {
 	incomplete bool
 }
 
-func (w *Writer) AddChart(cell string, chart Chart) error {
+func (w *Writer) AddChart(cell string, chart Chart) (result error) {
+	if err := w.enter(); err != nil {
+		return err
+	}
+	result = errCallDidNotReturn
+	defer w.leave(&result)
 	if err := w.addChart(cell, chart); err != nil {
 		return w.fail(err)
 	}

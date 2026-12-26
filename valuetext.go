@@ -3,6 +3,7 @@ package xlsx
 import (
 	"math"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -49,9 +50,12 @@ func needsFormulaGuard(first byte) bool {
 	return false
 }
 
+const numberCharacters = "0123456789+-.eInfityNa"
+
 type csvFieldWriter struct {
 	delimiter       string
-	delimiterFirst  byte
+	mayNeedQuotes   [256]bool
+	plainNumbers    bool
 	eol             string
 	escapeFormulas  bool
 	location        *time.Location
@@ -60,14 +64,18 @@ type csvFieldWriter struct {
 }
 
 func newCSVFieldWriter(delimiter, eol string, escapeFormulas bool, location *time.Location) *csvFieldWriter {
-	return &csvFieldWriter{
+	writer := &csvFieldWriter{
 		delimiter:       delimiter,
-		delimiterFirst:  delimiter[0],
+		plainNumbers:    strings.IndexByte(numberCharacters, delimiter[0]) < 0,
 		eol:             eol,
 		escapeFormulas:  escapeFormulas,
 		location:        location,
 		delimiterIsByte: len(delimiter) == 1,
 	}
+	for _, character := range []byte{'"', '\r', '\n', delimiter[0]} {
+		writer.mayNeedQuotes[character] = true
+	}
+	return writer
 }
 
 func (w *csvFieldWriter) needsQuotes(text string) bool {
@@ -78,11 +86,14 @@ func (w *csvFieldWriter) needsQuotes(text string) bool {
 		return true
 	}
 	for index := 0; index < len(text); index++ {
+		if !w.mayNeedQuotes[text[index]] {
+			continue
+		}
 		switch text[index] {
 		case '"', '\r', '\n':
 			return true
 		}
-		if text[index] == w.delimiterFirst && (w.delimiterIsByte || hasPrefixAt(text, index, w.delimiter)) {
+		if w.delimiterIsByte || hasPrefixAt(text, index, w.delimiter) {
 			return true
 		}
 	}
@@ -127,6 +138,9 @@ func (w *csvFieldWriter) appendField(dst []byte, value Value) []byte {
 	case ValueText:
 		return w.appendText(dst, value.text)
 	case ValueNumber:
+		if w.plainNumbers {
+			return appendJSNumber(dst, value.number)
+		}
 		w.scratch = appendJSNumber(w.scratch[:0], value.number)
 		return w.appendScalar(dst, w.scratch)
 	case ValueBoolean:
