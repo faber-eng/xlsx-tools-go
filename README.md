@@ -519,7 +519,7 @@ A formula is a text, with or without the first `=`. The cell value is the saved 
 
 In HTML, use `data-formula` on a cell: `<td data-formula="B2*C2">3</td>`.
 
-LibreOffice does not decode text of the form `_xHHHH_`, for example `_x0041_`, in a formula or in the values of a drop-down list. The text there then shows `_x005F_`, and a formula with a sheet name of this form gives `#NAME?`. Excel shows both correctly.
+LibreOffice does not decode text of the form `_xHHHH_`, for example `_x0041_`, in some places. These are a formula, the values of a drop-down list and the number format of a chart axis. The text there then shows `_x005F_`, and a formula with a sheet name of this form gives `#NAME?`. Excel shows both correctly.
 
 #### Links
 
