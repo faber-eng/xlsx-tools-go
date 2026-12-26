@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.21.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.31.0. This document is for Go version v0.21.1.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -518,6 +518,8 @@ A formula is a text, with or without the first `=`. The cell value is the saved 
 ```
 
 In HTML, use `data-formula` on a cell: `<td data-formula="B2*C2">3</td>`.
+
+LibreOffice does not decode text of the form `_xHHHH_` in a formula, for example `_x0041_`. The text in the formula then shows `_x005F_`, and a formula with a sheet name of this form gives `#NAME?`. Excel shows both correctly.
 
 #### Links
 
