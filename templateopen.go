@@ -176,6 +176,7 @@ type templateStylesPlan struct {
 	hasNumberFormats bool
 	dates            dateStyleFlags
 	rawXf            map[int]*rawXf
+	fonts            []runFont
 }
 
 type templatePlan struct {
@@ -1202,7 +1203,7 @@ func analyzeAreas(base *templateBase, choices []areaChoice) (*templatePlan, erro
 			}
 			styles = &templateStylesPlan{
 				part: entry.name, cellXfCount: scan.cellXfCount, maxNumberFormat: scan.maxNumberFormat,
-				hasNumberFormats: scan.hasNumberFormats, dates: scan.dates, rawXf: scan.rawXf,
+				hasNumberFormats: scan.hasNumberFormats, dates: scan.dates, rawXf: scan.rawXf, fonts: scan.fonts,
 			}
 		}
 	}

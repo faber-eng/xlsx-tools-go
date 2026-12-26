@@ -49,6 +49,10 @@ type packedTarget interface {
 	writePackedRow(cells []gridCell, shape packedShape) error
 }
 
+type runSizeTarget interface {
+	measureRunSizes()
+}
+
 type openRowspan struct {
 	firstRow    int
 	firstColumn int
@@ -231,7 +235,7 @@ func (l *tableLayout) addRow(row Row) error {
 func (l *tableLayout) sparseSlotCell(index int) gridCell {
 	cell := l.cells[index]
 	if cell.isBlank() {
-		return gridCell{omitted: true}
+		return gridCell{extra: omittedCellExtra}
 	}
 	return cell
 }
@@ -271,8 +275,8 @@ func (l *tableLayout) placeCell(header bool, input *Cell, rowIndex, column int) 
 	}
 
 	cell := l.slot(column)
-	if input.Value.kind == ValueFormula {
-		built, err := l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+	if input.Value.kind >= ValueFormula {
+		built, err := l.detailedValueCell(header, input, rowIndex, column, columnSpan)
 		if err != nil {
 			return 0, err
 		}
@@ -399,8 +403,41 @@ func (l *tableLayout) bodyCell(dst *gridCell, input *Cell, rowIndex, column int,
 	return l.withFeatures(dst, input, rowIndex)
 }
 
+func (l *tableLayout) detailedValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+	if input.Value.kind == ValueRichText {
+		return l.richValueCell(header, input, rowIndex, column, columnSpan)
+	}
+	return l.formulaValueCell(header, input, rowIndex, column, columnSpan)
+}
+
+func (l *tableLayout) richValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
+	rich := input.Value.detail.rich
+	if rich.err != nil {
+		return gridCell{}, rich.err
+	}
+	resolved := *input
+	resolved.Value = Text(input.Value.text)
+	var cell gridCell
+	var err error
+	if header {
+		cell, err = l.headerCell(&resolved, rowIndex, column, columnSpan)
+	} else {
+		err = l.bodyCell(&cell, &resolved, rowIndex, column, resolved.Type)
+	}
+	if err == nil && rich.runs != nil && cell.kind == kindText && cell.formula == "" {
+		cell.extra = &cellExtra{runs: rich.runs}
+		if target, ok := l.target.(runSizeTarget); ok && largestRunSize(rich.runs) > 0 {
+			target.measureRunSizes()
+		}
+	}
+	return cell, err
+}
+
 func (l *tableLayout) formulaValueCell(header bool, input *Cell, rowIndex, column, columnSpan int) (gridCell, error) {
-	formulaValue := *input.Value.formula
+	formulaValue := input.Value.detail.formula
+	if formulaValue.Result.kind == ValueRichText {
+		return gridCell{}, formulaValue.Result.detail.rich.err
+	}
 	if input.Formula != "" {
 		return gridCell{}, fmt.Errorf("xlsx: the cell in row %d has a formula value and a formula. Use one of them", rowIndex+1)
 	}

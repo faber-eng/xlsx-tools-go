@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.25.0 (2026-12-27)
+
+### Added
+
+- **Rich text.** `RichText` and `Run` make a cell with parts of a text that have their own format: bold, italic, underline, strikethrough, color, size, superscript and subscript. See "Rich text" in the README.
+- **Rich text from HTML.** `Options.RichText` and `TemplateWriterOptions.RichText` turn the tags `b`, `strong`, `i`, `em`, `u`, `ins`, `s`, `strike`, `del`, `sub`, `sup` and `span` into formats. They are off by default.
+- The value kind `ValueRichText`. `AsText` gives the plain text.
+
+### Changed
+
+- **Small new `.xlsx` files need about 4% more processor time than in 0.21.0.** This is measured with files of 2,000 rows. It is also true when you do not use rich text.
+
 ## 0.24.0 (2026-12-26)
 
 ### Added

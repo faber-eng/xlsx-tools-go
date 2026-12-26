@@ -886,7 +886,7 @@ func headerText(value Value) string {
 	case ValueDate:
 		return value.moment.UTC().Format("2006-01-02T15:04:05.000Z")
 	case ValueFormula:
-		return headerText(value.formula.Result)
+		return headerText(value.detail.formula.Result)
 	}
 	return ""
 }

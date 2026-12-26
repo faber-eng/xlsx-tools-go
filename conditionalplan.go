@@ -247,7 +247,7 @@ func columnNumberOf(letters string) int {
 }
 
 func (c *formatContext) formula(value Value, subject string) (string, error) {
-	given := value.formula
+	given := value.detail.formula
 	if given.Result.kind != ValueEmpty {
 		return "", c.fail(`: %s has no setting "result". It has "formula".`, subject)
 	}

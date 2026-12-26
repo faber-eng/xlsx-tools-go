@@ -144,7 +144,7 @@ func (s *imageStore) resolverSource(src, where string) (ImageSource, error) {
 }
 
 func isEmptyValue(value Value) bool {
-	return value.kind == ValueEmpty || (value.kind == ValueText && value.text == "")
+	return value.kind == ValueEmpty || ((value.kind == ValueText || value.kind == ValueRichText) && value.text == "")
 }
 
 func (w *Writer) resolveRowImages(row Row) (Row, error) {

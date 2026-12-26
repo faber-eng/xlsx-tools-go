@@ -77,6 +77,12 @@ async function runCase(testCase) {
     return output.bytes()
 }
 
+for (const testCase of rulesCases()) {
+    if (JSON.stringify(testCase).includes('"date":') && testCase.options?.dateTimeZone !== 'utc') {
+        throw new Error(`The case ${testCase.name} has a date, so it needs dateTimeZone: 'utc'.`)
+    }
+}
+
 rmSync(root, { recursive: true, force: true })
 mkdirSync(root, { recursive: true })
 

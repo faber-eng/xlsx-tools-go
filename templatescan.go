@@ -274,6 +274,9 @@ type stylesScan struct {
 	inCellXfs        bool
 	current          *rawXf
 	rawChars         int
+	fonts            []runFont
+	inFonts          bool
+	inFont           bool
 }
 
 func newStylesScan(wanted map[int]struct{}) *stylesScan {
@@ -297,6 +300,10 @@ func appendEscapedAttribute(dst, value []byte) []byte {
 }
 
 func (s *stylesScan) open(name []byte, attributes *xmlAttributes) error {
+	if s.inFonts || string(name) == "fonts" {
+		s.openFont(name, attributes)
+		return nil
+	}
 	switch {
 	case string(name) == "numFmts":
 		s.inFormats = true
@@ -376,6 +383,7 @@ func (s *stylesScan) openCellXf(attributes *xmlAttributes) error {
 }
 
 func (s *stylesScan) close(name []byte) error {
+	s.closeFont(name)
 	switch string(name) {
 	case "numFmts":
 		s.inFormats = false

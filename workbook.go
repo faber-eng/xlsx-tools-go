@@ -332,6 +332,7 @@ type workbook struct {
 	columnNames   [][]byte
 	hashes        protectionHashes
 	formatCount   int
+	hasRunSizes   bool
 }
 
 type packedShape struct {
@@ -929,6 +930,9 @@ func sampleCharacters(cells []gridCell) int {
 		if cell.formula != "" {
 			characters += utf16Length(cell.formula)
 		}
+		if cell.extra != nil {
+			characters += len(cell.extra.runs) * sampleCharactersPerRun
+		}
 	}
 	return characters
 }
@@ -965,6 +969,10 @@ func (w *workbook) appendPackedRow(cells []gridCell, rowIndex int, shape packedS
 	return w.failure
 }
 
+func (w *workbook) measureRunSizes() {
+	w.hasRunSizes = true
+}
+
 func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	sheet := w.sheet
 	sheet.columnCount = max(sheet.columnCount, len(cells))
@@ -974,6 +982,9 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 		height = rowHeightForWidths(cells, sheet.rowWidths, sheet.columnOverrides, sheet.maxRowHeight, &w.numbers)
 	} else {
 		height = rowHeight(cells, sheet.maxRowHeight, &w.numbers)
+	}
+	if w.hasRunSizes {
+		height = max(height, largeRunRowHeight(sheet, cells))
 	}
 	w.rowText = strconv.AppendInt(w.rowText[:0], int64(rowIndex+1), 10)
 	hasImages := w.images != nil && rowHasPlacedImages(cells)
@@ -987,11 +998,12 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 	xml = appendJSNumber(xml, height)
 	xml = append(xml, `" customHeight="1">`...)
 	for columnIndex := range cells {
-		if cells[columnIndex].omitted {
-			continue
-		}
 		var err error
-		xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		if cells[columnIndex].extra == nil {
+			xml, err = w.appendCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		} else {
+			xml, err = w.appendExtraCell(xml, &cells[columnIndex], rowIndex, columnIndex)
+		}
 		if err != nil {
 			return err
 		}
@@ -1015,6 +1027,29 @@ func (w *workbook) appendRow(cells []gridCell, rowIndex int) error {
 }
 
 func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
+	styleIndex, err := w.prepareCell(cell, rowIndex, columnIndex)
+	if err != nil {
+		return xml, err
+	}
+	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+}
+
+func (w *workbook) appendExtraCell(xml []byte, cell *gridCell, rowIndex, columnIndex int) ([]byte, error) {
+	if cell.extra.omitted {
+		return xml, nil
+	}
+	if cell.extra.runs == nil {
+		return w.appendCell(xml, cell, rowIndex, columnIndex)
+	}
+	styleIndex, err := w.prepareCell(cell, rowIndex, columnIndex)
+	if err != nil {
+		return xml, err
+	}
+	font := cellRunFont(&cell.style)
+	return appendRichCell(xml, "", w.columnName(columnIndex), w.rowText, styleIndex, cell.text, cell.extra.runs, &font), nil
+}
+
+func (w *workbook) prepareCell(cell *gridCell, rowIndex, columnIndex int) (int, error) {
 	var styleIndex int
 	var err error
 	if columnIndex < w.sheet.styledColumns {
@@ -1023,7 +1058,7 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 		styleIndex, err = w.styleIndex(&cell.style, columnIndex)
 	}
 	if err != nil {
-		return xml, err
+		return 0, err
 	}
 	if cell.listFormula != "" {
 		w.sheet.setColumnList(columnIndex, cell.listFormula, rowIndex+2, cell.listLastRow)
@@ -1031,7 +1066,7 @@ func (w *workbook) appendCell(xml []byte, cell *gridCell, rowIndex, columnIndex 
 	if cell.formula != "" {
 		w.hasFormulas = true
 	}
-	return appendCellXML(xml, w.columnName(columnIndex), w.rowText, styleIndex, cell, &w.numbers, columnIndex), nil
+	return styleIndex, nil
 }
 
 func (w *workbook) columnStyleIndex(style *Style, columnIndex int) (int, error) {
