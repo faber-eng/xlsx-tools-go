@@ -133,7 +133,7 @@ func (w *csvFieldWriter) appendScalar(dst []byte, scalar []byte) []byte {
 	return append(dst, scalar...)
 }
 
-func (w *csvFieldWriter) appendField(dst []byte, value Value) []byte {
+func (w *csvFieldWriter) appendField(dst []byte, value *Value) []byte {
 	switch value.kind {
 	case ValueText:
 		return w.appendText(dst, value.text)
