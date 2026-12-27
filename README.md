@@ -398,7 +398,7 @@ if _, err := writer.Close(); err != nil {
 
 The fields are in [Sheet layout options](#sheet-layout-options). Rules for the row height:
 
-- Without `Columns` and `ColumnWidths`, the writer counts 30 characters for each line.
+- Without `Columns` and `ColumnWidths`, the writer counts 30 characters for each line. Each line break in the text starts a new line.
 - With `Columns` or `ColumnWidths`, the writer uses the width of each column. A text of 100 characters in a column with a width of 20 gets 5 lines. Each line break in the text starts a new line. A column without a width uses the Excel default width of 8.43.
 - A cell with `WrapOff`, or with the CSS `white-space: nowrap`, has one line.
 - The style of a cell has priority over the settings of its column. `Style.Wrap` and `Style.VerticalAlign` set the same values for one cell. A `VerticalAlign` that is not `"top"`, `"center"` or `"bottom"` is an error. The CSS properties `white-space` and `vertical-align` set them in HTML.
@@ -583,6 +583,12 @@ Know these points:
 - **The box moves with its cell** and keeps its size. In the last rows of a sheet it moves up. At the last columns it goes to the left of the cell.
 - **Limits.** A workbook has 65,536 comments and 67,108,864 characters of comment text at most. A sheet has 1,024 different authors at most. The writer keeps the first 32,767 characters of a text. See [Limits](#limits).
 - **Not supported:** threaded comments, a picture or a color of the box, comments on a chart, and comments in a template writer. The CSV writer refuses a commented value. The reader and the conversions do not read comments.
+
+### Line breaks in a cell
+
+- `<br>` starts a new line in the cell. `<p>`, `<div>` and `<li>` also start a new line in a cell that has text. Two `<br>` give one empty line. The writer removes spaces, tabs and line feeds directly before and after such a line break. `&nbsp;` stays.
+- A line feed in the HTML source stays in the text. Excel shows it as a new line, and the row is higher.
+- A carriage return in a text: other programs read it as a line feed. Our readers keep it.
 
 ### Merged cells
 

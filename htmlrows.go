@@ -166,6 +166,8 @@ func (a *tagAttributes) readAll(attributes *htmlAttributes) {
 	}
 }
 
+const breakSpace = " \t\r\n"
+
 type htmlRowParser struct {
 	emit            func(Row) error
 	styles          *cssCache
@@ -185,6 +187,7 @@ type htmlRowParser struct {
 	cellAttributes  tagAttributes
 	cellText        []byte
 	cellTextUnits   int
+	lineStart       int
 	cellLink        string
 	cellHasLink     bool
 	cellImage       tagAttributes
@@ -316,7 +319,16 @@ func (p *htmlRowParser) startTag(name []byte, attributes *htmlAttributes, offset
 	if p.rich != nil && p.inCell {
 		p.openInlineTag(name, attributes)
 	}
-	if !p.inCell || attributes == nil || p.tracker.depth != 1 {
+	if !p.inCell || p.tracker.depth != 1 {
+		return nil
+	}
+	switch string(name) {
+	case "br":
+		p.breakLine(true)
+	case "p", "div", "li":
+		p.breakLine(false)
+	}
+	if attributes == nil {
 		return nil
 	}
 	switch string(name) {
@@ -431,6 +443,7 @@ func (p *htmlRowParser) cellOpen(depth int, name []byte, attributes *htmlAttribu
 	p.cellAttributes.readAll(attributes)
 	p.cellText = p.cellText[:0]
 	p.cellTextUnits = 0
+	p.lineStart = 0
 	p.cellLink = ""
 	p.cellHasLink = false
 	p.cellImage = tagAttributes{}
@@ -459,6 +472,8 @@ func (p *htmlRowParser) cellClose(depth int) error {
 func (p *htmlRowParser) appendCellText(text []byte) {
 	if len(p.cellText) == 0 {
 		text = bytes.TrimLeftFunc(text, isJSSpace)
+	} else if len(p.cellText) == p.lineStart {
+		text = bytes.TrimLeft(text, breakSpace)
 	}
 	for index := 0; index < len(text) && p.cellTextUnits < maxCellTextLength; {
 		character, size := utf8.DecodeRune(text[index:])
@@ -467,12 +482,33 @@ func (p *htmlRowParser) appendCellText(text []byte) {
 			units = 2
 		}
 		if p.cellTextUnits+units > maxCellTextLength {
+			p.cellTextUnits = maxCellTextLength
 			return
 		}
 		p.cellText = append(p.cellText, text[index:index+size]...)
 		p.cellTextUnits += units
 		index += size
 	}
+}
+
+func (p *htmlRowParser) breakLine(always bool) {
+	if len(p.cellText) == 0 || p.cellTextUnits >= maxCellTextLength {
+		return
+	}
+	line := bytes.TrimRight(p.cellText[p.lineStart:], breakSpace)
+	if removed := len(p.cellText) - p.lineStart - len(line); removed > 0 {
+		p.cellText = p.cellText[:len(p.cellText)-removed]
+		p.cellTextUnits -= removed
+		if p.rich != nil && p.rich.active {
+			p.rich.list.cut(len(p.cellText))
+		}
+	}
+	if len(p.cellText) == p.lineStart && !always {
+		return
+	}
+	p.cellText = append(p.cellText, '\n')
+	p.cellTextUnits++
+	p.lineStart = len(p.cellText)
 }
 
 func (p *htmlRowParser) parseStyle(attributes *tagAttributes) Style {

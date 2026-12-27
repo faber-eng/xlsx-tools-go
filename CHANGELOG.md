@@ -9,6 +9,8 @@
 
 ### Changed
 
+- **`<br>`, `<p>`, `<div>` and `<li>` in a cell now start a new line, in each function that writes a table from HTML.** Before, `one<br>two` gave `onetwo`. To keep the text on one line, use a space in place of the tag.
+- **The row height now counts the lines of a text with line feeds.** Before, a row without fixed column widths had the height of one line, so Excel hid the other lines. This also changes rows that do not come from HTML. A line in such a text now has 1.375 times the font size, so Excel shows the last line completely.
 - **A date before 1904 in a SpreadsheetML file with the 1904 date system is now a date.** Before, 1902-05-05 gave the number -606. With `SerialDates`, it still gives -606, the serial number of that system.
 - **A tag, a text or a comment with more than 1,048,576 characters in an XML part of a workbook always fails with `CodeLimit`.** Before, it failed with `CodeBadXML`, or the reader read it. This depended on where a block of the file ended. If your code looks for `CodeBadXML` to find such a file, look for `CodeLimit` also.
 - More than 65,490 different cell styles now cause a `*WorkbookLimitError` with the code `LIMIT`. Before, this was a plain error. The message is the same.
