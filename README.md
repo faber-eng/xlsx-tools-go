@@ -586,7 +586,7 @@ Know these points:
 
 ### Line breaks in a cell
 
-- `<br>` starts a new line in the cell. `<p>`, `<div>` and `<li>` also start a new line in a cell that has text. Two `<br>` give one empty line. The writer removes spaces, tabs and line feeds directly before and after such a line break. `&nbsp;` stays.
+- `<br>` starts a new line in the cell. The start tag and the end tag of `<p>`, `<div>` and `<li>` also end the line in a cell that has text. So `<p>a</p>b` gives two lines, and `<p>a</p><p>b</p>` gives two lines also. Two `<br>` give one empty line. The writer removes spaces, tabs and line feeds directly before and after such a line break. `&nbsp;` stays.
 - A line feed in the HTML source stays in the text. Excel shows it as a new line, and the row is higher.
 - A carriage return in a text: other programs read it as a line feed. Our readers keep it.
 
@@ -1423,7 +1423,7 @@ for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
 
 - Each `<table>` is one sheet. The sheets are `Table1`, `Table2` and so on. A table in a cell is its own sheet. Its text is not in the outer cell.
 - The reader knows `colspan`, `rowspan`, `<thead>`, `<tbody>`, `<tfoot>`, `<th>` and `<caption>`. A `colspan` stops at 1,000 and a `rowspan` stops at 65,534. A table in a table with no cell between them is a sibling. An unclosed `<td>`, `<tr>` or `<table>` closes by itself, as in a browser.
-- `<br>` is a line break in the same cell. `<p>`, `<div>` and `<li>` also start a new line in a cell that has text. White space and `&nbsp;` collapse to one space.
+- `<br>` is a line break in the same cell. The start tag and the end tag of `<p>`, `<div>` and `<li>` also end the line in a cell that has text. White space and `&nbsp;` collapse to one space.
 - The reader knows the 2,231 named references of the WHATWG HTML Standard, such as `&le;`, `&ge;`, `&euro;`, `&rArr;` and `&NotNestedGreaterGreater;`. Names are case sensitive. The 106 legacy names also work without a semicolon (`&amp`, `&copy`, `&AMP`). If a name has no match, the reader uses the longest legacy name in front of it, so `&notit;` gives `¬it;`. In an attribute value, a legacy name without a semicolon stays as text when a letter, a digit or `=` follows it. A numeric reference works with or without a semicolon (`&#169`, `&#x41`). `&#0;`, a surrogate and a value above U+10FFFF give U+FFFD. The values 128 to 159 are windows-1252 characters. An unknown name stays as text. A reference expands one time. Write `&amp;amp` for the text `&amp`.
 - A `<` at the end of the file is text. A reference on the border of two blocks of the file gives the same text as a reference inside one block.
 - The reader skips comments, declarations, `<script>`, `<style>`, `<textarea>`, `<title>` and `<plaintext>`. It never loads an image, a style sheet, a script, a frame or another file.
@@ -1431,7 +1431,7 @@ for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
 - The hidden last row that Excel writes under `<![if supportMisalignedColumns]>` (`height=0`, `display:none` and only empty cells) is not a row.
 - The main page of an Excel "Web Page" save has frames and no data. It causes `CodeUnsupported`. Open `sheet001.htm` in the folder next to it. That file has the text of the cells as Excel formats it, such as `15/03/2021`.
 
-**SpreadsheetML 2003.** The reader knows `ss:Index`, `ss:Span` and `ss:MergeAcross`. It knows the date system, hidden and very hidden sheets, and rich text. It knows the number formats of styles with their `ss:Parent` chain (16 steps at most). It reads the types `Number`, `String`, `Boolean`, `DateTime` and `Error`. A formula cell gives its saved value. A `DateTime` before 1900 stays text, but 1899-12-30 and 1899-12-31 hold a time only. A DOCTYPE or an entity declaration causes `CodeBadXML`. The reader has no entity table, so a billion laughs file has nothing to expand.
+**SpreadsheetML 2003.** The reader knows `ss:Index`, `ss:Span` and `ss:MergeAcross`. It knows the date system, hidden and very hidden sheets, and rich text. It knows the number formats of styles with their `ss:Parent` chain (16 steps at most). It reads the types `Number`, `String`, `Boolean`, `DateTime` and `Error`. A formula cell gives its saved value. A `DateTime` or a `Number` with a duration format such as `[h]:mm` in its style gives the number of days. A `DateTime` before 1900 stays text, but 1899-12-30 and 1899-12-31 hold a time only. A DOCTYPE or an entity declaration causes `CodeBadXML`. The reader has no entity table, so a billion laughs file has nothing to expand.
 
 **Tab-separated text.** The file has one sheet, `Sheet1`. A quoted field can hold a tab and a line break. An empty line is an empty row. Comma-separated and semicolon-separated text with an `.xls` name causes `CodeUnsupported`, and the message names `CSVToXlsx`.
 
@@ -2423,7 +2423,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Cell slots given out | 500,000,000 | `WithMaxCells` | `CodeLimit` |
 | Rows that `Collect` returns | 100,000 | `maxRows` of `Collect` (1 to 1,048,576) | `CodeLimit`. A value outside the range is an error. |
 | Shared strings | 256 MiB (268,435,456 bytes) | `MaxSharedStringBytes` | `*ReadError` |
-| Cell styles, number formats | 1,000,000, 65,536 | fixed | `*ReadError` |
+| Cell styles, number formats (`.xlsx`) | 1,000,000, 65,536 | fixed | `*ReadError` |
 | Sheets, relationships | 4,096, 8,192 | fixed | `CodeLimit` |
 | Sheet name, relationship attribute | 1,024 bytes, 4,096 bytes | fixed | `CodeLimit` |
 | Zip entries, a zip entry name | 20,000, 1,024 bytes | fixed | `*ReadError` |
@@ -2452,6 +2452,8 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Sheets, sheet name | 4,096, 1,024 characters | fixed | `CodeLimit` |
 | Text of one cell, one tag | 1,048,576 characters | fixed | `CodeLimit` |
 | Hidden table styles | 65,536 names, 4,194,304 characters together | fixed | `CodeLimit` |
+| Cell styles, number formats, for each of `content.xml` and `styles.xml` | 131,072, 65,536 | fixed | `CodeLimit`, at the first read of rows. No limit with `SerialDates`. |
+| Names of cell styles and number formats | 1,024 characters for one name, 4,194,304 characters together | fixed | The reader ignores a longer name. Past the total, `CodeLimit` as above. |
 | Temporary file for many sheets | 4 GiB | fixed | `CodeLimit` |
 | **Reader, HTML, SpreadsheetML, tab text** | | | |
 | UTF-8 detection | 65,536 bytes | fixed | |
@@ -2833,6 +2835,7 @@ The reader never loads `content.xml`. It keeps these parts.
 |---|---|
 | Sheet names and byte ranges | 4,096 sheets, 1,024 characters for each name |
 | Names of hidden table styles, only during the open | 65,536 names, 4,194,304 characters |
+| Names of cell styles and number formats, until the first read of rows with dates | 131,072 styles, 65,536 formats, 4,194,304 characters, for each of 2 parts |
 | One block of input and the token that is not complete at its end | 64 KiB, and a token of up to 1 MiB |
 | One row | 64 bytes for each cell, and its text |
 | Temporary file for many sheets | on disk, 4 GiB at most |

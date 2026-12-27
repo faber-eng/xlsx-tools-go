@@ -325,8 +325,10 @@ func (p *htmlRowParser) startTag(name []byte, attributes *htmlAttributes, offset
 	switch string(name) {
 	case "br":
 		p.breakLine(true)
-	case "p", "div", "li":
-		p.breakLine(false)
+	default:
+		if isLineBlock(name) {
+			p.breakLine(false)
+		}
 	}
 	if attributes == nil {
 		return nil
@@ -357,6 +359,9 @@ func (p *htmlRowParser) endTag(name []byte, offset, endOffset int64) error {
 	}
 	if p.rich != nil && p.inCell && p.rich.active {
 		p.rich.closeTag(name)
+	}
+	if p.inCell && p.tracker.depth == 1 && isLineBlock(name) {
+		p.breakLine(false)
 	}
 	return p.tracker.endTag(name, endOffset)
 }

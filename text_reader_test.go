@@ -79,6 +79,7 @@ func TestHTMLReader(t *testing.T) {
 		{"colspan", "<table><tr><td colspan=3>a</td><td>b</td></tr><tr><td>c</td></tr></table>", ReadOptions{}, [][]any{{"a", nil, nil, "b"}, {"c"}}},
 		{"rowspan", "<table><tr><td rowspan=2>a</td><td>b</td></tr><tr><td>c</td></tr><tr><td>d</td></tr></table>", ReadOptions{}, [][]any{{"a", "b"}, {nil, "c"}, {"d"}}},
 		{"line breaks", "<table><tr><td>a<br>b<br/>c<br />\n d <br> <p>e</p><div>f</div><li>g</td></tr></table>", ReadOptions{}, [][]any{{"a\nb\nc\nd\ne\nf\ng"}}},
+		{"end tags", "<table><tr><td><p>a</p>b</td><td><div>x</div><span>y</span></td><td><ul><li>a</li></ul>b</td><td><p>a</p></td><td><p>a</p><br>b</td><td>a<table><tr><td><p>in</p></td></tr></table>b</td></tr></table>", ReadOptions{}, [][]any{{"a\nb", "x\ny", "a\nb", "a", "a\n\nb", "ab"}}},
 		{"edge line breaks", "<table><tr><td><br>a<br></td></tr></table>", ReadOptions{}, [][]any{{"a"}}},
 		{"white space", "<table><tr><td>  a \t\r\n b&nbsp;&nbsp;c  d  </td></tr></table>", ReadOptions{}, [][]any{{"a b c d"}}},
 		{"empty cells", "<table><tr><td></td><td>a</td><td>&nbsp;</td><td> </td></tr><tr></tr></table>", ReadOptions{}, [][]any{{nil, "a"}, {}}},

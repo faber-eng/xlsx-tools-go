@@ -131,12 +131,12 @@ func TestODSFormatsWithSections(t *testing.T) {
 	section := func(name, target string) string {
 		return `<number:time-style style:name="` + name + `"><number:hours/><style:map style:condition="value()&lt;1" style:apply-style-name="` + target + `"/></number:time-style>`
 	}
-	content := odsDefaultStyles() + section("S", "D") + section("S2", "T") + section("S3", "missing") +
+	content := section("S4", "D") + odsDefaultStyles() + section("S", "D") + section("S2", "T") + section("S3", "missing") +
 		`<number:date-style style:name="Y" number:truncate-on-overflow="false"><number:year/></number:date-style><number:time-style style:name="W" number:truncate-on-overflow="true"/>`
-	for _, name := range []string{"S", "S2", "S3", "Y", "W"} {
+	for _, name := range []string{"S", "S2", "S3", "S4", "Y", "W"} {
 		content += odsStyleElement(strings.ToLower(name), name, "")
 	}
-	wantODSDurations(t, "sections", odsStylesFile(t, content, odsTimeCells("s", "s2", "s3", "y", "w"), ""), true, false, false, false, false)
+	wantODSDurations(t, "sections", odsStylesFile(t, content, odsTimeCells("s", "s2", "s3", "s4", "y", "w"), ""), true, false, false, true, false, false)
 }
 
 func TestODSStyleParentsEnd(t *testing.T) {
@@ -156,29 +156,45 @@ func TestODSStyleLimits(t *testing.T) {
 		}
 		return styles.String()
 	}
+	manyFormats := func(count int) string {
+		var formats strings.Builder
+		for index := range count {
+			fmt.Fprintf(&formats, `<number:number-style style:name="N%d"/>`, index)
+		}
+		return formats.String()
+	}
 	read := func(content, common string) error {
 		workbook, err := OpenWorkbookStream(bytes.NewReader(odsStylesFile(t, content, odsTimeCells("d"), common)))
 		if err != nil {
 			return err
 		}
 		defer workbook.Close()
+		given, err := odsCollect(workbook, ReadOptions{SerialDates: true})
+		if err != nil || given[0].values[0] != 1.5 {
+			t.Errorf("with SerialDates: %v %v", given, err)
+		}
 		_, err = odsCollect(workbook, ReadOptions{})
 		return err
 	}
-	if err := read(many(maxODSStyles-4)+odsDefaultStyles(), ""); err != nil {
-		t.Error(err)
+	wantODSDurations(t, "the Excel limit", odsStylesFile(t, many(65490)+manyFormats(65490)+odsDefaultStyles(), odsTimeCells("d"), ""), true)
+	for _, content := range []string{many(maxODSCellStyles - 2), manyFormats(maxODSFormats - 2)} {
+		if err := read(content+odsDefaultStyles(), ""); err != nil {
+			t.Error(err)
+		}
 	}
-	wantReadFailure(t, "one style more", read(many(maxODSStyles-3)+odsDefaultStyles(), ""), CodeLimit, "cell styles and number formats")
-	wantReadFailure(t, "styles.xml", read("", many(maxODSStyles+1)), CodeLimit, "cell styles and number formats")
+	wantReadFailure(t, "one style more", read(many(maxODSCellStyles-1)+odsDefaultStyles(), ""), CodeLimit, "131072 cell styles")
+	wantReadFailure(t, "one format more", read(manyFormats(maxODSFormats-1)+odsDefaultStyles(), ""), CodeLimit, "65536 number formats")
+	wantReadFailure(t, "styles.xml", read("", many(maxODSCellStyles+1)), CodeLimit, "131072 cell styles")
+	maps := `<number:time-style style:name="M">` + strings.Repeat(`<style:map style:apply-style-name="D"/>`, maxODSFormats) + `</number:time-style>`
+	wantReadFailure(t, "sections", read(maps, ""), CodeLimit, "65536 number formats")
 	long := strings.Repeat("n", maxODSStyleNameUnits-5)
 	var names strings.Builder
 	for index := 0; index <= maxODSStyleTextUnits/len(long); index++ {
 		names.WriteString(odsStyleElement(fmt.Sprintf("%s%d", long, 10000+index), "", ""))
 	}
 	wantReadFailure(t, "characters", read(names.String(), ""), CodeLimit, "characters")
-	if err := read(odsStyleElement(strings.Repeat("n", maxODSStyleNameUnits+1), "D", ""), ""); err != nil {
-		t.Error(err)
-	}
+	fits, tooLong := strings.Repeat("n", maxODSStyleNameUnits), strings.Repeat("n", maxODSStyleNameUnits+1)
+	wantODSDurations(t, "name", odsStylesFile(t, odsDurationFormat+odsStyleElement(fits, "D", "")+odsStyleElement(tooLong, "D", ""), odsTimeCells(fits, tooLong), ""), true, false)
 }
 
 func TestADamagedStylesPart(t *testing.T) {

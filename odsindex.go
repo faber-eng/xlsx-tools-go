@@ -100,11 +100,7 @@ func (h *odsIndexHandler) open(name []byte, attributes *namespaceAttributes) err
 				return nil
 			}
 		}
-		hasSections, err := h.cellStyles.open(space, name, attributes)
-		if err != nil {
-			return err
-		}
-		if hasSections {
+		if h.cellStyles.open(space, name, attributes) {
 			h.place = odsInFormat
 			return nil
 		}

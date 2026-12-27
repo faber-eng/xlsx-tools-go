@@ -37,6 +37,15 @@ func TestTagLineBreaks(t *testing.T) {
 		{"div in div", "<div>a<div>b</div></div>", "a\nb"},
 		{"br and p", "a<br><p>b</p>", "a\nb"},
 		{"text and p", "a<p>b</p>", "a\nb"},
+		{"text after p", "<p>a</p>b", "a\nb"},
+		{"text after div", "<div>x</div><span>y</span>", "x\ny"},
+		{"text after a list", "<ul><li>a</li></ul>b", "a\nb"},
+		{"text and spaces after p", "<p>a</p>\n  b", "a\nb"},
+		{"one p", "<p>a</p>", "a"},
+		{"nested div", "<div><div>a</div></div>b", "a\nb"},
+		{"br after p", "<p>a</p><br>b", "a\n\nb"},
+		{"br at the end of p", "<p>a<br></p>b", "a\nb"},
+		{"an empty div line", "<div>a</div><div><br></div><div>b</div>", "a\n\nb"},
 		{"a plain source line feed stays", "one\n  two", "one\n  two"},
 		{"a line feed from data stays", "one&#10;two", "one\ntwo"},
 		{"nbsp at a line break stays", "one&nbsp;<br>&nbsp;two", "one\u00a0\n\u00a0two"},
@@ -71,6 +80,8 @@ func TestTagLineBreaksKeepTheFormats(t *testing.T) {
 		{"<b>one </b>two", []part{{"one ", true}, {"two", false}}},
 		{"<b>one</b> <i> </i> <br> <b>two</b> three", []part{{"one\ntwo", true}, {" three", false}}},
 		{"one<b> </b><br>two<b>three</b>", []part{{"one\ntwo", false}, {"three", true}}},
+		{"<p>one<b>two</b></p>three", []part{{"one", false}, {"two\n", true}, {"three", false}}},
+		{"<p>one <b>two</b></p>", []part{{"one ", false}, {"two", true}}},
 	}
 	partsOf := func(value Value) []part {
 		var parts []part

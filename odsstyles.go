@@ -7,7 +7,8 @@ import (
 
 const (
 	odsStylesPart        = "styles.xml"
-	maxODSStyles         = 65536
+	maxODSCellStyles     = 131072
+	maxODSFormats        = 65536
 	maxODSStyleTextUnits = 4194304
 	maxODSStyleParents   = 16
 )
@@ -20,8 +21,15 @@ type odsCellStyle struct {
 type odsStyleTable struct {
 	cells      map[string]odsCellStyle
 	formats    map[string]bool
+	sections   []odsFormatSection
 	units      int
 	openFormat string
+	failure    error
+}
+
+type odsFormatSection struct {
+	format  string
+	section string
 }
 
 func newODSStyleTable() *odsStyleTable {
@@ -36,63 +44,78 @@ func odsStyleName(attributes *namespaceAttributes, name string) string {
 	return string(value)
 }
 
-func (t *odsStyleTable) open(space uint8, name []byte, attributes *namespaceAttributes) (bool, error) {
+func (t *odsStyleTable) open(space uint8, name []byte, attributes *namespaceAttributes) bool {
+	if t.failure != nil {
+		return false
+	}
 	if space == styleSpace && string(name) == "style" {
 		if family, _ := attributes.getIn(styleSpace, "family"); string(family) == "table-cell" {
-			return false, t.addCell(attributes)
+			t.addCell(attributes)
 		}
-		return false, nil
+		return false
 	}
 	if space != numberSpace {
-		return false, nil
+		return false
 	}
 	format := odsStyleName(attributes, "name")
 	if format == "" {
-		return false, nil
+		return false
 	}
 	isTime := string(name) == "time-style"
 	truncates, _ := attributes.getIn(numberSpace, "truncate-on-overflow")
 	isDuration := isTime && string(truncates) == "false"
-	if err := t.count(utf16Length(format)); err != nil {
-		return false, err
+	if !t.hasRoom(len(t.formats)+len(t.sections), maxODSFormats, "number formats", utf16Length(format)) {
+		return false
 	}
 	t.formats[format] = isDuration
 	t.openFormat = format
-	return isTime && !isDuration, nil
+	return isTime && !isDuration
 }
 
 func (t *odsStyleTable) openChild(space uint8, name []byte, attributes *namespaceAttributes) {
 	if space != styleSpace || string(name) != "map" {
 		return
 	}
-	section, _ := attributes.getIn(styleSpace, "apply-style-name")
-	if t.formats[string(section)] {
-		t.formats[t.openFormat] = true
+	section := odsStyleName(attributes, "apply-style-name")
+	if section == "" || t.failure != nil {
+		return
+	}
+	if t.hasRoom(len(t.formats)+len(t.sections), maxODSFormats, "number formats", utf16Length(section)) {
+		t.sections = append(t.sections, odsFormatSection{t.openFormat, section})
 	}
 }
 
-func (t *odsStyleTable) addCell(attributes *namespaceAttributes) error {
+func (t *odsStyleTable) finish() error {
+	for _, entry := range t.sections {
+		if t.formats[entry.section] {
+			t.formats[entry.format] = true
+		}
+	}
+	t.sections = nil
+	return t.failure
+}
+
+func (t *odsStyleTable) addCell(attributes *namespaceAttributes) {
 	name := odsStyleName(attributes, "name")
 	if name == "" {
-		return nil
+		return
 	}
 	style := odsCellStyle{parent: odsStyleName(attributes, "parent-style-name"), format: odsStyleName(attributes, "data-style-name")}
-	if err := t.count(utf16Length(name) + utf16Length(style.parent) + utf16Length(style.format)); err != nil {
-		return err
+	if t.hasRoom(len(t.cells), maxODSCellStyles, "cell styles", utf16Length(name)+utf16Length(style.parent)+utf16Length(style.format)) {
+		t.cells[name] = style
 	}
-	t.cells[name] = style
-	return nil
 }
 
-func (t *odsStyleTable) count(units int) error {
-	if len(t.cells)+len(t.formats) >= maxODSStyles {
-		return readError(CodeLimit, fmt.Sprintf("The .ods file has more than %d cell styles and number formats", maxODSStyles))
-	}
+func (t *odsStyleTable) hasRoom(used, limit int, kind string, units int) bool {
 	t.units += units
-	if t.units > maxODSStyleTextUnits {
-		return readError(CodeLimit, fmt.Sprintf("The .ods file has more than %d characters in the names of its cell styles and number formats", maxODSStyleTextUnits))
+	if used < limit && t.units <= maxODSStyleTextUnits {
+		return true
 	}
-	return nil
+	if used < limit {
+		limit, kind = maxODSStyleTextUnits, "characters in the names of its cell styles and number formats"
+	}
+	*t = odsStyleTable{failure: readError(CodeLimit, fmt.Sprintf("The .ods file has more than %d %s. With SerialDates, the reader does not use them.", limit, kind))}
+	return false
 }
 
 func (s odsCellStyle) isDuration(own, common *odsStyleTable) bool {
@@ -110,7 +133,13 @@ func (s odsCellStyle) isDuration(own, common *odsStyleTable) bool {
 	return false
 }
 
-func odsDurationStyles(content, common *odsStyleTable) map[string]struct{} {
+func odsDurationStyles(content, common *odsStyleTable) (map[string]struct{}, error) {
+	if err := content.finish(); err != nil {
+		return nil, err
+	}
+	if err := common.finish(); err != nil {
+		return nil, err
+	}
 	names := map[string]struct{}{}
 	for name, style := range common.cells {
 		if _, replaced := content.cells[name]; !replaced && style.isDuration(common, common) {
@@ -122,7 +151,7 @@ func odsDurationStyles(content, common *odsStyleTable) map[string]struct{} {
 			names[name] = struct{}{}
 		}
 	}
-	return names
+	return names, nil
 }
 
 type odsStylesPlace uint8
@@ -161,11 +190,7 @@ func (h *odsStylesHandler) open(name []byte, attributes *namespaceAttributes) er
 			return nil
 		}
 	case odsStylesInList:
-		hasSections, err := h.table.open(space, name, attributes)
-		if err != nil {
-			return err
-		}
-		if hasSections {
+		if h.table.open(space, name, attributes) {
 			h.place = odsStylesInFormat
 			return nil
 		}
@@ -190,7 +215,7 @@ func readODSDurationStyles(archive *zipArchive, closed *atomic.Bool, content *od
 	common := newODSStyleTable()
 	entry, found := archive.find(odsStylesPart)
 	if !found {
-		return odsDurationStyles(content, common), nil
+		return odsDurationStyles(content, common)
 	}
 	reader, err := archive.open(entry, closed)
 	if err != nil {
@@ -201,5 +226,5 @@ func readODSDurationStyles(archive *zipArchive, closed *atomic.Bool, content *od
 	if err := scanODSPart(reader, entry.size, odsStylesPart, handler, func(scanner *namespaceScanner) { handler.scanner = scanner }); err != nil {
 		return nil, preferDamage(reader, err)
 	}
-	return odsDurationStyles(content, common), nil
+	return odsDurationStyles(content, common)
 }
