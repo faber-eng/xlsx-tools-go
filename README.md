@@ -2946,7 +2946,7 @@ flowchart TB
     classDef finished fill:#257de0,stroke:#257de0,color:#ffffff
     classDef planned fill:#ffffff,stroke:#a8a8a8,color:#191919
     class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r,s9 finished
-    class s9,sp,s10 planned
+    class sp,s10 planned
     style p1 fill:#f6f6f6,stroke:#c2c2c2
     style p2 fill:#f6f6f6,stroke:#c2c2c2
     style p3 fill:#f6f6f6,stroke:#c2c2c2
