@@ -34,10 +34,10 @@
  {
   "name": "xl/worksheets/sheet1.xml",
   "method": 8,
-  "crc32": 3595754382,
-  "compressedSize": 692,
-  "size": 1516,
-  "compressedSha256": "e70a35affa1284afe9f4f54b59e66c66774707d4e22c0a6f1dc4f8a884b2ae40"
+  "crc32": 1890730407,
+  "compressedSize": 662,
+  "size": 1474,
+  "compressedSha256": "ba839ea59d78cd5b642c0536648c6c7d31f1ba04a7595fb28c5393109a0e323e"
  },
  {
   "name": "[Content_Types].xml",
