@@ -1149,8 +1149,8 @@ func appendCellXML(xml []byte, column, row []byte, styleIndex int, cell *gridCel
 	case cell.kind == kindBoolean:
 		return appendBooleanValue(xml, cell.flag)
 	}
-	xml = append(xml, `" t="inlineStr"><is><t xml:space="preserve">`...)
-	xml = appendExcelText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
+	xml = append(xml, `" t="inlineStr"><is><t`...)
+	xml = appendCellText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
 	return append(xml, "</t></is></c>"...)
 }
 
@@ -1206,8 +1206,7 @@ func appendPrefixedCellXML(xml []byte, tags *cellTags, column, row []byte, style
 	xml = append(xml, `" t="inlineStr">`...)
 	xml = append(xml, tags.isStart...)
 	xml = append(xml, tags.tStart...)
-	xml = append(xml, ` xml:space="preserve">`...)
-	xml = appendExcelText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
+	xml = appendCellText(xml, truncateUTF16(cellDisplayText(cell), maxCellTextLength))
 	xml = append(xml, tags.tEnd...)
 	xml = append(xml, tags.isEnd...)
 	return append(xml, tags.cEnd...)
