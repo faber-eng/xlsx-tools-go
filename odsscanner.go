@@ -119,7 +119,7 @@ func latin1Text(data []byte) string {
 }
 
 func (s *namespaceScanner) tokenTooLong() error {
-	return readError(CodeLimit, fmt.Sprintf("%s has a tag, a text or a comment longer than %d characters", s.core.part, maxXMLTokenBytes))
+	return s.core.tokenTooLong()
 }
 
 func (s *namespaceScanner) checkToken(length int) error {

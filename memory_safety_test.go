@@ -74,7 +74,8 @@ func TestTooManyCellStylesFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = writer.WriteChunk(`<tr><td style="color:#ffffff">x</td></tr>`)
-	if err == nil || !strings.Contains(err.Error(), "more than 65490 different cell styles") {
+	var limit *WorkbookLimitError
+	if !errors.As(err, &limit) || limit.Code != "LIMIT" || !strings.HasPrefix(err.Error(), "xlsx: the workbook has more than 65490 different cell styles") {
 		t.Fatalf("got %v", err)
 	}
 }

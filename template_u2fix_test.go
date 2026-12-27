@@ -140,7 +140,7 @@ func TestTokenOfMoreThanAMillionCharactersFailsWithTheCharactersWord(t *testing.
 		"xl/workbook.xml": {{`<sheet name="Summary"`, `<sheet name="` + huge + `"`}},
 	})
 	_, err := tplOpen(t, source, TemplateOptions{})
-	tplExpectReadError(t, err, CodeBadXML, "a token is longer than 1048576 characters")
+	tplExpectReadError(t, err, CodeLimit, "a tag, a text or a comment longer than 1048576 characters")
 }
 
 func TestTemplateCellAreaWithoutACellNamesTheEmptyCell(t *testing.T) {

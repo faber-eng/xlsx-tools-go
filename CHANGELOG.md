@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.0 (unreleased)
+
+### Fixed
+
+- `Convert` calls the `CloseWithError` method of the output for each error. Before, it did not call it when the last step failed, for example on a full disk. A reader of an `io.Pipe` could then wait for the rest of the file.
+- A template that closes during a fill gives a `*ReadError` with `CodeClosed` and the text "The template is closed" in each call. Before, a call could also say that the workbook is closed or that the writer is busy.
+
+### Changed
+
+- **A tag, a text or a comment with more than 1,048,576 characters in an XML part of a workbook always fails with `CodeLimit`.** Before, it failed with `CodeBadXML`, or the reader read it. This depended on where a block of the file ended. If your code looks for `CodeBadXML` to find such a file, look for `CodeLimit` also.
+- More than 65,490 different cell styles now cause a `*WorkbookLimitError` with the code `LIMIT`. Before, this was a plain error. The message is the same.
+- After an `Abort` during a call of a `TemplateWriter`, a write call from a callback returns the error of the stop. Before, it said that the writer is busy.
+
 ## 0.27.0 (2026-12-27)
 
 ### Changed

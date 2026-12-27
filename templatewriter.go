@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -292,8 +293,22 @@ func (w *TemplateWriter) closedError() error {
 	return readErrorCause(CodeClosed, "The writer is closed: "+reason.Error(), reason)
 }
 
+func (w *TemplateWriter) operationError(err error) error {
+	var failure *ReadError
+	if !w.template.closed.Load() || !errors.As(err, &failure) || (failure.Code != CodeClosed && !errors.Is(failure, os.ErrClosed)) {
+		return err
+	}
+	if stopped := w.checkStop(); stopped != nil {
+		return stopped
+	}
+	return readError(CodeClosed, "The template is closed")
+}
+
 func (w *TemplateWriter) guard(operation func() error) (result error) {
 	if !w.busy.CompareAndSwap(false, true) {
+		if err := w.checkStop(); err != nil {
+			return err
+		}
 		return errWriterBusy
 	}
 	defer w.releaseBusy()
@@ -315,6 +330,7 @@ func (w *TemplateWriter) guard(operation func() error) (result error) {
 		return w.closedError()
 	}
 	if err := operation(); err != nil {
+		err = w.operationError(err)
 		if abortErr := w.abortLocked(err); abortErr != nil {
 			return errors.Join(err, abortErr)
 		}
