@@ -130,6 +130,9 @@ func TestTextConformance(t *testing.T) {
 			open = textOpenOptions(options)
 			delete(expected, "options")
 		}
+		if name == "bad-sml-attribute-2mib" && expected["openError"] == "BAD_XML" {
+			expected["openError"] = "LIMIT"
+		}
 		wantFormat, _ := expected["format"].(string)
 		delete(expected, "format")
 		for _, mode := range xlsSourceModes() {

@@ -2348,6 +2348,7 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | | Plain error | A wrong comment: a size that is out of range, a picture or a comment as its value, or a bad run. | Change the value or the note. |
 | | `ErrNoTable` | `Convert` gets HTML without a table. | Check the HTML. |
 | | `ErrExportStopped` | A reader of the output gets this error when `Abort` has no cause. | |
+| | `*WorkbookLimitError` with the code `LIMIT` | More than 65,490 different cell styles in a file. | Use fewer different colors, fonts, borders, alignments or number formats. |
 | | `*WorkbookLimitError` | `AddSheet` would make a file with more zip entries than the reader opens. HTML with a tag of more than 256 attributes, or with more than 16 levels of tables. `WriteHTML` also gives it for a tag of more than 1,048,576 bytes. More cells than `MaxHTMLCells`, or than `MaxCells` of `CSVToXlsx` and `JSONToXlsx`. The code is `LIMIT`. | Use fewer sheets, pictures or charts. Check the input, or set the limit higher. |
 | | `*ReadError` with `CodeBadXML` | The HTML of `Convert`, `WriteHeader`, `WriteChunk` or `WriteHTML` ends inside a comment, a declaration, a `<script>`, `<style>`, `<textarea>`, `<title>`, `<xmp>`, `<iframe>`, `<noembed>`, `<noframes>` or `<noscript>` element, a `<plaintext>` element or a quoted attribute value. | Close the element or the comment, or remove the cut-off end of the input. |
 | | Plain error | A value past an Excel limit. Examples: a style, a number format, a column, a merged cell, a formula, a link, a list, a sheet name and an array range. | See [Limits](#limits). |
@@ -2362,7 +2363,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Rows in each sheet, with the header | 1,048,576 | `MaxRows` (lower only) | `*SheetRowLimitError` |
 | Columns in a row | 16,384 | fixed | A `colspan` stops at column XFD. A cell that starts after it causes an error. |
 | Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. |
-| Different cell styles in a file, with the unlocked styles of protected sheets | 65,490 | fixed | Error |
+| Different cell styles in a file, with the unlocked styles of protected sheets | 65,490 | fixed | `*WorkbookLimitError` with the code `LIMIT` |
 | Password of a sheet (`SheetProtection.Password`) | 1 to 255 UTF-16 units | fixed | Error |
 | Conditional formats on a sheet | 1,000 | fixed | Error |
 | Conditional formats in a workbook. The sheets of an overflow count one time. | 10,000 | fixed | `*WorkbookLimitError` |
@@ -2421,7 +2422,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Sheet name, relationship attribute | 1,024 bytes, 4,096 bytes | fixed | `CodeLimit` |
 | Zip entries, a zip entry name | 20,000, 1,024 bytes | fixed | `*ReadError` |
 | One zip entry | the declared size | fixed | The reader stops when it inflates past the size. |
-| XML token | 1,048,576 bytes | fixed | `*ReadError` |
+| XML token | 1,048,576 characters | fixed | `CodeLimit` |
 | XML nesting | 256 levels | fixed | `CodeLimit` |
 | One row | 16,384 cells, 64 MiB of text | fixed | `*ReadError` |
 | Shared formula masters | 65,536, 32 MiB | fixed | `CodeLimit` |

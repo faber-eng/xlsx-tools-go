@@ -63,6 +63,8 @@ func Convert(output io.Writer, html string, options Options) error {
 	if err := layout.finish(); err != nil {
 		return errors.Join(err, book.abort(err))
 	}
-	_, err = book.finish()
-	return err
+	if _, err := book.finish(); err != nil {
+		return errors.Join(err, book.abort(err))
+	}
+	return nil
 }

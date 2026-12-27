@@ -62,6 +62,7 @@ type xmlHandler interface {
 }
 
 type xmlScanner struct {
+	longBlock bool
 	strictXMLState
 	strict        bool
 	handler       xmlHandler
@@ -101,6 +102,24 @@ func (s *xmlScanner) skipToClose(name string) {
 
 func (s *xmlScanner) tooDeep() error {
 	return readError(CodeLimit, fmt.Sprintf("%s has elements nested more than %d levels deep.", s.part, maxXMLDepth))
+}
+
+func (s *xmlScanner) tokenTooLong() error {
+	return readError(CodeLimit, fmt.Sprintf("%s has a tag, a text or a comment longer than %d characters", s.part, maxXMLTokenBytes))
+}
+
+func (s *xmlScanner) checkLongToken(token []byte) error {
+	if unitsExceed(token, maxXMLTokenBytes) {
+		return s.tokenTooLong()
+	}
+	return nil
+}
+
+func (s *xmlScanner) checkToken(buffer []byte, from, to int) error {
+	if !s.longBlock {
+		return nil
+	}
+	return s.checkLongToken(buffer[from:to])
 }
 
 func isByteOrderMarkPrefix(head []byte) bool {
@@ -194,8 +213,8 @@ func (s *xmlScanner) scan(source io.Reader) error {
 		}
 		filled = copy(buffer, buffer[position:filled])
 		s.origin += int64(position)
-		if unitsExceed(buffer[:filled], maxXMLTokenBytes) {
-			return s.fail(fmt.Sprintf("a token is longer than %d characters", maxXMLTokenBytes))
+		if err := s.checkLongToken(buffer[:filled]); err != nil {
+			return err
 		}
 		if atEnd {
 			break
@@ -218,6 +237,7 @@ func (s *xmlScanner) scan(source io.Reader) error {
 
 func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 	length := len(buffer)
+	s.longBlock = length > maxXMLTokenBytes
 	handler := s.handler
 	for position < length {
 		if s.skipName != nil {
@@ -235,6 +255,9 @@ func (s *xmlScanner) process(buffer []byte, position int) (int, error) {
 			next := bytes.IndexByte(buffer[position:], '<')
 			if next < 0 {
 				break
+			}
+			if err := s.checkToken(buffer, position, position+next); err != nil {
+				return position, err
 			}
 			if s.strict {
 				if s.depth == 0 {
@@ -307,12 +330,18 @@ func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
 				return open, nil
 			}
 			position = open + skip + end + len(closer)
+			if err := s.checkToken(buffer, open, position); err != nil {
+				return open, err
+			}
 		case '?':
 			end := bytes.Index(buffer[open+2:], []byte("?>"))
 			if end < 0 {
 				return open, nil
 			}
 			position = open + 2 + end + 2
+			if err := s.checkToken(buffer, open, position); err != nil {
+				return open, err
+			}
 		case '/':
 			end := bytes.IndexByte(buffer[open+2:], '>')
 			if end < 0 {
@@ -332,6 +361,9 @@ func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
 				nameEnd--
 			}
 			position = end + 1
+			if err := s.checkToken(buffer, open, position); err != nil {
+				return open, err
+			}
 			if bytes.Equal(buffer[nameStart:nameEnd], s.skipName) {
 				name := s.skipName
 				s.skipName = nil
@@ -346,6 +378,9 @@ func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
 				return open, nil
 			}
 			position = end
+			if err := s.checkToken(buffer, open, position); err != nil {
+				return open, err
+			}
 		}
 	}
 }
@@ -384,6 +419,9 @@ func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
 			return -1, nil
 		}
 		end += position + 2
+		if err := s.checkToken(buffer, position, end+1); err != nil {
+			return -1, err
+		}
 		if s.depth == 0 {
 			return -1, s.fail("an end tag has no start tag")
 		}
@@ -409,6 +447,9 @@ func (s *xmlScanner) scanMarkup(buffer []byte, position int) (int, error) {
 		if end < 0 {
 			return -1, nil
 		}
+		if err := s.checkToken(buffer, position, position+2+end+2); err != nil {
+			return -1, err
+		}
 		if s.strict {
 			if err := s.checkInstruction(buffer, position, position+2+end); err != nil {
 				return -1, err
@@ -431,6 +472,9 @@ func (s *xmlScanner) scanDeclaration(buffer []byte, position int) (int, error) {
 		if end < 0 {
 			return -1, nil
 		}
+		if err := s.checkToken(rest, 0, 4+end+3); err != nil {
+			return -1, err
+		}
 		if s.strict {
 			if hyphens := bytes.Index(rest[4:], []byte("--")); hyphens >= 0 && hyphens < end {
 				return -1, s.fail("a comment has two hyphens together")
@@ -442,6 +486,9 @@ func (s *xmlScanner) scanDeclaration(buffer []byte, position int) (int, error) {
 		end := bytes.Index(rest[9:], []byte("]]>"))
 		if end < 0 {
 			return -1, nil
+		}
+		if err := s.checkToken(rest, 0, 9+end+3); err != nil {
+			return -1, err
 		}
 		if s.strict && s.depth == 0 {
 			return -1, s.fail("text is outside the root element")
@@ -491,6 +538,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 		}
 		code := buffer[index]
 		if code == '>' {
+			if err := s.checkToken(buffer, position, index+1); err != nil {
+				return -1, err
+			}
 			s.depth++
 			if s.depth > maxXMLDepth {
 				return -1, s.tooDeep()
@@ -517,6 +567,9 @@ func (s *xmlScanner) scanStartTag(buffer []byte, position int) (int, error) {
 			}
 			if buffer[index+1] != '>' {
 				return -1, s.fail(fmt.Sprintf("the element %s has a bad end", name))
+			}
+			if err := s.checkToken(buffer, position, index+2); err != nil {
+				return -1, err
 			}
 			if s.depth+1 > maxXMLDepth {
 				return -1, s.tooDeep()

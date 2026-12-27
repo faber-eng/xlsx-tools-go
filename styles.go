@@ -231,7 +231,7 @@ func (r *styleRegistry) indexOf(style Style) (int, error) {
 
 func (r *styleRegistry) addCellFormat(format string) (int, error) {
 	if r.cellFormats.size() >= maxCellStyles && !r.cellFormats.has(format) {
-		return 0, fmt.Errorf("xlsx: the workbook has more than %d different cell styles. Excel cannot open it. Use fewer different colors, fonts, borders, alignments or number formats", maxCellStyles)
+		return 0, newWorkbookLimitError(fmt.Sprintf("the workbook has more than %d different cell styles. Excel cannot open it. Use fewer different colors, fonts, borders, alignments or number formats", maxCellStyles))
 	}
 	return r.cellFormats.indexOf(format), nil
 }
