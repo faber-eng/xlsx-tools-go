@@ -283,7 +283,14 @@ func fromUTCParts(utc time.Time, location *time.Location) time.Time {
 }
 
 func serialToDate(serial float64, date1904 bool, location *time.Location) (time.Time, bool) {
-	if !(serial >= 0 && serial <= maxSerial) {
+	if !(serial >= 0) {
+		return time.Time{}, false
+	}
+	return isoSerialToDate(serial, date1904, location)
+}
+
+func isoSerialToDate(serial float64, date1904 bool, location *time.Location) (time.Time, bool) {
+	if serial > maxSerial {
 		return time.Time{}, false
 	}
 	epoch := float64(serialOfEpoch1900)

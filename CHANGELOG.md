@@ -9,6 +9,7 @@
 
 ### Changed
 
+- **A date before 1904 in a SpreadsheetML file with the 1904 date system is now a date.** Before, 1902-05-05 gave the number -606. With `SerialDates`, it still gives -606, the serial number of that system.
 - **A tag, a text or a comment with more than 1,048,576 characters in an XML part of a workbook always fails with `CodeLimit`.** Before, it failed with `CodeBadXML`, or the reader read it. This depended on where a block of the file ended. If your code looks for `CodeBadXML` to find such a file, look for `CodeLimit` also.
 - More than 65,490 different cell styles now cause a `*WorkbookLimitError` with the code `LIMIT`. Before, this was a plain error. The message is the same.
 - After an `Abort` during a call of a `TemplateWriter`, a write call from a callback returns the error of the stop. Before, it said that the writer is busy.

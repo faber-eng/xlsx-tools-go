@@ -576,7 +576,7 @@ func (h *smlRowsHandler) dateTimeValue() Value {
 	if !conversion.dates {
 		return Number(serial)
 	}
-	if moment, ok := serialToDate(serial, conversion.date1904, conversion.location); ok {
+	if moment, ok := isoSerialToDate(serial, conversion.date1904, conversion.location); ok {
 		return Date(moment)
 	}
 	return Number(serial)
