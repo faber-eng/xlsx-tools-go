@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0 (2026-12-27)
+
+### Changed
+
+- **The unpacked sheet is smaller.** A text cell has `xml:space="preserve"` only when the text has white space at its start or end, as in the files of Excel. The values in the cells do not change. If a test of yours compares the XML of a sheet, update the expected XML.
+- The conformance tests now use the npm package 0.37.0. The expected files differ only in this attribute.
+- `CSVWriter.WriteRow` needs less processor time than in 0.26.1: about 9% less in our test with rows of 4 cells and no output file. For a row of one short text, the gain is different from test to test.
+
 ## 0.26.1 (2026-12-27)
 
 ### Fixed

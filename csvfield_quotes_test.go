@@ -27,13 +27,15 @@ func TestCSVFieldQuotesForEachDelimiter(t *testing.T) {
 		fields := newCSVFieldWriter(delimiter, "\n", false, time.UTC)
 		for _, number := range numbers {
 			want := "x" + quotedByRule(jsNumberText(number), delimiter)
-			if got := string(fields.appendField([]byte("x"), Number(number))); got != want {
+			value := Number(number)
+			if got := string(fields.appendField([]byte("x"), &value)); got != want {
 				t.Errorf("delimiter %q, number %v: got %q, want %q", delimiter, number, got, want)
 			}
 		}
 		for _, text := range texts {
 			want := "x" + quotedByRule(text, delimiter)
-			if got := string(fields.appendField([]byte("x"), Text(text))); got != want {
+			value := Text(text)
+			if got := string(fields.appendField([]byte("x"), &value)); got != want {
 				t.Errorf("delimiter %q, text %q: got %q, want %q", delimiter, text, got, want)
 			}
 		}

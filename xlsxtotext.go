@@ -120,24 +120,25 @@ func (w *Workbook) ToCSV(dst io.Writer, options XlsxToCSVOptions) (ConvertSummar
 }
 
 func (f *csvFieldWriter) writeRow(output *textOutput, values []Value) error {
-	if len(values) == 0 {
-		output.pending = append(output.pending, f.eol...)
-		return output.flushWhenFull()
-	}
+	pending := output.pending
 	for index := range values {
 		if index > 0 {
-			output.pending = append(output.pending, f.delimiter...)
+			pending = append(pending, f.delimiter...)
 		}
-		before := len(output.pending)
-		output.pending = f.appendField(output.pending, values[index])
-		if len(values) == 1 && len(output.pending) == before {
-			output.pending = append(output.pending, '"', '"')
+		before := len(pending)
+		pending = f.appendField(pending, &values[index])
+		if len(values) == 1 && len(pending) == before {
+			pending = append(pending, '"', '"')
 		}
-		if err := output.flushWhenFull(); err != nil {
-			return err
+		if len(pending) >= textFlushBytes {
+			output.pending = pending
+			if err := output.flush(); err != nil {
+				return err
+			}
+			pending = output.pending
 		}
 	}
-	output.pending = append(output.pending, f.eol...)
+	output.pending = append(pending, f.eol...)
 	return output.flushWhenFull()
 }
 

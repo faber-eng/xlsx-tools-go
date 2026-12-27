@@ -76,6 +76,7 @@ func entriesDigest(t *testing.T, file []byte) string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		body = withOldSpaceAttributes(body)
 		if strings.HasPrefix(entry.Name, "xl/media/") {
 			body = nil
 		}

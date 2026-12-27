@@ -82,6 +82,49 @@ func appendExcelText(dst []byte, text string) []byte {
 	}
 }
 
+const spaceAttribute = ` xml:space="preserve"`
+
+func appendCellText(dst []byte, text string) []byte {
+	start := len(dst)
+	dst = append(dst, '>')
+	dst = appendExcelText(dst, text)
+	if !hasEdgeSpace(dst[start+1:]) {
+		return dst
+	}
+	end := len(dst)
+	dst = append(dst, spaceAttribute...)
+	copy(dst[start+len(spaceAttribute):], dst[start:end])
+	copy(dst[start:], spaceAttribute)
+	return dst
+}
+
+func hasEdgeSpace(escaped []byte) bool {
+	if len(escaped) == 0 {
+		return true
+	}
+	if first := escaped[0]; first <= ' ' {
+		return true
+	} else if first >= utf8.RuneSelf {
+		if r, _ := utf8.DecodeRune(escaped); isWideSpace(r) {
+			return true
+		}
+	}
+	last := escaped[len(escaped)-1]
+	if last < utf8.RuneSelf {
+		return last <= ' '
+	}
+	r, _ := utf8.DecodeLastRune(escaped)
+	return isWideSpace(r)
+}
+
+func isWideSpace(r rune) bool {
+	switch r {
+	case 0x85, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
+		return true
+	}
+	return r >= 0x2000 && r <= 0x200A
+}
+
 func appendEscapedForms(dst []byte, start int) []byte {
 	end, last := len(dst), start
 	for index := start; index < end; index++ {
