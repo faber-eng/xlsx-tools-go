@@ -498,14 +498,14 @@ func (r odsChunkReader) Read(buffer []byte) (int, error) {
 	return r.inner.Read(buffer[:min(r.size, len(buffer))])
 }
 
-func odsReadInBlocks(content string, archive *odsContent, sheet, size int, cells *cellBudget) ([]odsGiven, ReadErrorCode, string) {
+func odsReadInBlocks(content string, archive *odsContent, sheet, size int, cells *cellBudget, durations map[string]struct{}) ([]odsGiven, ReadErrorCode, string) {
 	start, end := archive.sheets[sheet].start, archive.sheets[sheet].end
 	given := []odsGiven{}
 	handler := newODSRowsHandler(ReadOptions{BlankRows: true, Location: time.UTC}, cells, nil, func(row ReadRow, _ error) bool {
 		given = append(given, odsGiven{row.Number, odsPlain(row.Values)})
 		return true
 	})
-	handler.durationStyles = odsDurationStyles(archive.styles, newODSStyleTable())
+	handler.durationStyles = durations
 	scanner, err := newNamespaceScanner(handler, odsContentPart, odsNamespaces, start, archive.scope)
 	if err == nil {
 		handler.scanner = scanner
@@ -532,12 +532,12 @@ func odsSameForAllBlockSizes(t *testing.T, content string, code ReadErrorCode) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	whole, wholeCode, message := odsReadInBlocks(content, index, 0, 65536, nil)
+	whole, wholeCode, message := odsReadInBlocks(content, index, 0, 65536, nil, nil)
 	if wholeCode != code {
 		t.Fatalf("got %q %s, want %q", wholeCode, message, code)
 	}
 	for _, size := range []int{1, 7, 100} {
-		given, other, _ := odsReadInBlocks(content, index, 0, size, nil)
+		given, other, _ := odsReadInBlocks(content, index, 0, size, nil, nil)
 		if other != wholeCode || !reflect.DeepEqual(given, whole) {
 			t.Errorf("blocks of %d bytes: %q %v", size, other, given)
 		}
@@ -568,7 +568,7 @@ func TestAnODSCellOverTheLimitForEachBlockSize(t *testing.T) {
 				codes = append(codes, failure.Code)
 				continue
 			}
-			_, code, _ := odsReadInBlocks(content, index, 0, size, nil)
+			_, code, _ := odsReadInBlocks(content, index, 0, size, nil, nil)
 			codes = append(codes, code)
 		}
 		if codes[0] != CodeLimit || codes[1] != CodeLimit {
