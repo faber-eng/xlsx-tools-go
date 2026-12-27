@@ -13,4 +13,4 @@ Date: 2026-12-27. Version: 0.27.0.
 ## Ideas that we closed
 
 - One `os.Stat` less in `findTarget`. The gain is too small to measure, and a second way through this code needs tests on three systems. The temporary file and the rename are the price for the old file that stays after a failed export.
-- Sometimes a CSV export needs about 5 MB more for a moment. On one CPU, one garbage collection then ends late. The next collection frees this memory. It is not a leak.
+- Sometimes a CSV export needs about 5 MB more for a moment. On one CPU, one garbage collection then ends late. The next collection frees this memory. It is not a leak. 0.26.1 has it more often than the versions before it. The reason is not known.
