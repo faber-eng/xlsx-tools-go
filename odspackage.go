@@ -26,6 +26,7 @@ type odsContent struct {
 	entry  zipEntry
 	sheets []odsSheet
 	scope  *namespaceScope
+	styles *odsStyleTable
 }
 
 func isODSSpreadsheetType(mediaType string) bool {
@@ -178,13 +179,13 @@ func odsManifestSaysEncrypted(archive *zipArchive, closed *atomic.Bool) (bool, e
 	return handler.encrypted, nil
 }
 
-func odsEncodingError(label string) error {
-	return readError(CodeUnsupported, fmt.Sprintf("%s uses the encoding \"%s\". The reader opens .ods files in UTF-8.", odsContentPart, label))
+func odsEncodingError(part, label string) error {
+	return readError(CodeUnsupported, fmt.Sprintf("%s uses the encoding \"%s\". The reader opens .ods files in UTF-8.", part, label))
 }
 
-func checkODSEncoding(head []byte) (int, error) {
+func checkODSEncoding(part string, head []byte) (int, error) {
 	if len(head) >= 2 && (head[0] == 0xff && head[1] == 0xfe || head[0] == 0xfe && head[1] == 0xff) {
-		return 0, odsEncodingError("UTF-16")
+		return 0, odsEncodingError(part, "UTF-16")
 	}
 	mark := 0
 	if len(head) >= 3 && head[0] == 0xef && head[1] == 0xbb && head[2] == 0xbf {
@@ -201,17 +202,18 @@ func checkODSEncoding(head []byte) (int, error) {
 	if bytes.EqualFold(label, []byte("utf-8")) || bytes.EqualFold(label, []byte("us-ascii")) {
 		return mark, nil
 	}
-	return 0, odsEncodingError(latin1Text(label[:min(len(label), maxODSTypeInMessageChars)]))
+	return 0, odsEncodingError(part, latin1Text(label[:min(len(label), maxODSTypeInMessageChars)]))
 }
 
 type odsNULReader struct {
 	inner io.Reader
+	part  string
 }
 
 func (r odsNULReader) Read(buffer []byte) (int, error) {
 	count, err := r.inner.Read(buffer)
 	if bytes.IndexByte(buffer[:count], 0) >= 0 {
-		return 0, readError(CodeBadXML, odsContentPart+" is not valid XML: "+nulCharacterMessage)
+		return 0, readError(CodeBadXML, r.part+" is not valid XML: "+nulCharacterMessage)
 	}
 	return count, err
 }
@@ -223,31 +225,32 @@ func readODSIndex(archive *zipArchive, entry zipEntry, closed *atomic.Bool) (ods
 	}
 	defer reader.Close()
 	handler := newODSIndexHandler()
-	if err := scanODSIndex(reader, entry.size, handler); err != nil {
+	err = scanODSPart(reader, entry.size, odsContentPart, handler, func(scanner *namespaceScanner) { handler.scanner = scanner })
+	if err == nil {
+		err = handler.finish()
+	}
+	if err != nil {
 		return odsContent{}, preferDamage(reader, err)
 	}
-	return odsContent{entry: entry, sheets: handler.sheets, scope: handler.scope}, nil
+	return odsContent{entry: entry, sheets: handler.sheets, scope: handler.scope, styles: handler.cellStyles}, nil
 }
 
-func scanODSIndex(reader io.Reader, size uint64, handler *odsIndexHandler) error {
+func scanODSPart(reader io.Reader, size uint64, part string, handler namespaceHandler, attach func(*namespaceScanner)) error {
 	head := make([]byte, odsDeclarationBytes)
 	count, err := io.ReadFull(reader, head)
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return err
 	}
 	head = head[:count]
-	mark, err := checkODSEncoding(head)
+	mark, err := checkODSEncoding(part, head)
 	if err != nil {
 		return err
 	}
-	scanner, err := newNamespaceScanner(handler, odsContentPart, odsNamespaces, int64(mark), nil)
+	scanner, err := newNamespaceScanner(handler, part, odsNamespaces, int64(mark), nil)
 	if err != nil {
 		return err
 	}
-	handler.scanner = scanner
+	attach(scanner)
 	scanner.hintSize(int64(min(size, xmlBlockBytes)))
-	if err := scanner.scan(odsNULReader{io.MultiReader(bytes.NewReader(head[mark:]), reader)}); err != nil {
-		return err
-	}
-	return handler.finish()
+	return scanner.scan(odsNULReader{inner: io.MultiReader(bytes.NewReader(head[mark:]), reader), part: part})
 }

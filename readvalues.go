@@ -15,6 +15,8 @@ const (
 	serialOfEpoch1900 = 25569
 	serialOfEpoch1904 = 24107
 	maxSerial         = 2958465.9999999
+
+	builtinDurationFormat = 46
 )
 
 func isBuiltinDateFormat(id int) bool {
@@ -69,6 +71,45 @@ func isDateFormatCode(code []byte) bool {
 		}
 	}
 	return false
+}
+
+func isDurationFormatCode(code []byte) bool {
+	elapsed := false
+	index := 0
+	for index < len(code) {
+		character := code[index]
+		switch character {
+		case '"', '[':
+			closing := byte('"')
+			if character == '[' {
+				closing = ']'
+			}
+			end := bytes.IndexByte(code[index+1:], closing)
+			if end < 0 {
+				return elapsed
+			}
+			if character == '[' && isElapsedTimeCode(code[index+1:index+1+end]) {
+				elapsed = true
+			}
+			index += end + 2
+		case '\\', '_', '*':
+			index += 2
+		default:
+			if letter := character | 32; letter == 'd' || letter == 'y' {
+				return false
+			}
+			index++
+		}
+	}
+	return elapsed
+}
+
+func readsBuiltinAsDate(id int) bool {
+	return id != builtinDurationFormat && isBuiltinDateFormat(id)
+}
+
+func readsAsDate(code []byte) bool {
+	return isDateFormatCode(code) && !isDurationFormatCode(code)
 }
 
 func isHexDigit(character byte) bool {

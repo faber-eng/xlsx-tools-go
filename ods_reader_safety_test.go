@@ -505,12 +505,13 @@ func odsReadInBlocks(content string, archive *odsContent, sheet, size int, cells
 		given = append(given, odsGiven{row.Number, odsPlain(row.Values)})
 		return true
 	})
+	handler.durationStyles = odsDurationStyles(archive.styles, newODSStyleTable())
 	scanner, err := newNamespaceScanner(handler, odsContentPart, odsNamespaces, start, archive.scope)
 	if err == nil {
 		handler.scanner = scanner
 		scanner.core.minFill = 1
 		scanner.hintSize(1)
-		err = scanner.scan(odsNULReader{odsChunkReader{strings.NewReader(content[start:end]), size}})
+		err = scanner.scan(odsNULReader{inner: odsChunkReader{strings.NewReader(content[start:end]), size}, part: odsContentPart})
 	}
 	if err == nil && handler.tableEnd != end {
 		err = readError(CodeBadXML, "the table does not end at the end of the sheet")

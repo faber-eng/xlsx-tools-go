@@ -34,7 +34,7 @@ func isDateFormatName(format string) bool {
 	if _, found := plainFormatNames[format]; found {
 		return false
 	}
-	return isDateFormatCode([]byte(format))
+	return readsAsDate([]byte(format))
 }
 
 func formatKindOf(code string) numberFormatKind {

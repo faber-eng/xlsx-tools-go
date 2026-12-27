@@ -251,7 +251,7 @@ func (h *xlsDataHandler) format(body []byte, streamOffset int64) error {
 	if err != nil {
 		return err
 	}
-	h.customFormats[binary.LittleEndian.Uint16(body)] = isDateFormatCode(h.formatText)
+	h.customFormats[binary.LittleEndian.Uint16(body)] = readsAsDate(h.formatText)
 	return nil
 }
 
@@ -271,7 +271,7 @@ func (h *xlsDataHandler) dateStyleFlags() (dateStyleFlags, error) {
 	for _, format := range h.xfFormats {
 		custom, isCustom := h.customFormats[format]
 		if !isCustom {
-			custom = isBuiltinDateFormat(int(format))
+			custom = readsBuiltinAsDate(int(format))
 		}
 		if err := flags.add(custom); err != nil {
 			return flags, err
