@@ -218,3 +218,35 @@ func TestAReadThatFailsOnAClosedTemplateNamesTheTemplate(t *testing.T) {
 	template.closed.Store(false)
 	template.Close()
 }
+
+type endlessToken struct {
+	start string
+	given int
+	limit int
+}
+
+func (r *endlessToken) Read(block []byte) (int, error) {
+	if r.given >= r.limit {
+		return 0, io.EOF
+	}
+	count := min(len(block), 4096)
+	for index := range block[:count] {
+		block[index] = 'y'
+	}
+	if r.given == 0 {
+		copy(block, r.start)
+	}
+	r.given += count
+	return count, nil
+}
+
+func TestATokenWithNoEndFailsSoonAfterTheLimit(t *testing.T) {
+	for _, start := range []string{"<a>", `<a b="`, "<a><!--", "<a><![CDATA[", "<a><?p ", "<a></a"} {
+		source := &endlessToken{start: start, limit: 32 * maxXMLTokenBytes}
+		err := newXMLScanner(&recordingHandler{wants: true}, "The part").scan(source)
+		wantReadFailure(t, start, err, CodeLimit, "^The part has a tag, a text or a comment longer than 1048576 characters$")
+		if source.given > maxXMLTokenBytes+4*xmlBlockBytes {
+			t.Errorf("%s: the scanner took %d bytes", start, source.given)
+		}
+	}
+}

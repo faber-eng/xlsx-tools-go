@@ -69,9 +69,9 @@ func TestDoctypeAndCustomEntitiesFail(t *testing.T) {
 func TestTokenOverOneMebibyteFails(t *testing.T) {
 	huge := strings.Repeat("x", 2*1048576)
 	text := buildTestXLSX(t, testSheet(`<row r="1"><c r="A1" t="inlineStr"><is><t>`+huge+`</t></is></c></row>`), buildOptions{})
-	expectFailure(t, text, ReadOptions{}, CodeBadXML, "longer than 1048576")
+	expectFailure(t, text, ReadOptions{}, CodeLimit, "longer than 1048576")
 	attribute := buildTestXLSX(t, testSheet(`<row r="1" x="`+huge+`"><c r="A1"><v>1</v></c></row>`), buildOptions{})
-	expectFailure(t, attribute, ReadOptions{}, CodeBadXML, "")
+	expectFailure(t, attribute, ReadOptions{}, CodeLimit, "longer than 1048576")
 }
 
 func TestTokenBufferStaysSmallForALargeValidFile(t *testing.T) {
