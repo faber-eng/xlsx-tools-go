@@ -47,5 +47,6 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [Template: pin to npm 0.28.3](memory/2026-12-20-template-npm-0-28-3.md) — one budget of shared formula text for all sheets. New conformance cases.
 - [Rich text](memory/2026-12-25-rich-text.md) — Runs travel in the `Value`, so a cell does not grow. HTML needs `Options.RichText`. Same bytes as npm.
 - [Comments](memory/2026-12-25-comments.md) — The text goes to a spool at once. The box waits for the row heights. Same bytes as npm.
+- [Shorter text cells](memory/2026-12-27-shorter-text-cells.md) — `xml:space` only for a text with white space at an edge. The check comes after the cut and after the escape. Closed ideas of the speed pass.
 
 The decisions of the npm package also apply. See [its MEMORY.md](https://github.com/faber-eng/xlsx-tools/blob/main/MEMORY.md). Examples: HTML first, and the header declares the cell types.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0 (2026-12-27)
+
+### Changed
+
+- **The unpacked sheet is smaller.** A text cell has `xml:space="preserve"` only when the text has white space at its start or end, as in the files of Excel. The values in the cells do not change. If a test of yours compares the XML of a sheet, update the expected XML.
+- The conformance tests now use the npm package 0.37.0. The expected files differ only in this attribute.
+
 ## 0.26.1 (2026-12-27)
 
 ### Fixed
