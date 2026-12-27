@@ -381,7 +381,7 @@ func TestLongTextRowXMLIsExact(t *testing.T) {
 	sheet := sheetXML(t, output.Bytes(), 1)
 	text := strings.Repeat("&amp;", 32760)
 	const rowStart = `customHeight="1">`
-	const cellMiddle = `" t="inlineStr"><is><t xml:space="preserve">`
+	const cellMiddle = `" t="inlineStr"><is><t>`
 	start := strings.Index(sheet, rowStart)
 	if start < 0 {
 		t.Fatal("no row")

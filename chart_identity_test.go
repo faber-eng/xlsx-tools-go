@@ -47,9 +47,11 @@ func identityHash(t *testing.T, write func(w *Writer) error) string {
 		}
 		digest.Write([]byte(file.Name))
 		digest.Write([]byte{0})
-		if _, err := io.Copy(digest, part); err != nil {
+		data, err := io.ReadAll(part)
+		if err != nil {
 			t.Fatal(err)
 		}
+		digest.Write(withOldSpaceAttributes(data))
 		part.Close()
 		digest.Write([]byte{0})
 	}

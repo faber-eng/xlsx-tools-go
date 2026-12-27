@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	nestedPartsHash  = "3ce55f1cc18b9925ecf8f579978741dc1d96e11cc459ac275c277a092ac1e0a9"
+	nestedPartsHash  = "9848502428ee6bf2f36f1893e554dc21e08551d166748b26ac45baa581ce0e59"
 	nestedOutputHash = "4115713e578124d20dcaf7823f0df6367bf2135a442fe6d62c2a0a51272cf0b3"
 )
 

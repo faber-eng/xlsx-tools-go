@@ -15,6 +15,10 @@ var cellTextNotSpaces = []rune{
 	0x21, 0x84, 0x86, 0x9F, 0xA1, 0x167F, 0x1681, 0x180E, 0x1FFF, 0x200B, 0x2027, 0x202A, 0x2030, 0x2060, 0x2FFF, 0x3001, 0xFEFE,
 }
 
+func withOldSpaceAttributes(part []byte) []byte {
+	return bytes.ReplaceAll(part, []byte("<is><t>"), []byte("<is><t"+spaceAttribute+">"))
+}
+
 type cellTextCase struct {
 	text, want string
 	kept       bool

@@ -553,7 +553,7 @@ func TestTemplateFillDetectNumbersTurnsNumericTextIntoNumbers(t *testing.T) {
 	source := tplFullTemplate(tplFullOptions{}).build(t)
 	rows := []map[string]any{{"date": "12", "item": "007", "qty": "5"}}
 	plain := tplFill(t, source, rows, map[string]any{"customer": "x"}, tplFullOpen)
-	if !strings.Contains(plain.files["xl/worksheets/sheet1.xml"], `t="inlineStr"><is><t xml:space="preserve">5</t>`) {
+	if !strings.Contains(plain.files["xl/worksheets/sheet1.xml"], `t="inlineStr"><is><t>5</t>`) {
 		t.Fatal(plain.files["xl/worksheets/sheet1.xml"])
 	}
 	detected, err := tplTryFill(t, source, rows, map[string]any{"customer": "x"}, tplFullOpen, func(options *TemplateWriterOptions) { options.DetectNumbers = true })

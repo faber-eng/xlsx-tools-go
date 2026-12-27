@@ -27,7 +27,7 @@ var (
 	richCellPattern = regexp.MustCompile(`(?s)<c [^>]*/>|<c [^>]*>.*?</c>`)
 	richRunPattern  = regexp.MustCompile(`(?s)<r>.*?</r>`)
 	richPropPattern = regexp.MustCompile(`<rPr>(.*)</rPr>`)
-	richTextPattern = regexp.MustCompile(`(?s)<t xml:space="preserve">(.*?)</t>`)
+	richTextPattern = regexp.MustCompile(`(?s)<t(?: xml:space="preserve")?>(.*?)</t>`)
 	richUnescape    = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&quot;", `"`, "&amp;", "&")
 )
 
