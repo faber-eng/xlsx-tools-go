@@ -209,6 +209,30 @@ func TestADamagedStylesPart(t *testing.T) {
 	wantODSValues(t, given[0].values, 1.5)
 }
 
+func TestODSStyleNamesLeaveTheMemory(t *testing.T) {
+	for _, common := range []string{odsStyleElement("Default", "", ""), "<broken"} {
+		workbook := openODS(t, odsStylesFile(t, odsDefaultStyles(), odsTimeCells("d"), common))
+		styles := workbook.ods.content.styles
+		if _, err := odsCollect(workbook, ReadOptions{SerialDates: true}); err != nil {
+			t.Fatal(err)
+		}
+		if len(styles.cells) != 2 || len(styles.formats) != 2 {
+			t.Errorf("before: %d styles, %d formats", len(styles.cells), len(styles.formats))
+		}
+		for range 2 {
+			given, err := odsCollect(workbook, ReadOptions{})
+			if common == "<broken" {
+				wantReadFailure(t, "damaged", err, CodeBadXML, odsStylesPart)
+			} else if err != nil || given[0].values[0] != 1.5 {
+				t.Errorf("%v %v", given, err)
+			}
+		}
+		if len(styles.cells) != 0 || len(styles.formats) != 0 {
+			t.Errorf("after: %d styles, %d formats", len(styles.cells), len(styles.formats))
+		}
+	}
+}
+
 func TestTwoODSReadsAtTheSameTimeUseTheSameStyles(t *testing.T) {
 	workbook := openODS(t, odsStylesFile(t, "", odsTimeCells("named"), odsDurationFormat+odsStyleElement("named", "D", "")))
 	var group sync.WaitGroup

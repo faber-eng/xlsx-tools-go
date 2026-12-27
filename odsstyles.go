@@ -106,6 +106,10 @@ func (t *odsStyleTable) addCell(attributes *namespaceAttributes) {
 	}
 }
 
+func (t *odsStyleTable) clear() {
+	*t = odsStyleTable{failure: t.failure}
+}
+
 func (t *odsStyleTable) hasRoom(used, limit int, kind string, units int) bool {
 	t.units += units
 	if used < limit && t.units <= maxODSStyleTextUnits {
@@ -212,6 +216,7 @@ func (h *odsStylesHandler) close(_ []byte) error {
 }
 
 func readODSDurationStyles(archive *zipArchive, closed *atomic.Bool, content *odsStyleTable) (map[string]struct{}, error) {
+	defer content.clear()
 	common := newODSStyleTable()
 	entry, found := archive.find(odsStylesPart)
 	if !found {
