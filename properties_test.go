@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -349,7 +350,7 @@ func aDateComesBackInItsZone(t testing.TB, c *choices) {
 	name := c.pick([]string{"UTC", "Asia/Jakarta", "America/New_York", "Europe/Berlin", "Pacific/Apia", "Australia/Lord_Howe"})
 	zone, err := time.LoadLocation(name)
 	if err != nil {
-		t.Skip(err)
+		t.Fatal(err)
 	}
 	rows := make([][]Cell, 1+c.next()%20)
 	want := make([]string, len(rows))
@@ -696,6 +697,137 @@ func aSheetTakesItsRowLimit(t testing.TB, c *choices) {
 	}
 }
 
+type sheetPart struct {
+	Rows []struct {
+		Number int `xml:"r,attr"`
+		Cells  []struct {
+			Reference string `xml:"r,attr"`
+			Style     int    `xml:"s,attr"`
+		} `xml:"c"`
+	} `xml:"sheetData>row"`
+	Merges []struct {
+		Reference string `xml:"ref,attr"`
+	} `xml:"mergeCells>mergeCell"`
+}
+
+type stylesPart struct {
+	Cells []struct{} `xml:"cellXfs>xf"`
+}
+
+func cellPlace(t testing.TB, reference string) (row, column int) {
+	t.Helper()
+	letters := strings.TrimRight(reference, "0123456789")
+	row, err := strconv.Atoi(reference[len(letters):])
+	if err != nil || letters == "" {
+		t.Fatalf("%q is not a cell", reference)
+	}
+	for _, letter := range letters {
+		column = column*26 + int(letter-'A') + 1
+	}
+	return row, column
+}
+
+func (c *choices) styledCell() Cell {
+	colors := []string{"#ff0000", "#00ff00", "#123456", ""}
+	cell := Cell{Colspan: 1 + c.next()%3, Rowspan: 1 + c.next()%3, Style: Style{
+		Color: c.pick(colors), BackgroundColor: c.pick(colors), FontWeight: c.pick([]string{"bold", ""}),
+		NumberFormat: c.pick([]string{"0.00", `#,##0 "x&y"`, ""}), TextAlign: c.pick([]string{"center", "left", ""}),
+	}}
+	switch c.next() % 3 {
+	case 0:
+		cell.Value = Text(c.text())
+	case 1:
+		cell.Value = Int(int64(c.wide() >> 16))
+	default:
+		cell.Value = Bool(c.next()%2 == 0)
+	}
+	return cell
+}
+
+func theCellsAreInOrder(t testing.TB, c *choices) {
+	rows := make([][]Cell, 1+c.next()%8)
+	for index := range rows {
+		for range 1 + c.next()%5 {
+			rows[index] = append(rows[index], c.styledCell())
+		}
+	}
+	file := writeProperty(t, Options{}, rows)
+	checkEachPartIsXML(t, file)
+	parts := tplFileTexts(t, file)
+	var sheet sheetPart
+	var styles stylesPart
+	if err := errors.Join(xml.Unmarshal([]byte(parts[damageSheetPart]), &sheet), xml.Unmarshal([]byte(parts["xl/styles.xml"]), &styles)); err != nil {
+		t.Fatal(err)
+	}
+	if len(sheet.Rows) < len(rows) || len(styles.Cells) == 0 {
+		t.Fatalf("found %d rows and %d styles", len(sheet.Rows), len(styles.Cells))
+	}
+	lastRow := 0
+	for _, row := range sheet.Rows {
+		if row.Number <= lastRow {
+			t.Fatalf("row %d comes after row %d", row.Number, lastRow)
+		}
+		lastRow = row.Number
+		lastColumn := 0
+		for _, cell := range row.Cells {
+			cellRow, column := cellPlace(t, cell.Reference)
+			if cellRow != row.Number || column <= lastColumn {
+				t.Fatalf("%s is not in order in row %d", cell.Reference, row.Number)
+			}
+			lastColumn = column
+			if cell.Style < 0 || cell.Style >= len(styles.Cells) {
+				t.Fatalf("%s has the style %d of %d", cell.Reference, cell.Style, len(styles.Cells))
+			}
+		}
+	}
+	covered := map[[2]int]bool{}
+	for _, merge := range sheet.Merges {
+		from, to, found := strings.Cut(merge.Reference, ":")
+		if !found {
+			t.Fatalf("%q is not a merge", merge.Reference)
+		}
+		top, left := cellPlace(t, from)
+		bottom, right := cellPlace(t, to)
+		for row := top; row <= bottom; row++ {
+			for column := left; column <= right; column++ {
+				if covered[[2]int{row, column}] {
+					t.Fatalf("two merges cover the same cell in %s", merge.Reference)
+				}
+				covered[[2]int{row, column}] = true
+			}
+		}
+	}
+}
+
+func aLimitStopsTheRead(file []byte) property {
+	const maxRead, maxAllocated = 2 << 20, 8 << 20
+	return func(t testing.TB, c *choices) {
+		var limit OpenOption
+		switch c.next() % 3 {
+		case 0:
+			limit = WithMaxUncompressedBytes(c.between(10000, 1000000))
+		case 1:
+			limit = WithMaxTextBytes(c.between(1, 500000))
+		default:
+			limit = WithMaxCells(c.between(1, 8000))
+		}
+		source := &countingSource{data: file}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		err := limitStopRead(source, []OpenOption{limit})
+		runtime.ReadMemStats(&after)
+		if err == nil || damageCode(err) != string(CodeLimit) {
+			t.Fatalf("got %v, want LIMIT", err)
+		}
+		if read := source.read.Load(); read > maxRead {
+			t.Fatalf("read %d of %d bytes", read, len(file))
+		}
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > maxAllocated {
+			t.Fatalf("allocated %d bytes", allocated)
+		}
+	}
+}
+
 func propertyTemplate(t testing.TB) []byte {
 	t.Helper()
 	sheet := damageSheetXML(false, 0)
@@ -732,6 +864,7 @@ func aFillKeepsItsValuesAndTheOtherParts(t testing.TB, c *choices) {
 }
 
 func TestProperties(t *testing.T) {
+	largeFile := limitStopArchive(t, limitStopWorkbook("", `<?xml version="1.0"?><sst xmlns="`+tplMainNS+`"/>`))
 	cases := []struct {
 		name  string
 		runs  int
@@ -748,6 +881,8 @@ func TestProperties(t *testing.T) {
 		{"the blocks of WriteHTML do not change the file", 200, theBlocksOfWriteHTMLDoNotChangeTheFile},
 		{"a read opens at its limit", 100, aReadOpensAtItsLimit},
 		{"a sheet takes its row limit", 40, aSheetTakesItsRowLimit},
+		{"the cells are in order", 200, theCellsAreInOrder},
+		{"a limit stops the read", 60, aLimitStopsTheRead(largeFile)},
 		{"a fill keeps its values and the other parts", 100, aFillKeepsItsValuesAndTheOtherParts},
 	}
 	for _, item := range cases {
