@@ -49,5 +49,6 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [Comments](memory/2026-12-25-comments.md) — The text goes to a spool at once. The box waits for the row heights. Same bytes as npm.
 - [Shorter text cells](memory/2026-12-27-shorter-text-cells.md) — `xml:space` only for a text with white space at an edge. The check comes after the cut and after the escape. Closed ideas of the speed pass.
 - [Property tests](memory/2026-12-28-property-tests.md): random inputs from a byte slice with a fixed seed. Put a fault in the code to prove that a property can fail.
+- [The end of a writer](memory/2026-12-28-writer-lifecycle.md): `Abort` waits for the second goroutine, except when it runs inside it. The `Logger` runs after the cleanup.
 
 The decisions of the npm package also apply. See [its MEMORY.md](https://github.com/faber-eng/xlsx-tools/blob/main/MEMORY.md). Examples: HTML first, and the header declares the cell types.

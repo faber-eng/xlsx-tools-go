@@ -10,11 +10,28 @@ func (w *Writer) Abort(cause error) error {
 		}
 		return nil
 	}
+	if sheet := w.workbook.sheet; sheet != nil {
+		if stream := takeStreamOfCaller(&sheet.stream); stream != nil {
+			interruptOutput(w.destination, cause)
+			stream.finishAfterWrite(func() { w.cleanAfterWrite(cause) })
+			return nil
+		}
+	}
 	defer w.endCleanup()
 	return w.abortLocked(cause)
 }
 
+func (w *Writer) cleanAfterWrite(cause error) {
+	defer w.endCleanup()
+	if err := w.abortLocked(cause); err != nil {
+		w.log("Cleanup failed: " + err.Error())
+	}
+}
+
 func (w *Writer) enter() error {
+	if w.done.Load() {
+		return w.refusal(errWriterClosed)
+	}
 	if w.countIn() {
 		return nil
 	}
@@ -71,9 +88,10 @@ func (w *Writer) cleanStopped() error {
 
 func (w *Writer) abortLocked(cause error) error {
 	w.closed = true
-	if cause != nil {
+	ended := w.done.Swap(true)
+	err := errors.Join(w.workbook.abort(cause), w.removeFile())
+	if cause != nil && !ended {
 		w.log("Export stopped: " + cause.Error())
 	}
-	w.done.Store(true)
-	return errors.Join(w.workbook.abort(cause), w.removeFile())
+	return err
 }

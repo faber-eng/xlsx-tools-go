@@ -2,6 +2,8 @@ package xlsx
 
 import (
 	"io"
+	"reflect"
+	"runtime"
 	"sync/atomic"
 )
 
@@ -47,6 +49,7 @@ type asyncWriter struct {
 	done    chan error
 	failed  atomic.Bool
 	failure error
+	rest    func()
 }
 
 func startAsyncWriter(target io.Writer, bufferSize int) (*asyncWriter, []byte) {
@@ -71,6 +74,9 @@ func (a *asyncWriter) run() {
 		a.free <- buffer[:0]
 	}
 	a.done <- a.failure
+	if a.rest != nil {
+		a.rest()
+	}
 }
 
 func (a *asyncWriter) write(buffer []byte) {
@@ -95,4 +101,39 @@ func (a *asyncWriter) finish(last []byte) error {
 	}
 	close(a.work)
 	return <-a.done
+}
+
+func (a *asyncWriter) finishAfterWrite(rest func()) {
+	a.rest = rest
+	a.failed.Store(true)
+	close(a.work)
+}
+
+func calledFromAsyncWriter() bool {
+	callers := make([]uintptr, 64)
+	count := runtime.Callers(2, callers)
+	for count == len(callers) {
+		callers = make([]uintptr, 2*len(callers))
+		count = runtime.Callers(2, callers)
+	}
+	name := runtime.FuncForPC(reflect.ValueOf((*asyncWriter).run).Pointer()).Name()
+	frames := runtime.CallersFrames(callers[:count])
+	for {
+		frame, more := frames.Next()
+		if frame.Function == name {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
+}
+
+func takeStreamOfCaller(place *sheetSink) *asyncWriter {
+	stream, async := (*place).(*asyncWriter)
+	if !async || !calledFromAsyncWriter() {
+		return nil
+	}
+	*place = nil
+	return stream
 }
