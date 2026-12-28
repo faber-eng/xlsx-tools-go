@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	serialOfEpoch1900 = 25569
-	serialOfEpoch1904 = 24107
-	maxSerial         = 2958465.9999999
+	serialOfEpoch1900          = 25569
+	serialOfEpoch1904          = 24107
+	firstMillisecondAfterExcel = 253402300800000
 
 	builtinDurationFormat = 46
 )
@@ -331,9 +331,6 @@ func serialToDate(serial float64, date1904 bool, location *time.Location) (time.
 }
 
 func isoSerialToDate(serial float64, date1904 bool, location *time.Location) (time.Time, bool) {
-	if serial > maxSerial {
-		return time.Time{}, false
-	}
 	epoch := float64(serialOfEpoch1900)
 	if date1904 {
 		epoch = serialOfEpoch1904
@@ -343,6 +340,9 @@ func isoSerialToDate(serial float64, date1904 bool, location *time.Location) (ti
 		days++
 	}
 	milliseconds := math.Floor(days*millisecondsPerDay + 0.5)
+	if milliseconds >= firstMillisecondAfterExcel {
+		return time.Time{}, false
+	}
 	return fromUTCParts(time.UnixMilli(int64(milliseconds)).UTC(), location), true
 }
 
@@ -361,5 +361,9 @@ func parseISODate(text string, location *time.Location) (time.Time, bool) {
 	if int(day.Month()) != parts.month {
 		return time.Time{}, false
 	}
-	return fromUTCParts(day.Add(clock-time.Duration(offset)*time.Second), location), true
+	moment := day.Add(clock - time.Duration(offset)*time.Second)
+	if moment.UnixMilli() >= firstMillisecondAfterExcel {
+		return time.Time{}, false
+	}
+	return fromUTCParts(moment, location), true
 }

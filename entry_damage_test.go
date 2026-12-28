@@ -273,7 +273,7 @@ func TestEveryContentErrorOfAPartReadsTheRestOfTheEntry(t *testing.T) {
 	}{
 		{"BAD_XML", readError(CodeBadXML, "x"), "BAD_ZIP"},
 		{"BAD_VALUE", readError(CodeBadValue, "x"), "BAD_ZIP"},
-		{"LIMIT", readError(CodeLimit, "x"), "BAD_ZIP"},
+		{"LIMIT", readError(CodeLimit, "x"), "LIMIT"},
 		{"UNSUPPORTED", readError(CodeUnsupported, "x"), "BAD_ZIP"},
 		{"MISSING_PART", readError(CodeMissingPart, "x"), "BAD_ZIP"},
 		{"NO_AREA", templateError(TemplateNoArea, "x"), "BAD_ZIP"},
