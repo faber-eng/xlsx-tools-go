@@ -185,7 +185,7 @@ func TestODSReaderConformance(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(odsFixtureFolder, "files", "*.ods"))
 	written, writtenErr := filepath.Glob(filepath.Join(odsFixtureFolder, "*.ods"))
 	files = append(files, written...)
-	if err != nil || writtenErr != nil || len(written) != 2 || len(files) < len(odsConformanceFiles(t))+len(written) {
+	if err != nil || writtenErr != nil || len(written) != 3 || len(files) < len(odsConformanceFiles(t))+len(written) {
 		t.Fatalf("%d conformance files: %v", len(files), err)
 	}
 	for _, file := range files {

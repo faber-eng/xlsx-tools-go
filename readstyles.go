@@ -75,7 +75,7 @@ func (h *stylesHandler) open(name []byte, attributes *xmlAttributes) error {
 		}
 		code, _ := attributes.get("formatCode")
 		if id, valid := attributeInt(attributes, "numFmtId"); valid {
-			h.customFormats[id] = isDateFormatCode(code)
+			h.customFormats[id] = readsAsDate(code)
 		}
 	case "cellXfs":
 		h.inCellXfs = true
@@ -94,7 +94,7 @@ func (h *stylesHandler) open(name []byte, attributes *xmlAttributes) error {
 			custom, isCustom := h.customFormats[id]
 			isDate = custom
 			if !isCustom {
-				isDate = isBuiltinDateFormat(id)
+				isDate = readsBuiltinAsDate(id)
 			}
 		}
 		return h.dateStyles.add(isDate)

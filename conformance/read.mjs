@@ -216,9 +216,10 @@ async function collectRows(workbook, sheet, options, shape) {
 }
 
 async function expectedFor(file, options) {
+    const { maxUncompressedBytes, ...readOptions } = options
     let workbook
     try {
-        workbook = await openWorkbook(file, options.maxUncompressedBytes === undefined ? undefined : { maxUncompressedBytes: options.maxUncompressedBytes })
+        workbook = await openWorkbook(file, maxUncompressedBytes === undefined ? undefined : { maxUncompressedBytes })
     } catch (error) {
         return { openError: error.code ?? error.name }
     }
@@ -226,10 +227,10 @@ async function expectedFor(file, options) {
         const result = { sheets: workbook.sheets.map(sheet => ({ name: sheet.name, index: sheet.index, state: sheet.state, type: sheet.type })), reads: [] }
         for (const sheet of workbook.sheets) {
             for (const mode of modes) {
-                const read = await collectRows(workbook, sheet.index, { ...mode.options, ...options }, 'rows')
+                const read = await collectRows(workbook, sheet.index, { ...mode.options, ...readOptions }, 'rows')
                 result.reads.push({ sheet: sheet.index, mode: mode.name, ...read })
             }
-            const objects = await collectRows(workbook, sheet.index, { dateTimeZone: 'utc', ...options }, 'objects')
+            const objects = await collectRows(workbook, sheet.index, { dateTimeZone: 'utc', ...readOptions }, 'objects')
             result.reads.push({ sheet: sheet.index, mode: 'objects', ...objects })
         }
         return result

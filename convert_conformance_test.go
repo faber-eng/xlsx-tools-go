@@ -262,12 +262,16 @@ func TestConvertConformance(t *testing.T) {
 			t.Run(filepath.Base(directory)+"/"+sourceName, func(t *testing.T) {
 				got, err := convertCaseRun(t, definition, input, source)
 				if definition.Output == "error" {
+					want := definition.Error
+					if _, found := definition.Options["sheetState"]; found {
+						want = convertCaseError{Name: "ConvertError", Code: string(ConvertBadOption)}
+					}
 					if err == nil {
-						t.Fatalf("want %+v, got no error", definition.Error)
+						t.Fatalf("want %+v, got no error", want)
 					}
 					actual := describeConvertError(err)
-					if actual != definition.Error {
-						t.Fatalf("want %+v, got %+v (%v)", definition.Error, actual, err)
+					if actual != want {
+						t.Fatalf("want %+v, got %+v (%v)", want, actual, err)
 					}
 					return
 				}

@@ -18,12 +18,27 @@ const (
 	odsFuzzMaxBytes  = 20000000
 	odsFuzzMaxSheets = 6
 	odsFuzzMaxInput  = 1 << 16
+	odsFuzzPartBreak = "<?styles?>"
 )
 
 type odsFuzzSheet struct {
 	code  ReadErrorCode
 	rows  []odsGiven
 	cause string
+}
+
+func odsFuzzDurationSeeds() []string {
+	formats := odsDurationFormat + `<number:time-style style:name="T"><number:hours/><style:map style:condition="value()&lt;1" style:apply-style-name="D"/></number:time-style>` +
+		`<number:time-style style:name="H"><number:hours/></number:time-style><number:date-style style:name="Y"><number:year/></number:date-style>` +
+		odsStyleElement("d", "D", "") + odsStyleElement("t", "T", "") + odsStyleElement("n", "H", "") + odsStyleElement("p", "", "d") + odsStyleElement("c", "", "q") + odsStyleElement("q", "", "c")
+	table := `<table:table-column table:default-cell-style-name="d" table:number-columns-repeated="2"/><table:table-column-group><table:table-column/><table:table-header-columns>` +
+		`<table:table-column table:default-cell-style-name="p" table:number-columns-repeated="16380"/></table:table-header-columns></table:table-column-group>` +
+		odsRow(odsTimeCell("")+odsTimeCell("")+odsTimeCell("")+odsTimeCell(`table:number-columns-repeated="3"`)) + odsTimeCells("d", "t", "n", "p", "c", "x")
+	declare := func(part string) string {
+		return strings.Replace(part, "<office:document-content ", "<office:document-content "+odsNumberDeclaration+" ", 1)
+	}
+	styles := `<office:document-styles ` + testODSDeclarations + ` ` + odsNumberDeclaration + `><office:styles>` + formats + `</office:styles><office:automatic-styles/></office:document-styles>`
+	return []string{declare(odsTestContent(odsTestTable("A", table, ""), formats)), odsTestContent(odsTestTable("A", table, ""), "") + odsFuzzPartBreak + styles}
 }
 
 func odsFuzzSeeds() []string {
@@ -39,12 +54,12 @@ func odsFuzzSeeds() []string {
 		text + "</table:table-row-group></table:table-row-group>"
 	other := `<t:table xmlns:t="` + testODF + `:table:1.0" t:name="P" xmlns="` + testODF + `:text:1.0"><t:table-row><t:table-cell><p>default<s c="2"/>space</p></t:table-cell></t:table-row></t:table>`
 	hidden := odsTestContent(odsTestTable("A", values+text, "")+odsTestTable("B", repeats, ` table:style-name="h"`)+odsTestTable("é", "", ""), odsHiddenStyle)
-	return []string{
+	return append(odsFuzzDurationSeeds(),
 		hidden,
 		odsTestContent(odsTestTable("G", groups, "")+other+`<table:table table:name="S"/>`+odsTestTable("'file:///C:/x.ods'#S", values, "")+odsTestTable("R", repeats, ""), ""),
 		odsTestContent(odsTestTable("A", values, "")+odsTestTable("B", text, "")+odsTestTable("C", repeats, ""), ""),
 		odsTestContent(odsTestTable("A", odsRow(odsWord("a", ` table:number-columns-repeated="16385"`)), "")+odsTestTable("B", odsRow(odsWord("&#xD800;")), ""), ""),
-	}
+	)
 }
 
 func odsFuzzCode(t *testing.T, err error) (ReadErrorCode, string) {
@@ -59,7 +74,7 @@ func odsFuzzCode(t *testing.T, err error) (ReadErrorCode, string) {
 	return failure.Code, failure.Message
 }
 
-func odsFuzzRead(t *testing.T, file []byte, options ReadOptions, spooled bool) (ReadErrorCode, []odsFuzzSheet, *odsContent) {
+func odsFuzzRead(t *testing.T, file []byte, options ReadOptions, spooled bool) (ReadErrorCode, []odsFuzzSheet, *odsBook) {
 	t.Helper()
 	workbook, err := OpenWorkbookReader(bytes.NewReader(file), int64(len(file)), WithMaxUncompressedBytes(odsFuzzMaxBytes))
 	if err != nil {
@@ -102,8 +117,7 @@ func odsFuzzRead(t *testing.T, file []byte, options ReadOptions, spooled bool) (
 		}
 		sheets = append(sheets, sheet)
 	}
-	content := workbook.ods.content
-	return "", sheets, &content
+	return "", sheets, workbook.ods
 }
 
 func odsFuzzContent(t *testing.T, file []byte) string {
@@ -130,8 +144,12 @@ func writeODSZip(output io.Writer, content string) {
 	if entry, err := archive.CreateHeader(&zip.FileHeader{Name: "mimetype", Method: zip.Store}); err == nil {
 		io.WriteString(entry, testODSType)
 	}
+	content, styles, hasStyles := strings.Cut(content, odsFuzzPartBreak)
 	if entry, err := archive.Create(odsContentPart); err == nil {
 		io.WriteString(entry, content)
+	}
+	if entry, err := archive.Create(odsStylesPart); hasStyles && err == nil {
+		io.WriteString(entry, styles)
 	}
 	archive.Close()
 }
@@ -154,19 +172,24 @@ func FuzzODSRows(f *testing.F) {
 			file = built.Bytes()
 		}
 		options := ReadOptions{SerialDates: flags&1 != 0, BlankRows: flags&2 != 0, Location: time.UTC}
-		openCode, fromZip, content := odsFuzzRead(t, file, options, false)
+		openCode, fromZip, book := odsFuzzRead(t, file, options, false)
 		spoolCode, fromSpool, _ := odsFuzzRead(t, file, options, true)
 		if openCode != spoolCode || !reflect.DeepEqual(fromZip, fromSpool) {
 			t.Fatalf("zip %q %+v, temporary file %q %+v", openCode, fromZip, spoolCode, fromSpool)
 		}
-		if content == nil || options.SerialDates {
+		if book == nil || options.SerialDates || len(fromZip) == 0 {
+			return
+		}
+		durations, err := book.readDurations()
+		if err != nil {
+			odsFuzzCode(t, err)
 			return
 		}
 		text := odsFuzzContent(t, file)
 		options.BlankRows = true
 		_, blank, _ := odsFuzzRead(t, file, options, false)
 		for index, whole := range blank {
-			rows, code, message := odsReadInBlocks(text, content, index, int(size%128)+1, newCellBudget(odsFuzzMaxCells, false))
+			rows, code, message := odsReadInBlocks(text, &book.content, index, int(size%128)+1, newCellBudget(odsFuzzMaxCells, false), durations)
 			if code != whole.code || !reflect.DeepEqual(rows, whole.rows) {
 				t.Fatalf("sheet %d in blocks: %q %s %v, whole: %q %s %v", index, code, message, rows, whole.code, whole.cause, whole.rows)
 			}
@@ -175,7 +198,7 @@ func FuzzODSRows(f *testing.F) {
 }
 
 func TestTheODSFuzzSeedsReadCleanly(t *testing.T) {
-	for index, seed := range odsFuzzSeeds()[:3] {
+	for index, seed := range odsFuzzSeeds()[:5] {
 		var file bytes.Buffer
 		writeODSZip(&file, seed)
 		code, sheets, _ := odsFuzzRead(t, file.Bytes(), ReadOptions{Location: time.UTC}, false)

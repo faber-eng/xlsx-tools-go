@@ -10,6 +10,7 @@ Date: 2026-12-25. Version 0.21.0. It gives the same rows, limits and error codes
 - **Plain spaces stay.** The standard makes one space from a run of spaces. LibreOffice writes and reads such a run as it is in a cell with more than one paragraph. Only a run with a tab or a line break follows the standard.
 - **Two old dates differ from LibreOffice on purpose.** LibreOffice gives 1899-12-31 the serial number 1, and we give 0 with `SerialDates`. LibreOffice gives 1850-01-01 the number -18260, and we give the text. Excel has no dates before 1900.
 - **A duration gives a date, as in `.xlsx`.** This is a poor type for 36 hours. The review before 1.0.0 decides about it.
+- **Changed on 2026-12-28 (version 0.28.0): a duration gives the number of days.** The type of a cell is still in the cell, but only its style tells a duration from a time of day. So the reader now reads the cell styles of `content.xml` and `styles.xml` for time cells. A file past the style limits fails only at a read with dates. The section of a format can come before or after the format.
 
 Differences from npm: there is no row queue, so the rows before an error come out first. The error that comes first in the document wins. The default text budget counts bytes. The limit for the inflated bytes counts each read and not each block. A full read gives the same total. After `Close`, a loop over a small sheet that is completely in memory can end without `CodeClosed`.
 

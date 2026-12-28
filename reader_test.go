@@ -191,7 +191,7 @@ func TestDateSystem1904AndStylesDecideDates(t *testing.T) {
 		`<cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>`
 	sheet := testSheet(`<row r="1"><c r="A1" s="0"><v>1</v></c><c r="B1" s="1"><v>0</v></c><c r="C1" s="2"><v>1</v></c><c r="D1" s="3"><v>1.5</v></c></row>`)
 	rows := collectRows(t, buildTestXLSX(t, sheet, buildOptions{styles: styles, date1904: true}), ReadOptions{Location: time.UTC})
-	expectValues(t, rows[0].Values, 1.0, utcDate(1904, 1, 1, 0, 0, 0, 0), 1.0, utcDate(1904, 1, 2, 12, 0, 0, 0))
+	expectValues(t, rows[0].Values, 1.0, utcDate(1904, 1, 1, 0, 0, 0, 0), 1.0, 1.5)
 }
 
 func TestDateFormatDetection(t *testing.T) {

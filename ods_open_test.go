@@ -464,11 +464,11 @@ func TestAFileThatLibreOfficeWroteGivesEachTypeOfValue(t *testing.T) {
 	want := [][]any{{0.0, 0.0, 0.0}, {1.5, 1.5, 1.5}, {-0.002, -0.002, -0.002}, {1234567890.12345, 1234567890.12345, 1234567890.12345}, {1e300, 1e300, 1e300}}
 	for _, date := range []time.Time{
 		utc(1900, 3, 1, 0, 0, 0), utc(1999, 12, 31, 0, 0, 0), utc(2026, 12, 25, 10, 30, 0), utc(2026, 12, 25, 23, 59, 59).Add(500 * time.Millisecond), utc(9999, 12, 31, 0, 0, 0),
-		utc(1899, 12, 31, 0, 0, 0), utc(1850, 1, 1, 0, 0, 0), utc(1899, 12, 30, 0, 0, 0), utc(1899, 12, 30, 12, 30, 15), utc(1900, 1, 1, 12, 0, 0),
+		utc(1899, 12, 31, 0, 0, 0), utc(1850, 1, 1, 0, 0, 0),
 	} {
 		want = append(want, []any{date})
 	}
-	want = append(want, []any{-1.0 / 24}, []any{utc(1899, 12, 30, 0, 0, 0).Add(500 * time.Millisecond)}, []any{utc(1900, 1, 1, 1, 0, 0)},
+	want = append(want, []any{0.0}, []any{45015.0 / 86400}, []any{1.5}, []any{-1.0 / 24}, []any{0.5 / 86400}, []any{25.0 / 24},
 		[]any{true, false}, []any{"a   b\tc\nsecond"}, []any{7.0, 7.0, 7.0}, []any{7.0, 7.0, 7.0})
 	if got := libreOfficeValues(t, workbook, SheetByIndex(0)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)

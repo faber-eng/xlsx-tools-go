@@ -11,6 +11,7 @@ const (
 	tableSpace   uint8 = 3
 	textSpace    uint8 = 4
 	calcextSpace uint8 = 5
+	numberSpace  uint8 = 6
 
 	odsContentPart           = "content.xml"
 	maxHiddenODSStyles       = 65536
@@ -25,6 +26,7 @@ var odsNamespaces = []string{
 	"urn:oasis:names:tc:opendocument:xmlns:table:1.0",
 	"urn:oasis:names:tc:opendocument:xmlns:text:1.0",
 	"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0",
+	"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0",
 }
 
 var externalLinkTablePattern = regexp.MustCompile(`(?s)^'[A-Za-z][A-Za-z0-9+.\-]*:[^#]*'#.`)
@@ -36,6 +38,7 @@ const (
 	odsInDocument
 	odsInStyles
 	odsInStyle
+	odsInFormat
 	odsInBody
 	odsInSpreadsheet
 )
@@ -58,13 +61,14 @@ type odsIndexHandler struct {
 	hasStyleName     bool
 	hiddenStyles     map[string]struct{}
 	hiddenStyleUnits int
+	cellStyles       *odsStyleTable
 	sawRoot          bool
 	sawBody          bool
 	sawSpreadsheet   bool
 }
 
 func newODSIndexHandler() *odsIndexHandler {
-	return &odsIndexHandler{hiddenStyles: map[string]struct{}{}}
+	return &odsIndexHandler{hiddenStyles: map[string]struct{}{}, cellStyles: newODSStyleTable()}
 }
 
 func (h *odsIndexHandler) wantsText() bool {
@@ -96,6 +100,13 @@ func (h *odsIndexHandler) open(name []byte, attributes *namespaceAttributes) err
 				return nil
 			}
 		}
+		if h.cellStyles.open(space, name, attributes) {
+			h.place = odsInFormat
+			return nil
+		}
+		h.skip()
+	case odsInFormat:
+		h.cellStyles.openChild(space, name, attributes)
 		h.skip()
 	case odsInStyle:
 		if space == styleSpace && string(name) == "table-properties" {
@@ -131,7 +142,7 @@ func (h *odsIndexHandler) close(_ []byte) error {
 	switch h.place {
 	case odsInSpreadsheet:
 		h.place = odsInBody
-	case odsInStyle:
+	case odsInStyle, odsInFormat:
 		h.place = odsInStyles
 	case odsInStyles, odsInBody:
 		h.place = odsInDocument

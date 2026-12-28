@@ -273,6 +273,18 @@ func (l *runList) add(start int, format runFormat) bool {
 	return false
 }
 
+func (l *runList) cut(length int) {
+	if l.full {
+		for index := len(l.runs) - 1; index > 0 && int(l.runs[index].start) > length; index-- {
+			l.runs[index].start = uint32(length)
+		}
+		return
+	}
+	for len(l.runs) > 1 && int(l.runs[len(l.runs)-1].start) >= length {
+		l.runs = l.runs[:len(l.runs)-1]
+	}
+}
+
 func (l *runList) finish(text string) []textRun {
 	for index := 1; index < len(l.runs); index++ {
 		l.runs[index].start = uint32(runeBorder(text, int(l.runs[index].start)))

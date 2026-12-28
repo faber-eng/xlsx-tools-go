@@ -42,7 +42,20 @@ type odsRowsHandler struct {
 	cellRepeat     int
 	oldErrorValue  string
 	canBeOldError  bool
+
+	durationStyles  map[string]struct{}
+	durationColumns []bool
+	columns         int
+	rowStyle        odsDefaultStyle
 }
+
+type odsDefaultStyle uint8
+
+const (
+	odsStyleAbsent odsDefaultStyle = iota
+	odsStyleDuration
+	odsStyleOther
+)
 
 func newODSRowsHandler(options ReadOptions, cells *cellBudget, textLimit *textBudget, yield func(ReadRow, error) bool) *odsRowsHandler {
 	return &odsRowsHandler{typing: typingOf(options), blankRows: options.BlankRows, cells: cells, textLimit: textLimit, yield: yield, tableEnd: -1, nextRow: 1}
@@ -69,7 +82,14 @@ func (h *odsRowsHandler) open(name []byte, attributes *namespaceAttributes) erro
 			h.openRow(attributes)
 		case string(name) == "table-row-group" || string(name) == "table-header-rows" || string(name) == "table-rows":
 			h.containers++
+		case len(h.durationStyles) == 0:
+			h.skip()
+		case string(name) == "table-column-group" || string(name) == "table-header-columns" || string(name) == "table-columns":
+			h.containers++
 		default:
+			if string(name) == "table-column" {
+				h.addColumns(attributes)
+			}
 			h.skip()
 		}
 	case odsInRow:
@@ -142,6 +162,47 @@ func (h *odsRowsHandler) openRow(attributes *namespaceAttributes) {
 	h.column = 1
 	h.rowTextUnits = 0
 	h.rowTextCost = 0
+	h.rowStyle = h.styleOf(attributes, "default-cell-style-name")
+}
+
+func (h *odsRowsHandler) styleOf(attributes *namespaceAttributes, attribute string) odsDefaultStyle {
+	if len(h.durationStyles) == 0 {
+		return odsStyleAbsent
+	}
+	name, found := attributes.getIn(tableSpace, attribute)
+	if !found {
+		return odsStyleAbsent
+	}
+	if _, duration := h.durationStyles[string(name)]; duration {
+		return odsStyleDuration
+	}
+	return odsStyleOther
+}
+
+func (h *odsRowsHandler) addColumns(attributes *namespaceAttributes) {
+	repeat, _ := attributes.getIn(tableSpace, "number-columns-repeated")
+	first := h.columns
+	h.columns = min(odsAdvance(first, odsRepeat(string(repeat))), maxColumns)
+	if h.styleOf(attributes, "default-cell-style-name") != odsStyleDuration {
+		return
+	}
+	if h.durationColumns == nil {
+		h.durationColumns = make([]bool, maxColumns)
+	}
+	for column := first; column < h.columns; column++ {
+		h.durationColumns[column] = true
+	}
+}
+
+func (h *odsRowsHandler) cellShowsDuration(attributes *namespaceAttributes) bool {
+	style := h.styleOf(attributes, "style-name")
+	if style == odsStyleAbsent {
+		style = h.rowStyle
+	}
+	if style == odsStyleAbsent {
+		return h.column <= len(h.durationColumns) && h.durationColumns[h.column-1]
+	}
+	return style == odsStyleDuration
 }
 
 func (h *odsRowsHandler) closeRow() error {
@@ -230,7 +291,9 @@ func (h *odsRowsHandler) attributeValue(attributes *namespaceAttributes) (Value,
 		}
 	case "time":
 		if text, found := officeAttribute(attributes, "time-value"); found {
-			return odsDuration(text, h.typing), true, nil
+			typing := h.typing
+			typing.dates = typing.dates && !h.cellShowsDuration(attributes)
+			return odsDuration(text, typing), true, nil
 		}
 	case "boolean":
 		if text, found := officeAttribute(attributes, "boolean-value"); found {

@@ -29,6 +29,7 @@ const (
 	maxCellTextLength      = 32767
 	charactersPerLine      = 30
 	lineHeightFactor       = 1.2
+	lineFeedHeightFactor   = 1.375
 	minColumnCharacters    = 10
 	maxColumnCharacters    = 50
 	maxDigitWidth          = 6
@@ -1392,14 +1393,40 @@ func rowHeight(cells []gridCell, limit float64, numbers *rowNumbers) float64 {
 		if length == 0 {
 			continue
 		}
-		lineHeight := fontSizeOf(&cells[index].style) * lineHeightFactor
-		lines := math.Ceil(float64(length) / charactersPerLine)
-		if cells[index].style.Wrap == WrapOff {
-			lines = 1
-		}
-		height = max(height, lineHeight, lines*lineHeight)
+		height = max(height, unsizedCellHeight(&cells[index], length))
 	}
 	return min(height, limit)
+}
+
+func unsizedCellHeight(cell *gridCell, length int) float64 {
+	lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
+	if cell.style.Wrap == WrapOff {
+		return lineHeight
+	}
+	if cell.kind == kindText && strings.IndexByte(cell.text, '\n') >= 0 {
+		return lineFeedHeight(cell, charactersPerLine)
+	}
+	return max(1, math.Ceil(float64(length)/charactersPerLine)) * lineHeight
+}
+
+func sizedCellHeight(cell *gridCell, widths []float64, columns []Column, columnIndex int) float64 {
+	lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
+	if cell.kind != kindText || !cellWraps(cell, columns, columnIndex) {
+		return lineHeight
+	}
+	width := defaultColumnWidth
+	if columnIndex < len(widths) && widths[columnIndex] != 0 {
+		width = widths[columnIndex]
+	}
+	charactersInLine := math.Max(1, math.Floor(width))
+	if strings.IndexByte(cell.text, '\n') >= 0 {
+		return lineFeedHeight(cell, charactersInLine)
+	}
+	return wrappedLineCount(cell.text, charactersInLine) * lineHeight
+}
+
+func lineFeedHeight(cell *gridCell, charactersInLine float64) float64 {
+	return wrappedLineCount(cell.text, charactersInLine) * fontSizeOf(&cell.style) * lineFeedHeightFactor
 }
 
 func wrappedLineCount(text string, charactersPerLine float64) float64 {
@@ -1431,16 +1458,7 @@ func rowHeightForWidths(cells []gridCell, widths []float64, columns []Column, li
 		if displayLength(cell, numbers, columnIndex) == 0 {
 			continue
 		}
-		lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
-		lines := 1.0
-		if cell.kind == kindText && cellWraps(cell, columns, columnIndex) {
-			width := defaultColumnWidth
-			if columnIndex < len(widths) && widths[columnIndex] != 0 {
-				width = widths[columnIndex]
-			}
-			lines = wrappedLineCount(cell.text, math.Max(1, math.Floor(width)))
-		}
-		height = math.Max(height, lines*lineHeight)
+		height = math.Max(height, sizedCellHeight(cell, widths, columns, columnIndex))
 		if height >= limit {
 			return limit
 		}
@@ -1457,20 +1475,11 @@ func packedRowHeight(sheet *openSheet, cells []gridCell, columns []int, numbers 
 		if length == 0 {
 			continue
 		}
-		lineHeight := fontSizeOf(&cell.style) * lineHeightFactor
-		lines := 1.0
-		if !sheet.widthAware {
-			if cell.style.Wrap != WrapOff {
-				lines = math.Ceil(float64(length) / charactersPerLine)
-			}
-		} else if cell.kind == kindText && cellWraps(cell, sheet.columnOverrides, columnIndex) {
-			width := defaultColumnWidth
-			if columnIndex < len(sheet.rowWidths) && sheet.rowWidths[columnIndex] != 0 {
-				width = sheet.rowWidths[columnIndex]
-			}
-			lines = wrappedLineCount(cell.text, math.Max(1, math.Floor(width)))
+		if sheet.widthAware {
+			height = max(height, sizedCellHeight(cell, sheet.rowWidths, sheet.columnOverrides, columnIndex))
+		} else {
+			height = max(height, unsizedCellHeight(cell, length))
 		}
-		height = max(height, lines*lineHeight)
 		if height >= sheet.maxRowHeight {
 			return sheet.maxRowHeight
 		}

@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.37.0. This document is for Go version v0.27.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.38.0. This document is for Go version v0.28.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -398,7 +398,7 @@ if _, err := writer.Close(); err != nil {
 
 The fields are in [Sheet layout options](#sheet-layout-options). Rules for the row height:
 
-- Without `Columns` and `ColumnWidths`, the writer counts 30 characters for each line.
+- Without `Columns` and `ColumnWidths`, the writer counts 30 characters for each line. Each line break in the text starts a new line.
 - With `Columns` or `ColumnWidths`, the writer uses the width of each column. A text of 100 characters in a column with a width of 20 gets 5 lines. Each line break in the text starts a new line. A column without a width uses the Excel default width of 8.43.
 - A cell with `WrapOff`, or with the CSS `white-space: nowrap`, has one line.
 - The style of a cell has priority over the settings of its column. `Style.Wrap` and `Style.VerticalAlign` set the same values for one cell. A `VerticalAlign` that is not `"top"`, `"center"` or `"bottom"` is an error. The CSS properties `white-space` and `vertical-align` set them in HTML.
@@ -583,6 +583,12 @@ Know these points:
 - **The box moves with its cell** and keeps its size. In the last rows of a sheet it moves up. At the last columns it goes to the left of the cell.
 - **Limits.** A workbook has 65,536 comments and 67,108,864 characters of comment text at most. A sheet has 1,024 different authors at most. The writer keeps the first 32,767 characters of a text. See [Limits](#limits).
 - **Not supported:** threaded comments, a picture or a color of the box, comments on a chart, and comments in a template writer. The CSV writer refuses a commented value. The reader and the conversions do not read comments.
+
+### Line breaks in a cell
+
+- `<br>` starts a new line in the cell. The start tag and the end tag of `<p>`, `<div>` and `<li>` also end the line in a cell that has text. So `<p>a</p>b` gives two lines, and `<p>a</p><p>b</p>` gives two lines also. Two `<br>` give one empty line. The writer removes spaces, tabs and line feeds directly before and after such a line break. `&nbsp;` stays.
+- A line feed in the HTML source stays in the text. Excel shows it as a new line, and the row is higher.
+- A carriage return in a text: other programs read it as a line feed. Our readers keep it.
 
 ### Merged cells
 
@@ -1381,7 +1387,7 @@ func readProtected(path, password string) error {
 An `.ods` file is an OpenDocument spreadsheet, for example from LibreOffice Calc. The same functions read it, with the same flat memory. The reader also opens a template file (`.ots`).
 
 - **Values.** The type of each cell is in the file. Numbers, currencies and percentages are a number (50% is `0.5`). Dates are a date, or the Excel serial number with `SerialDates`. The reader gives the exact value, not the text that the program shows. An error cell gives its text, for example `#DIV/0!`.
-- **Durations.** A duration such as 36 hours gives the same date as a time cell of an `.xlsx` file. Use `SerialDates` for durations. Then 36 hours is `1.5` (days). Do not subtract two such dates: 23 hours is on 1899-12-30, and 24 hours is on 1900-01-01.
+- **Durations.** The reader uses the style of the cell, as for an `.xlsx` file. A time cell with a format such as `[HH]:MM:SS` gives the number of days, so 36 hours is `1.5`. A time cell with another format, or with no style, gives a date.
 - **Text.** Paragraphs in a cell have a line feed between them. The reader keeps spaces as they are in the file. White space with a line break or a tab in the XML text becomes one space. Notes, shapes and pictures are not read.
 - **Repeated cells and rows.** The format stores equal cells and equal rows one time, with a number. The reader gives each row. Repeated empty cells and rows cost nothing. A small file can hold millions of filled rows, so `WithMaxCells` applies to each row that you get.
 - **Formulas.** The reader gives the saved results, also with `Formulas: true`. The formulas of `.ods` have another syntax than Excel.
@@ -1417,7 +1423,7 @@ for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
 
 - Each `<table>` is one sheet. The sheets are `Table1`, `Table2` and so on. A table in a cell is its own sheet. Its text is not in the outer cell.
 - The reader knows `colspan`, `rowspan`, `<thead>`, `<tbody>`, `<tfoot>`, `<th>` and `<caption>`. A `colspan` stops at 1,000 and a `rowspan` stops at 65,534. A table in a table with no cell between them is a sibling. An unclosed `<td>`, `<tr>` or `<table>` closes by itself, as in a browser.
-- `<br>` is a line break in the same cell. `<p>`, `<div>` and `<li>` also start a new line in a cell that has text. White space and `&nbsp;` collapse to one space.
+- `<br>` is a line break in the same cell. The start tag and the end tag of `<p>`, `<div>` and `<li>` also end the line in a cell that has text. White space and `&nbsp;` collapse to one space.
 - The reader knows the 2,231 named references of the WHATWG HTML Standard, such as `&le;`, `&ge;`, `&euro;`, `&rArr;` and `&NotNestedGreaterGreater;`. Names are case sensitive. The 106 legacy names also work without a semicolon (`&amp`, `&copy`, `&AMP`). If a name has no match, the reader uses the longest legacy name in front of it, so `&notit;` gives `¬it;`. In an attribute value, a legacy name without a semicolon stays as text when a letter, a digit or `=` follows it. A numeric reference works with or without a semicolon (`&#169`, `&#x41`). `&#0;`, a surrogate and a value above U+10FFFF give U+FFFD. The values 128 to 159 are windows-1252 characters. An unknown name stays as text. A reference expands one time. Write `&amp;amp` for the text `&amp`.
 - A `<` at the end of the file is text. A reference on the border of two blocks of the file gives the same text as a reference inside one block.
 - The reader skips comments, declarations, `<script>`, `<style>`, `<textarea>`, `<title>` and `<plaintext>`. It never loads an image, a style sheet, a script, a frame or another file.
@@ -1425,7 +1431,7 @@ for row, err := range workbook.Rows(xlsx.ReadOptions{NoTypes: true}) {
 - The hidden last row that Excel writes under `<![if supportMisalignedColumns]>` (`height=0`, `display:none` and only empty cells) is not a row.
 - The main page of an Excel "Web Page" save has frames and no data. It causes `CodeUnsupported`. Open `sheet001.htm` in the folder next to it. That file has the text of the cells as Excel formats it, such as `15/03/2021`.
 
-**SpreadsheetML 2003.** The reader knows `ss:Index`, `ss:Span` and `ss:MergeAcross`. It knows the date system, hidden and very hidden sheets, and rich text. It knows the number formats of styles with their `ss:Parent` chain (16 steps at most). It reads the types `Number`, `String`, `Boolean`, `DateTime` and `Error`. A formula cell gives its saved value. A `DateTime` before 1900 stays text, but 1899-12-30 and 1899-12-31 hold a time only. A DOCTYPE or an entity declaration causes `CodeBadXML`. The reader has no entity table, so a billion laughs file has nothing to expand.
+**SpreadsheetML 2003.** The reader knows `ss:Index`, `ss:Span` and `ss:MergeAcross`. It knows the date system, hidden and very hidden sheets, and rich text. It knows the number formats of styles with their `ss:Parent` chain (16 steps at most). It reads the types `Number`, `String`, `Boolean`, `DateTime` and `Error`. A formula cell gives its saved value. A `DateTime` or a `Number` with a duration format such as `[h]:mm` in its style gives the number of days. A `DateTime` before 1900 stays text, but 1899-12-30 and 1899-12-31 hold a time only. A DOCTYPE or an entity declaration causes `CodeBadXML`. The reader has no entity table, so a billion laughs file has nothing to expand.
 
 **Tab-separated text.** The file has one sheet, `Sheet1`. A quoted field can hold a tab and a line break. An empty line is an empty row. Comma-separated and semicolon-separated text with an `.xls` name causes `CodeUnsupported`, and the message names `CSVToXlsx`.
 
@@ -2139,7 +2145,7 @@ What the reader gives for each cell:
 | SpreadsheetML `Number`, `String`, `Boolean`, `DateTime`, `Error` | A number (a date with a date style), text, a boolean, a date (`SerialDates` gives the serial number), text |
 | HTML and tab-separated text | Text, or a typed value. See [the rules](#read-html-tables-spreadsheetml-and-tab-separated-text). |
 
-A time without a date gives a `time.Time` on 1899-12-30. The 1904 date system works. The reader decodes `_x000D_` escapes and the 5 XML names and numeric references. It does not accept a DTD or custom entities. A text that is not valid UTF-8 gets the character U+FFFD for each bad sequence.
+A number with a duration format such as `[h]:mm` gives the number of days: 36 hours is `1.5`, so hours are the value times 24. A duration format has `[h]`, `[m]` or `[s]`, and no year or day. A time of day, such as `h:mm`, gives a `time.Time` on 1899-12-30. The 1904 date system works. The reader decodes `_x000D_` escapes and the 5 XML names and numeric references. It does not accept a DTD or custom entities. A text that is not valid UTF-8 gets the character U+FFFD for each bad sequence.
 
 A `Text` value from a shared string points into the shared string table. If you keep it, you keep a chunk of approximately 64 KiB of the table. Copy the text with `strings.Clone` to avoid this.
 
@@ -2417,7 +2423,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Cell slots given out | 500,000,000 | `WithMaxCells` | `CodeLimit` |
 | Rows that `Collect` returns | 100,000 | `maxRows` of `Collect` (1 to 1,048,576) | `CodeLimit`. A value outside the range is an error. |
 | Shared strings | 256 MiB (268,435,456 bytes) | `MaxSharedStringBytes` | `*ReadError` |
-| Cell styles, number formats | 1,000,000, 65,536 | fixed | `*ReadError` |
+| Cell styles, number formats (`.xlsx`) | 1,000,000, 65,536 | fixed | `*ReadError` |
 | Sheets, relationships | 4,096, 8,192 | fixed | `CodeLimit` |
 | Sheet name, relationship attribute | 1,024 bytes, 4,096 bytes | fixed | `CodeLimit` |
 | Zip entries, a zip entry name | 20,000, 1,024 bytes | fixed | `*ReadError` |
@@ -2446,6 +2452,8 @@ When a method of the writer returns an error, the writer stops the export. The n
 | Sheets, sheet name | 4,096, 1,024 characters | fixed | `CodeLimit` |
 | Text of one cell, one tag | 1,048,576 characters | fixed | `CodeLimit` |
 | Hidden table styles | 65,536 names, 4,194,304 characters together | fixed | `CodeLimit` |
+| Cell styles, number formats, for each of `content.xml` and `styles.xml` | 131,072, 65,536 | fixed | `CodeLimit`, at the first read of rows. No limit with `SerialDates`. |
+| Names of cell styles and number formats | 1,024 characters for one name, 4,194,304 characters together | fixed | The reader ignores a longer name. Past the total, `CodeLimit` as above. |
 | Temporary file for many sheets | 4 GiB | fixed | `CodeLimit` |
 | **Reader, HTML, SpreadsheetML, tab text** | | | |
 | UTF-8 detection | 65,536 bytes | fixed | |
@@ -2827,6 +2835,7 @@ The reader never loads `content.xml`. It keeps these parts.
 |---|---|
 | Sheet names and byte ranges | 4,096 sheets, 1,024 characters for each name |
 | Names of hidden table styles, only during the open | 65,536 names, 4,194,304 characters |
+| Names of cell styles and number formats, until the first read of rows with dates. Until the workbook closes, if all reads have `SerialDates`. | 131,072 styles, 65,536 formats, 4,194,304 characters, for each of 2 parts |
 | One block of input and the token that is not complete at its end | 64 KiB, and a token of up to 1 MiB |
 | One row | 64 bytes for each cell, and its text |
 | Temporary file for many sheets | on disk, 4 GiB at most |
@@ -2922,7 +2931,7 @@ Other agents can read the same file. It is a Markdown file.
 - [x] Step 9, fourth part: conditional formats
 - [x] Step 9, fifth part: rich text in a cell
 - [x] Step 9, sixth part: comments
-- [ ] Speed pass and API review
+- [x] Speed pass and API review
 - [ ] 1.0.0
 
 Each step keeps the same flat memory.
@@ -2940,14 +2949,14 @@ flowchart TB
     subgraph p3["Phase 3: sheet processing and generation"]
         direction LR
         s4["4. Done: .xls reader"] --> s4b["4b. Done: HTML and XML<br/>files named .xls"] --> s5["5. Done: images"] --> s6["6. Done: charts"] --> s6b["6b. Done: read formulas"] --> s6c["6c. Done: column width,<br/>input encodings"] --> s7["7. Done: fill templates"]
-        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9r["9. Done: rich text"] --> s9["9. Done: comments"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
+        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9r["9. Done: rich text"] --> s9["9. Done: comments"] --> sp["Done: speed pass,<br/>API review"] --> s10["1.0.0"]
     end
     p1 --> p2 --> p3
 
     classDef finished fill:#257de0,stroke:#257de0,color:#ffffff
     classDef planned fill:#ffffff,stroke:#a8a8a8,color:#191919
-    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r,s9 finished
-    class sp,s10 planned
+    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r,s9,sp finished
+    class s10 planned
     style p1 fill:#f6f6f6,stroke:#c2c2c2
     style p2 fill:#f6f6f6,stroke:#c2c2c2
     style p3 fill:#f6f6f6,stroke:#c2c2c2
@@ -2983,7 +2992,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.37.0 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.37.0 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.38.0 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.38.0 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

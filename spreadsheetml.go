@@ -32,6 +32,7 @@ type spreadsheetMLStyle struct {
 const (
 	styleFormatUnknown int8 = iota
 	styleFormatDate
+	styleFormatDuration
 	styleFormatPlain
 )
 
@@ -43,7 +44,7 @@ type smlIndexHandler struct {
 	starts             []int64
 	ends               []int64
 	styles             map[string]*spreadsheetMLStyle
-	dateStyles         map[string]struct{}
+	timeStyles         map[string]int8
 	sawRoot            bool
 	inStyles           bool
 	inExcelWorkbook    bool
@@ -214,24 +215,27 @@ func (h *smlIndexHandler) setFormat(format string) {
 	if style == nil {
 		return
 	}
-	if isDateFormatName(format) {
+	switch {
+	case isDateFormatName(format):
 		style.format = styleFormatDate
-	} else {
+	case isDurationFormatCode([]byte(format)):
+		style.format = styleFormatDuration
+	default:
 		style.format = styleFormatPlain
 	}
 }
 
-func (h *smlIndexHandler) resolveStyles() map[string]struct{} {
-	if h.dateStyles != nil {
-		return h.dateStyles
+func (h *smlIndexHandler) resolveStyles() map[string]int8 {
+	if h.timeStyles != nil {
+		return h.timeStyles
 	}
-	dates := map[string]struct{}{}
+	styles := map[string]int8{}
 	for id, style := range h.styles {
 		current := style
 		for step := 0; step <= maxStyleParentDepth && current != nil; step++ {
 			if current.format != styleFormatUnknown {
-				if current.format == styleFormatDate {
-					dates[id] = struct{}{}
+				if current.format != styleFormatPlain {
+					styles[id] = current.format
 				}
 				break
 			}
@@ -243,13 +247,13 @@ func (h *smlIndexHandler) resolveStyles() map[string]struct{} {
 		}
 	}
 	h.styles = nil
-	h.dateStyles = dates
-	return dates
+	h.timeStyles = styles
+	return styles
 }
 
 type smlConversion struct {
 	text       *textBudget
-	dateStyles map[string]struct{}
+	timeStyles map[string]int8
 	date1904   bool
 	dates      bool
 	location   *time.Location
@@ -557,11 +561,9 @@ func (h *smlRowsHandler) numberValue() (Value, error) {
 		return Value{}, readError(CodeBadValue, fmt.Sprintf("Cell %s is not valid: %s is not a number", reference, strconv.Quote(preview)))
 	}
 	conversion := h.conversion
-	if conversion.dates && conversion.dateStyles != nil {
-		if _, isDate := conversion.dateStyles[string(h.cellStyle)]; isDate {
-			if moment, ok := serialToDate(number, conversion.date1904, conversion.location); ok {
-				return Date(moment), nil
-			}
+	if conversion.dates && conversion.timeStyles[string(h.cellStyle)] == styleFormatDate {
+		if moment, ok := serialToDate(number, conversion.date1904, conversion.location); ok {
+			return Date(moment), nil
 		}
 	}
 	return Number(number), nil
@@ -573,10 +575,10 @@ func (h *smlRowsHandler) dateTimeValue() Value {
 	if !valid {
 		return Text(string(h.dataText))
 	}
-	if !conversion.dates {
+	if !conversion.dates || conversion.timeStyles[string(h.cellStyle)] == styleFormatDuration {
 		return Number(serial)
 	}
-	if moment, ok := serialToDate(serial, conversion.date1904, conversion.location); ok {
+	if moment, ok := isoSerialToDate(serial, conversion.date1904, conversion.location); ok {
 		return Date(moment)
 	}
 	return Number(serial)
@@ -761,7 +763,7 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 		formulas:  options.Formulas,
 	}
 	if typing.dates {
-		conversion.dateStyles = b.index.dateStyles
+		conversion.timeStyles = b.index.timeStyles
 	}
 	handler := &smlRowsHandler{conversion: conversion, yield: yield}
 	start, end := b.index.starts[sheet], b.index.ends[sheet]

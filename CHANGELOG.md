@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.28.0 (unreleased)
+## 0.28.0 (2026-12-28)
 
 ### Fixed
 
@@ -9,9 +9,16 @@
 
 ### Changed
 
+- **A cell that shows an amount of time, such as 36 hours with the format `[h]:mm`, now gives the number of days.** Before, it gave a date in 1900. 36 hours is `1.5`, and hours are the value times 24. This is the value that Excel keeps. It applies to a number format with `[h]`, `[m]` or `[s]` and no year or day, in each file format. In an `.ods` file, the reader now reads the style of the cell to find this. A cell with a time of day, such as `h:mm`, still gives a date.
+- **`<br>`, `<p>`, `<div>` and `<li>` in a cell now start a new line, in each function that writes a table from HTML.** Before, `one<br>two` gave `onetwo`. To keep the text on one line, use a space in place of the tag.
+- **A read of an `.ods` file with too many styles now fails with `CodeLimit`.** The limits are 131,072 cell styles and 65,536 number formats for each part of the file. The names of the styles also have a limit of 4,194,304 characters together. The reader needs the styles to find a duration. With `SerialDates`, such a file opens as before.
+- **The HTML reader now ends a line at `</p>`, `</div>` and `</li>`.** Before, `<p>a</p>b` in a cell gave `ab`. Now it gives two lines, as in a browser.
+- **The row height now counts the lines of a text with line feeds.** Before, a row without fixed column widths had the height of one line, so Excel hid the other lines. This also changes rows that do not come from HTML. A line in such a text now has 1.375 times the font size, so Excel shows the last line completely.
+- **A date before 1904 in a SpreadsheetML file with the 1904 date system is now a date.** Before, 1902-05-05 gave the number -606. With `SerialDates`, it still gives -606, the serial number of that system.
 - **A tag, a text or a comment with more than 1,048,576 characters in an XML part of a workbook always fails with `CodeLimit`.** Before, it failed with `CodeBadXML`, or the reader read it. This depended on where a block of the file ended. If your code looks for `CodeBadXML` to find such a file, look for `CodeLimit` also.
 - More than 65,490 different cell styles now cause a `*WorkbookLimitError` with the code `LIMIT`. Before, this was a plain error. The message is the same.
 - After an `Abort` during a call of a `TemplateWriter`, a write call from a callback returns the error of the stop. Before, it said that the writer is busy.
+- The conformance tests now use the npm package 0.38.0.
 
 ## 0.27.0 (2026-12-27)
 

@@ -1,7 +1,6 @@
 package xlsx
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -150,9 +149,6 @@ func TestReaderConformance(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join("testdata", "read", "expected", name+".json"))
 			if err != nil {
 				t.Fatal(err)
-			}
-			if name == "bad-attribute-over-1-mib.xlsx" || name == "bad-text-over-1-mib.xlsx" {
-				raw = bytes.ReplaceAll(raw, []byte("BAD_XML"), []byte("LIMIT"))
 			}
 			var expected map[string]any
 			if err := json.Unmarshal(raw, &expected); err != nil {

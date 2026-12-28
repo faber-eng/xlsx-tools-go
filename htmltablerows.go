@@ -314,14 +314,27 @@ func (h *htmlRowsHandler) startTag(name []byte, attributes *htmlAttributes, offs
 		switch string(name) {
 		case "br":
 			h.cellText.lineBreak(true)
-		case "p", "div", "li":
-			h.cellText.lineBreak(false)
+		default:
+			if isLineBlock(name) {
+				h.cellText.lineBreak(false)
+			}
 		}
 	}
 	return nil
 }
 
+func isLineBlock(name []byte) bool {
+	switch string(name) {
+	case "p", "div", "li":
+		return true
+	}
+	return false
+}
+
 func (h *htmlRowsHandler) endTag(name []byte, _ int64, endOffset int64) error {
+	if h.inCell && h.tracker.depth == 1 && !h.cellIsCaption && isLineBlock(name) {
+		h.cellText.lineBreak(false)
+	}
 	return h.tracker.endTag(name, endOffset)
 }
 
