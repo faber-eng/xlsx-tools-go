@@ -370,6 +370,64 @@ func TestAFailedRemovalOfPicturesTellsTheOutput(t *testing.T) {
 	}
 }
 
+type abortThenFail struct {
+	abort func()
+}
+
+func (r abortThenFail) Read([]byte) (int, error) {
+	r.abort()
+	return 0, errors.New("from the reader")
+}
+
+func TestACallbackThatAbortsAndThenFailsEndsTheCall(t *testing.T) {
+	const page = `<tr><td><img src="a.png"></td></tr>`
+	calls := map[string]func(writer *Writer) error{
+		"resolver": func(writer *Writer) error { return writer.WriteChunk(page) },
+		"reader": func(writer *Writer) error {
+			return writer.AddImage(ImageReader(abortThenFail{func() { writer.Abort(errAbortTest) }}), "A1")
+		},
+	}
+	for name, call := range calls {
+		for _, async := range []bool{false, true} {
+			t.Run(fmt.Sprint(name, " async ", async), func(t *testing.T) {
+				folder := t.TempDir()
+				var writer *Writer
+				var err error
+				writer, err = CreateFile(filepath.Join(folder, "a.xlsx"), Options{Async: async, TempDir: folder, ResolveImage: func(string) (ImageSource, error) {
+					writer.Abort(errAbortTest)
+					return nil, errors.New("from the resolver")
+				}})
+				mustWrite(t, err)
+				withinTime(t, name, func() { err = call(writer) })
+				if !errors.Is(err, errAbortTest) {
+					t.Fatalf("the call gave %v", err)
+				}
+				mustWrite(t, writer.Abort(nil))
+				if names := leftovers(t, folder); len(names) != 0 {
+					t.Fatalf("the folder has %v", names)
+				}
+			})
+		}
+	}
+}
+
+func TestAnAbortAfterAFailedCleanupKeepsTheErrorOfTheCall(t *testing.T) {
+	folder := t.TempDir()
+	writer, err := CreateFile(filepath.Join(folder, "a.xlsx"), Options{TempDir: folder, OnImageError: ImageErrorStop})
+	mustWrite(t, err)
+	mustWrite(t, writer.AddImage(ImageBytes(buildPNG(8, 8)), "A1"))
+	writer.workbook.images.spool.Close()
+	failed := writer.AddImage(ImageBytes([]byte("not a picture")), "B2")
+	var imageError *ImageError
+	if !errors.As(failed, &imageError) || !errors.Is(failed, os.ErrClosed) {
+		t.Fatalf("the call gave %v", failed)
+	}
+	mustWrite(t, writer.Abort(failed))
+	if names := leftovers(t, folder); len(names) != 0 {
+		t.Fatalf("the folder has %v", names)
+	}
+}
+
 func TestAnAbortAfterTheCommitOfATemplateDoesNotTouchTheOutput(t *testing.T) {
 	template := tplMustOpen(t, tplSimpleTemplate(t), TemplateOptions{})
 	defer template.Close()
