@@ -505,6 +505,9 @@ func abortGoroutines() int {
 }
 
 func (m *abortMoments) running() bool {
+	if m.stopped == 0 || m.completed == 0 {
+		return time.Now().Before(m.end.Add(time.Minute))
+	}
 	return time.Now().Before(m.end)
 }
 
