@@ -2547,7 +2547,7 @@ All xlsx-tools-go rows use the default compression. At 1,000,000 rows and 1 CPU,
 
 The writer is synchronous by default. It does all the work in the goroutine that calls it, and it starts no goroutine. Set `Options.Async` to compress the sheet in a second goroutine.
 
-With `Async`, the second goroutine calls `Write` of your output. `Write` can call `Abort`: the cleanup then runs directly after `Write` returns. Do not wait in `Write` for a different goroutine that calls `Abort`. That `Abort` waits for `Write`, so both wait for ever.
+With `Async`, the second goroutine calls `Write` of your output. `Write` can call `Abort`: the cleanup then runs directly after `Write` returns. In this case, the `Logger` runs in the second goroutine, and the library recovers a panic of the `Logger`. Do not wait in `Write` for a different goroutine that calls `Abort`. That `Abort` waits for `Write`, so both wait for ever.
 
 With styled cells, 1,000,000 rows at 1 CPU use 4.13 s of CPU (reused rows) or 5.80 s of CPU (new rows) in this library. excelize uses 5.88 s of CPU. The peak memory of this library is 20 MB to 29 MB, against 118 MB for excelize. tealeg/xlsx is out of memory at 2 GB.
 

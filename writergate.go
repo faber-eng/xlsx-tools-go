@@ -23,6 +23,7 @@ func (w *Writer) Abort(cause error) error {
 
 func (w *Writer) cleanAfterWrite(cause error) {
 	defer w.endCleanup()
+	w.log = logWithoutPanic(w.log)
 	if err := w.abortLocked(cause); err != nil {
 		w.log("Cleanup failed: " + err.Error())
 	}

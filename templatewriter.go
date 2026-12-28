@@ -564,6 +564,9 @@ func (w *TemplateWriter) Abort(cause error) error {
 
 func (w *TemplateWriter) cleanAfterWrite(cause error) {
 	defer w.releaseBusy()
+	if w.options.Logger != nil {
+		w.options.Logger = logWithoutPanic(w.options.Logger)
+	}
 	if err := w.abortLocked(cause); err != nil {
 		w.log("Cleanup failed: " + err.Error())
 	}

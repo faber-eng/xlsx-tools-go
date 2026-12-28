@@ -19,6 +19,12 @@ type lifecycleWriter struct {
 	empty  func() error
 	finish func() error
 	abort  func(cause error) error
+	stream func() sheetSink
+}
+
+func (w lifecycleWriter) hasNoWork() bool {
+	stream, async := w.stream().(*asyncWriter)
+	return !async || len(stream.free) == asyncBufferCount-1
 }
 
 type lifecycleKind struct {
@@ -55,6 +61,7 @@ func lifecycleKinds() []lifecycleKind {
 				empty:  func() error { return writer.WriteRows(nil) },
 				finish: func() error { _, err := writer.Close(); return err },
 				abort:  writer.Abort,
+				stream: func() sheetSink { return writer.workbook.sheet.stream },
 			}
 		}})
 		kinds = append(kinds, lifecycleKind{"template" + suffix, func(t *testing.T, output io.Writer, path string, logger func(string)) lifecycleWriter {
@@ -84,6 +91,7 @@ func lifecycleKinds() []lifecycleKind {
 				empty:  func() error { return writer.WriteObjects(nil) },
 				finish: func() error { _, err := writer.Close(); return err },
 				abort:  writer.Abort,
+				stream: func() sheetSink { return writer.out.entry.stream },
 			}
 		}})
 	}
@@ -185,10 +193,17 @@ func writeUntilHeld(t *testing.T, writer lifecycleWriter, output *heldOutput) {
 	random := rand.New(rand.NewPCG(2, 2))
 	for range 200 {
 		mustWrite(t, writer.write(random))
+		for held := false; !held && !writer.hasNoWork(); {
+			select {
+			case <-output.entered:
+				held = true
+			case <-time.After(time.Millisecond):
+			}
+		}
 		select {
 		case <-output.entered:
 			return
-		case <-time.After(5 * time.Millisecond):
+		default:
 		}
 	}
 	t.Fatal("the output got no bytes")
@@ -230,6 +245,28 @@ func TestAbortInTheWriteOfTheSecondGoroutineEnds(t *testing.T) {
 				t.Fatalf("a write after the abort gave %v", err)
 			}
 			withinTime(t, "a second Abort", func() { writer.abort(nil) })
+		})
+	}
+}
+
+func TestAPanicOfTheLoggerInTheSecondGoroutineDoesNotStopTheProcess(t *testing.T) {
+	for _, kind := range asyncKinds() {
+		t.Run(kind.name, func(t *testing.T) {
+			logged := make(chan struct{}, 2)
+			output := newHeldOutput()
+			writer := kind.open(t, output, "", func(message string) {
+				if strings.Contains(message, "stopped") {
+					logged <- struct{}{}
+					panic("logger")
+				}
+			})
+			output.abort = func() { writer.abort(errAbortTest) }
+			writeUntilHeld(t, writer, output)
+			close(output.release)
+			withinTime(t, "the cleanup", func() { <-logged })
+			if err := writer.empty(); !errors.Is(err, errAbortTest) {
+				t.Fatalf("a write after the abort gave %v", err)
+			}
 		})
 	}
 }

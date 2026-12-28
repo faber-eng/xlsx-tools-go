@@ -137,3 +137,10 @@ func takeStreamOfCaller(place *sheetSink) *asyncWriter {
 	*place = nil
 	return stream
 }
+
+func logWithoutPanic(log func(string)) func(string) {
+	return func(message string) {
+		defer func() { _ = recover() }()
+		log(message)
+	}
+}
