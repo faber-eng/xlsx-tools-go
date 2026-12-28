@@ -269,7 +269,7 @@ func (c *choices) moment() time.Time {
 	first := time.Date(1900, 3, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 	switch c.next() % 4 {
 	case 0:
-		return time.UnixMilli(c.between(firstMillisecondAfterExcel-2000, firstMillisecondAfterExcel-1)).UTC()
+		return time.UnixMilli(c.between(firstMillisecondAfterExcel-20, firstMillisecondAfterExcel-1)).UTC()
 	case 1:
 		return time.UnixMilli(c.between(first, first+3*millisecondsPerDay)).UTC()
 	default:
