@@ -6,7 +6,7 @@ func isContentError(err error) bool {
 	var readFailure *ReadError
 	if errors.As(err, &readFailure) {
 		switch readFailure.Code {
-		case CodeClosed, CodeIO, CodeBadZip, CodeNotZip, CodeEncrypted:
+		case CodeClosed, CodeIO, CodeBadZip, CodeNotZip, CodeEncrypted, CodeLimit:
 			return false
 		}
 		return true

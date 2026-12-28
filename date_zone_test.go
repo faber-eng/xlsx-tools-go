@@ -54,8 +54,6 @@ func readerWant(c zoneDateCase) string {
 		return "1900-02-28T23:00:00.000Z"
 	case "1900-02-28T23:59:59Z":
 		return "1900-02-28T23:59:59.000Z"
-	case "9999-12-31T23:59:59.999-00:01":
-		return "10000-01-01T00:00:59.999Z"
 	}
 	return c.want
 }

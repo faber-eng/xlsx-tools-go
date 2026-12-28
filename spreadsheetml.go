@@ -581,7 +581,7 @@ func (h *smlRowsHandler) dateTimeValue() Value {
 	if moment, ok := isoSerialToDate(serial, conversion.date1904, conversion.location); ok {
 		return Date(moment)
 	}
-	return Number(serial)
+	return Text(string(h.dataText))
 }
 
 func digitsFrom(text string, index, count int) (int, bool) {

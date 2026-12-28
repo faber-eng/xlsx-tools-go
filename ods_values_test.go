@@ -182,8 +182,14 @@ func TestODSTwentyFourHoursIsTheNextDay(t *testing.T) {
 	for _, text := range []string{"2024-02-28T24:00:00", "2024-02-28T24:00", "2024-02-28T24:00:00.000"} {
 		wantODSMoment(t, text, odsDate(text, odsTestDates), "2024-02-29T00:00:00.000Z")
 	}
-	wantODSMoment(t, "year 10000", odsDate("9999-12-31T24:00:00", odsTestDates), "10000-01-01T00:00:00.000Z")
 	wantODSNumber(t, "year 10000", odsDate("9999-12-31T24:00:00", odsTestSerials), 2958466)
+}
+
+func TestAnODSDateAfter9999StaysText(t *testing.T) {
+	for _, text := range []string{"9999-12-31T24:00:00", "9999-12-31T23:30:00-05:00", "9999-12-31T23:59:59.9996"} {
+		wantODSText(t, text, odsDate(text, odsTestDates), text)
+	}
+	wantODSMoment(t, "the last millisecond", odsDate("9999-12-31T23:59:59.9994", odsTestDates), "9999-12-31T23:59:59.999Z")
 }
 
 func TestAnODSDateThatDoesNotExistStaysText(t *testing.T) {
