@@ -677,9 +677,15 @@ func (w *workbook) addMerge(firstRow, firstColumn, lastRow, lastColumn int) erro
 
 func (w *workbook) finish() (result Result, failure error) {
 	defer func() {
-		if disposeErr := errors.Join(w.disposeImages(), w.sealed.dispose()); disposeErr != nil && failure == nil {
-			result, failure = Result{}, disposeErr
+		disposeErr := errors.Join(w.disposeImages(), w.sealed.dispose())
+		if failure != nil {
+			return
 		}
+		if disposeErr != nil {
+			result, failure = Result{}, disposeErr
+			return
+		}
+		w.state = stateFinished
 	}()
 	return w.finishWorkbook()
 }
@@ -719,7 +725,6 @@ func (w *workbook) finishWorkbook() (Result, error) {
 			return Result{}, err
 		}
 	}
-	w.state = stateFinished
 	return w.result(), nil
 }
 

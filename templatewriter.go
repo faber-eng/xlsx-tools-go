@@ -546,14 +546,30 @@ func (w *TemplateWriter) Close() (TemplateResult, error) {
 
 func (w *TemplateWriter) Abort(cause error) error {
 	w.requestStop(cause)
-	if w.output != nil && !w.done.Load() {
+	if w.output != nil && w.stopRequested() {
 		interruptOutput(w.output, cause)
 	}
 	if !w.busy.CompareAndSwap(false, true) {
 		return nil
 	}
+	if w.out != nil && w.out.entry != nil {
+		if stream := takeStreamOfCaller(&w.out.entry.stream); stream != nil {
+			stream.finishAfterWrite(func() { w.cleanAfterWrite(cause) })
+			return nil
+		}
+	}
 	defer w.releaseBusy()
 	return w.abortLocked(cause)
+}
+
+func (w *TemplateWriter) cleanAfterWrite(cause error) {
+	defer w.releaseBusy()
+	if w.options.Logger != nil {
+		w.options.Logger = logWithoutPanic(w.options.Logger)
+	}
+	if err := w.abortLocked(cause); err != nil {
+		w.log("Cleanup failed: " + err.Error())
+	}
 }
 
 func (w *TemplateWriter) abortLocked(cause error) error {
@@ -563,9 +579,6 @@ func (w *TemplateWriter) abortLocked(cause error) error {
 	w.state = writerAborted
 	w.done.Store(true)
 	w.closeReason = cause
-	if cause != nil {
-		w.log("Fill stopped: " + cause.Error())
-	}
 	w.template.release(w)
 	if w.run != nil {
 		w.run.close()
@@ -585,6 +598,9 @@ func (w *TemplateWriter) abortLocked(cause error) error {
 		failures = append(failures, closer.CloseWithError(cause))
 	}
 	failures = append(failures, w.removeFile())
+	if cause != nil {
+		w.log("Fill stopped: " + cause.Error())
+	}
 	return errors.Join(failures...)
 }
 

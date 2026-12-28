@@ -9,9 +9,16 @@
 - A text of a date after 9999-12-31 23:59:59.999, such as `9999-12-31T24:00:00`, now stays text in each file format. Before, a reader could give a date in the year 10000, or a number. With `SerialDates`, a date cell of an `.ods` or SpreadsheetML file still gives its serial number.
 - A read stops at once when it goes past a limit, for example `WithMaxTextBytes`. Before, it gave the same error, but it read the rest of the sheet first.
 - The README gave the wrong code and unit for the limit of a tag, a text or a comment in XML. The code is `CodeLimit`, and the limit is 1,048,576 characters.
+- With `Async`, `Abort` in the `Write` method of the output no longer waits for ever. The cleanup runs directly after `Write` returns.
+- A panic of the `Logger` during a stop no longer leaves a temporary file. The cleanup runs first, and then the panic goes on.
+- When `Close` cannot remove its temporary pictures, an output with `CloseWithError` now gets the error. Before, the reader of a pipe could wait for ever.
+- `Abort` of a template writer at the moment when `Close` completes no longer gives the reader of a pipe an error. Before, `Close` could report success and the reader an error.
+- `Abort(cause)` after a good `Close` no longer writes "Export stopped" to the `Logger`.
+- The README said that `Abort` never waits. With `Async`, it waits for the current `Write` of the output. So the output gets no bytes after `Abort`.
 
 ### Changed
 
+- **`WriteRows(nil)` and the other empty writes after `Close` now give an error.** Before, `Writer` and `CSVWriter` did nothing. A write with rows always gave this error.
 - **A damaged file that also goes past a limit can now give `CodeLimit`.** Before, it gave `CodeBadZip`. If your code looks for `CodeBadZip` to find a damaged file, look for `CodeLimit` also. Without a limit error, a damaged part still gives `CodeBadZip`.
 - The conformance tests now use the npm package 0.38.1.
 

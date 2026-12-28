@@ -15,6 +15,9 @@ func (w *CSVWriter) Abort(cause error) error {
 }
 
 func (w *CSVWriter) enter() error {
+	if w.done.Load() {
+		return w.refusal(errCSVWriterClosed)
+	}
 	if w.countIn() {
 		return nil
 	}
