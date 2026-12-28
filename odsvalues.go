@@ -223,6 +223,9 @@ func odsDate(text string, typing textTyping) Value {
 	if !valid {
 		return Text(text)
 	}
+	if typing.dates && milliseconds >= firstMillisecondAfterExcel {
+		return Text(text)
+	}
 	if typing.dates {
 		return Date(fromUTCParts(time.UnixMilli(milliseconds).UTC(), typing.location))
 	}

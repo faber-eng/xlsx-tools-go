@@ -6,7 +6,7 @@
 
 - A date in the last 8 milliseconds of the year 9999 is now a date. Before, `9999-12-31 23:59:59.999` came back as the number 2958465.9999999884. Databases often use this value for "no end date".
 - In a file with the 1904 date system, a cell with a date format and a value after 9999-12-31 now gives the number. Before, it gave a date with a year of 5 digits, such as 10004-01-01. This is the same rule as for the 1900 date system.
-- A text of a date after 9999-12-31 23:59:59.999, such as `9999-12-31T24:00:00`, now stays text in the readers. Before, a reader could give a date in the year 10000.
+- A text of a date after 9999-12-31 23:59:59.999, such as `9999-12-31T24:00:00`, now stays text in each file format. Before, a reader could give a date in the year 10000, or a number. With `SerialDates`, a date cell of an `.ods` or SpreadsheetML file still gives its serial number.
 - A read stops at once when it goes past a limit, for example `WithMaxTextBytes`. Before, it gave the same error, but it read the rest of the sheet first.
 - The README gave the wrong code and unit for the limit of a tag, a text or a comment in XML. The code is `CodeLimit`, and the limit is 1,048,576 characters.
 

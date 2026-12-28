@@ -196,6 +196,30 @@ func TestTheLastDatesOf9999InBothDateSystems(t *testing.T) {
 	}
 }
 
+func TestATextOfADateAfter9999StaysTextInEachFileFormat(t *testing.T) {
+	texts := []string{"9999-12-31T24:00:00", "9999-12-31T23:30:00-05:00"}
+	var html, xml, ods, sheet strings.Builder
+	for _, text := range texts {
+		html.WriteString("<tr><td>" + text + "</td></tr>")
+		xml.WriteString(`<Row><Cell><Data ss:Type="DateTime">` + text + `</Data></Cell></Row>`)
+		ods.WriteString(`<table:table-row><table:table-cell office:value-type="date" office:date-value="` + text + `"/></table:table-row>`)
+		sheet.WriteString(`<row><c t="d"><v>` + text + `</v></c></row>`)
+	}
+	files := map[string][]byte{
+		"html":          []byte("<table>" + html.String() + "</table>"),
+		"SpreadsheetML": []byte(`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="S"><Table>` + xml.String() + `</Table></Worksheet></Workbook>`),
+		"an .ods file":  buildTestODS(t, odsTestTable("Data", ods.String(), ""), odsFile{}),
+		"an .xlsx file": buildTestXLSX(t, testSheet(sheet.String()), buildOptions{}),
+	}
+	for label, file := range files {
+		for index, values := range valuesOf(t, file, 0) {
+			if got, isText := values[0].AsText(); !isText || got != texts[index] {
+				t.Errorf("%s: got %v, want the text %s", label, values[0], texts[index])
+			}
+		}
+	}
+}
+
 func TestAnISOTextAfter9999IsNoDate(t *testing.T) {
 	for _, text := range []string{"9999-12-31T24:00:00", "9999-12-31T23:30:00-05:00"} {
 		if got, valid := parseISODate(text, time.UTC); valid {
