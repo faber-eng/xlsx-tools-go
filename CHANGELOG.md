@@ -13,6 +13,7 @@
 ### Changed
 
 - **A damaged file that also goes past a limit can now give `CodeLimit`.** Before, it gave `CodeBadZip`. If your code looks for `CodeBadZip` to find a damaged file, look for `CodeLimit` also. Without a limit error, a damaged part still gives `CodeBadZip`.
+- The conformance tests now use the npm package 0.38.1.
 
 ## 0.28.0 (2026-12-28)
 
