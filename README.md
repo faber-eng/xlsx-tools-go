@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.37.0. This document is for Go version v0.27.0.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.38.0. This document is for Go version v0.28.0.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -2931,7 +2931,7 @@ Other agents can read the same file. It is a Markdown file.
 - [x] Step 9, fourth part: conditional formats
 - [x] Step 9, fifth part: rich text in a cell
 - [x] Step 9, sixth part: comments
-- [ ] Speed pass and API review
+- [x] Speed pass and API review
 - [ ] 1.0.0
 
 Each step keeps the same flat memory.
@@ -2949,14 +2949,14 @@ flowchart TB
     subgraph p3["Phase 3: sheet processing and generation"]
         direction LR
         s4["4. Done: .xls reader"] --> s4b["4b. Done: HTML and XML<br/>files named .xls"] --> s5["5. Done: images"] --> s6["6. Done: charts"] --> s6b["6b. Done: read formulas"] --> s6c["6c. Done: column width,<br/>input encodings"] --> s7["7. Done: fill templates"]
-        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9r["9. Done: rich text"] --> s9["9. Done: comments"] --> sp["Speed pass,<br/>API review"] --> s10["1.0.0"]
+        s7 --> s8["8. Done: read .ods"] --> s9b["9. Done: sheet protection,<br/>conditional formats"] --> s9r["9. Done: rich text"] --> s9["9. Done: comments"] --> sp["Done: speed pass,<br/>API review"] --> s10["1.0.0"]
     end
     p1 --> p2 --> p3
 
     classDef finished fill:#257de0,stroke:#257de0,color:#ffffff
     classDef planned fill:#ffffff,stroke:#a8a8a8,color:#191919
-    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r,s9 finished
-    class sp,s10 planned
+    class done,s1,s2,s3,s4,s4b,s5,s6,s6b,s6c,s7,s8,s9b,s9r,s9,sp finished
+    class s10 planned
     style p1 fill:#f6f6f6,stroke:#c2c2c2
     style p2 fill:#f6f6f6,stroke:#c2c2c2
     style p3 fill:#f6f6f6,stroke:#c2c2c2
@@ -2992,7 +2992,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.37.0 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.37.0 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.38.0 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.38.0 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

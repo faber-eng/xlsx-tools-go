@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.28.0 (unreleased)
+## 0.28.0 (2026-12-28)
 
 ### Fixed
 
@@ -18,6 +18,7 @@
 - **A tag, a text or a comment with more than 1,048,576 characters in an XML part of a workbook always fails with `CodeLimit`.** Before, it failed with `CodeBadXML`, or the reader read it. This depended on where a block of the file ended. If your code looks for `CodeBadXML` to find such a file, look for `CodeLimit` also.
 - More than 65,490 different cell styles now cause a `*WorkbookLimitError` with the code `LIMIT`. Before, this was a plain error. The message is the same.
 - After an `Abort` during a call of a `TemplateWriter`, a write call from a callback returns the error of the stop. Before, it said that the writer is busy.
+- The conformance tests now use the npm package 0.38.0.
 
 ## 0.27.0 (2026-12-27)
 
