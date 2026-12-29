@@ -1678,7 +1678,7 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 
 The options are in [XlsxToCSVOptions](#xlsxtocsvoptions).
 
-- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`. A number, a date or a boolean also gets quotes when its text contains the delimiter, for example a decimal point as the delimiter. The npm package does not do this.
+- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`. A number, a date or a boolean also gets quotes when its text contains the delimiter, for example a decimal point as the delimiter.
 - A number has the same text as `String(number)` in JavaScript. A boolean is `TRUE` or `FALSE`. An empty cell is empty. A date is `YYYY-MM-DD` when the time is 00:00:00.000, and `YYYY-MM-DD HH:MM:SS` when it is not. Milliseconds follow (`.mmm`) only when they are not zero. The time zone is `Location` (`time.Local` by default). With `SerialDates`, a date cell gives its serial number.
 - Each row has its own number of fields. The reader gives no trailing empty cells, so a row can have fewer fields than the header. To pad the rows, a function must look ahead, and memory would grow.
 - A row that is missing in the file is not written. With `BlankRows` it is an empty line.
@@ -2268,7 +2268,11 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | A limit of 0 in a struct field | `MaxOutputBytes`, `MaxCells` and `MaxHTMLCells` use the default for 0. | An option that is not set uses the default. |
 | Reader limits of the text formats | The units are bytes. | The units are characters. |
 | Keys of objects | Without `Columns`, the keys of the first object are in alphabetical order. | The keys keep their order. |
-| CSV output | A number, a date or a boolean gets quotes when its text contains the delimiter. | No quotes. |
+| Keys of an object or a map inside a value | The JSON text has the keys of a map in alphabetical order. | The keys keep their order. |
+| A date or a number that is not finite, inside a nested value | A date has the RFC 3339 form of Go. `NaN` and infinity cause an error. | A date has the form of `toISOString()`. `NaN` and infinity become `null`. |
+| An empty `Delimiter` or `EOL` | The default. | A `BAD_OPTION` error. |
+| A style without a setting, in a row with `Sparse` | `Style{}` is no style, so an empty cell is not in the file. | `style: {}` writes an empty cell with a style. |
+| A lone UTF-16 surrogate from the `_xD800_` form in a text | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in an `.xls` string | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in UTF-16 CSV input | U+FFFD. | JavaScript keeps it, and the XML writer removes it. |
 | Row queue | None. The reader gives each row to your loop at once. | A queue with a pause at 1,048,576 cell slots. |
@@ -2293,7 +2297,6 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Conditional formats | Constructors such as `CellValueFormat`. A color scale takes 2 or 3 points in order. | Objects with `type`. A color scale takes `min`, `mid` and `max`. |
 | A tag in the HTML of the writer | `WriteHTML` limits a tag to 1,048,576 bytes. `WriteChunk`, `WriteHeader` and `Convert` have no limit for a tag. | No limit (the input is one string). |
 | Collect a sheet | `Collect(seq, maxRows)` on the iterator. 0 gives the default of 100,000. | `.toArray({ maxRows })` on the result of `readRows` and `readObjects`. |
-| A year below 100 in the ISO text that the reader types | The year stays as it is. `0050-06-01T00:00:00Z` is in the year 50. | JavaScript `Date.UTC` maps the years 0 to 99 to 1900 to 1999. |
 
 ### Errors
 

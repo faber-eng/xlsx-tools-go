@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"math"
 	"reflect"
 	"runtime"
 	"strconv"
@@ -645,5 +646,22 @@ func TestWriteValuesTooWideRowFailsWithBoundedMemory(t *testing.T) {
 	}
 	if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
 		t.Fatalf("WriteValues allocated %d bytes for a row past the column limit", grown)
+	}
+}
+
+func TestANestedValueWithoutAJSONFormIsAnErrorAndNoText(t *testing.T) {
+	for name, value := range map[string]any{
+		"NaN":      map[string]any{"a": math.NaN()},
+		"infinity": []any{1, math.Inf(1)},
+		"channel":  map[string]any{"a": make(chan int)},
+	} {
+		writer, err := NewWriter(io.Discard, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.WriteObjects([]map[string]any{{"nested": value}}); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		writer.Abort(nil)
 	}
 }

@@ -242,10 +242,12 @@ func (l *tableLayout) sparseSlotCell(index int) gridCell {
 }
 
 func (l *tableLayout) skipRows(count int) error {
+	bodyRowWritten := l.bodyRowWritten
 	for count > 0 && len(l.openRowspans) > 0 {
 		if err := l.addRow(Row{}); err != nil {
 			return err
 		}
+		l.bodyRowWritten = bodyRowWritten
 		count--
 	}
 	if count == 0 {
