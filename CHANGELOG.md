@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.2 (2026-12-30)
+
+### Fixed
+
+- The reader of `.xls` files needs less processor time for a long sheet without row blocks. Before, it could move up to 1,024 rows in memory for each new row. A file from Excel has row blocks, so it is not affected. The rows and the errors stay the same.
+
 ## 0.28.1 (2026-12-29)
 
 ### Fixed

@@ -23,6 +23,7 @@ type xlsSheetRows struct {
 	started       bool
 	depth         int
 	present       [xlsMaxRows >> 3]byte
+	windowStart   int
 	windowRows    []int
 	windowValues  [][]Value
 	windowChars   []int
@@ -376,10 +377,11 @@ func (h *xlsSheetRows) orderError(row int) error {
 }
 
 func (h *xlsSheetRows) locate(row int) (int, bool) {
-	if count := len(h.windowRows); count > 0 && h.windowRows[count-1] == row {
+	if count := len(h.windowRows); count > h.windowStart && h.windowRows[count-1] == row {
 		return count - 1, true
 	}
-	return slices.BinarySearch(h.windowRows, row)
+	index, found := slices.BinarySearch(h.windowRows[h.windowStart:], row)
+	return h.windowStart + index, found
 }
 
 func (h *xlsSheetRows) put(row, column int, value Value) error {
@@ -394,7 +396,7 @@ func (h *xlsSheetRows) put(row, column int, value Value) error {
 	}
 	index, found := h.locate(row)
 	if !found {
-		if len(h.windowRows) >= xlsMaxPendingRows {
+		if len(h.windowRows)-h.windowStart >= xlsMaxPendingRows {
 			if err := h.flushLowest(); err != nil {
 				return err
 			}
@@ -435,7 +437,7 @@ func (h *xlsSheetRows) put(row, column int, value Value) error {
 	}
 	h.windowChars[index] += delta
 	h.windowTotal += delta
-	for h.windowTotal > maxRowTextBytes && len(h.windowRows) > 1 {
+	for h.windowTotal > maxRowTextBytes && len(h.windowRows)-h.windowStart > 1 {
 		if err := h.flushLowest(); err != nil {
 			return err
 		}
@@ -444,18 +446,29 @@ func (h *xlsSheetRows) put(row, column int, value Value) error {
 }
 
 func (h *xlsSheetRows) flushLowest() error {
-	row := h.windowRows[0]
-	values := h.windowValues[0]
-	h.windowTotal -= h.windowChars[0]
-	h.windowRows = slices.Delete(h.windowRows, 0, 1)
-	h.windowValues = slices.Delete(h.windowValues, 0, 1)
-	h.windowChars = slices.Delete(h.windowChars, 0, 1)
+	first := h.windowStart
+	row := h.windowRows[first]
+	values := h.windowValues[first]
+	h.windowTotal -= h.windowChars[first]
+	h.windowValues[first] = nil
+	h.windowStart++
+	if h.windowStart == xlsMaxPendingRows {
+		h.dropFlushed()
+	}
 	return h.emitRow(row, values)
 }
 
+func (h *xlsSheetRows) dropFlushed() {
+	h.windowRows = slices.Delete(h.windowRows, 0, h.windowStart)
+	h.windowValues = slices.Delete(h.windowValues, 0, h.windowStart)
+	h.windowChars = slices.Delete(h.windowChars, 0, h.windowStart)
+	h.windowStart = 0
+}
+
 func (h *xlsSheetRows) flushAll() error {
-	rows, values := h.windowRows, h.windowValues
-	h.windowRows, h.windowValues, h.windowChars, h.windowTotal = rows[:0], values[:0], h.windowChars[:0], 0
+	rows, values := h.windowRows[h.windowStart:], h.windowValues[h.windowStart:]
+	h.windowRows, h.windowValues, h.windowChars = h.windowRows[:0], h.windowValues[:0], h.windowChars[:0]
+	h.windowStart, h.windowTotal = 0, 0
 	defer clear(values)
 	for index := range rows {
 		if err := h.emitRow(rows[index], values[index]); err != nil {
