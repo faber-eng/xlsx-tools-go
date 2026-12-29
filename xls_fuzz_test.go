@@ -28,7 +28,18 @@ func fuzzBuilderSeeds() [][]byte {
 		}
 		return records
 	}
+	movingWindow := func(count int) [][]byte {
+		var records [][]byte
+		for row := 0; row < count; row++ {
+			records = append(records, xNumber(row, 0, float64(row), 0))
+			if row%100 == 99 {
+				records = append(records, xLabel(row-min(row, 1000), 1, "late", 0))
+			}
+		}
+		return records
+	}
 	return [][]byte{
+		buildXls(xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: movingWindow(2500)}}}, cfbOptions{}),
 		buildXls(xlsSpec{sheets: []xlsSheetSpec{{name: "Data", records: numberRows(40)}}, sst: sstRecords(strs, sstOptions{maxRecordBytes: 24, splitInHeader: 2})}, cfbOptions{}),
 		buildXls(xlsSpec{xfFormats: []int{0, 14}, sheets: []xlsSheetSpec{{name: "Data", records: [][]byte{
 			xMulRK(0, 0, []rkCell{{mustRK(1), 0}, {mustRK(2.5), 1}, {mustRK(-7), 0}}),

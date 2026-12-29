@@ -7,3 +7,4 @@
 - A property is only useful when a fault in the code makes it fail. Before you add one, put a fault in the code and run it.
 - The text readers keep a stream in a file and read that file in blocks of 65,536 bytes (`textBlockBytes`). Small blocks of the input stream do not cut a tag in the parser. A filler in the table moves the end of a read block into the rows.
 - After an error, the number of rows that came before it can be different for another block size. The code of the error is always the same.
+- A test that needs two different results of random runs goes on until it has both, with a time limit. A fixed time is not enough on a slow computer.
