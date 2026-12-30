@@ -503,6 +503,12 @@ Classes: `text-left`, `text-center`, `text-right`, `bold`, `font-bold`, `font-no
 
 The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and no fill. Excel shows its gridlines. Set `BackgroundColor` or the CSS `background-color` to fill a cell. The values `none` and `transparent` also give no fill.
 
+A `Style` refuses a value that Excel does not know:
+
+- `TextAlign` takes `left`, `center`, `right`, `justify`, `fill`, `general`, `centerContinuous` and `distributed`.
+- `BorderStyle` takes `none`, `thin`, `medium`, `thick`, `hair`, `dotted`, `dashed`, `double`, `dashDot`, `dashDotDot`, `mediumDashed`, `mediumDashDot`, `mediumDashDotDot` and `slantDashDot`.
+- `FontSize` takes a number from 1 to 409. 0 is the default size.
+
 `Style.Underline` is `UnderlineOn` or `UnderlineOff`. In CSS, `text-decoration: underline` and `text-decoration: none` set it.
 
 ### Rich text
