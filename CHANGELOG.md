@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.28.3 (DATE)
+
+### Fixed
+
+- `SkipRows` skips all its rows after a cell with a rowspan. Before, it stopped at the last row of the rowspan, so the next row could be too high in the sheet. Check your files if you use `SkipRows` below a cell with a rowspan.
+- A header row after `SkipRows` inside a rowspan keeps the column types and formats of the header.
+- **A damaged sheet no longer loses a row without an error.** When the start or the end tag of a row is missing or has a wrong name, the reader now gives `CodeBadXML`. Before, it could drop the row or give it a wrong number. This applies to `.xlsx` and SpreadsheetML files.
+- An `.xlsx` row or cell with an extension list (`extLst`) keeps its values, also when the list has elements with the names of rows or cells.
+- A number in a cell can have each white space of JavaScript around it, as in the npm package. An example is a no-break space. Before, the reader gave `CodeBadValue`.
+- A zip directory that ends too early gives `CodeBadZip`, also when the name of its last entry is too long. Before, it gave `CodeLimit`.
+
+### Changed
+
+- The conformance tests now use the npm package 0.39.1.
+
 ## 0.28.2 (2026-12-30)
 
 ### Fixed
