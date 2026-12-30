@@ -10,6 +10,7 @@
 - An `.xlsx` row or cell with an extension list (`extLst`) keeps its values, also when the list has elements with the names of rows or cells.
 - A number in a cell can have each white space of JavaScript around it, as in the npm package. An example is a no-break space. Before, the reader gave `CodeBadValue`.
 - A zip directory that ends too early gives `CodeBadZip`, also when the name of its last entry is too long. Before, it gave `CodeLimit`.
+- The README table of differences from the npm package had two wrong rows. The npm package also puts quotes around a number that contains the CSV delimiter, and it also keeps a year below 100. The table has five new rows.
 
 ### Changed
 
