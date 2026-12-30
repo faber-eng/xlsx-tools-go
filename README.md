@@ -2133,6 +2133,8 @@ The writer and the reader use one `Value` type. Use `Kind()`, `AsText`, `AsNumbe
 | `Formula(text)` with `WithResult`, `WithArray` | `ValueFormula` | `AsFormula` | A live formula. See [Read formulas](#read-formulas). |
 | `Link(url)` with `WithText`, `Image(source)` | | | A link or a picture, in `WriteObjects`. |
 
+Do not compare an `Int` past 2^53 with `==`. It is not equal to a `Text` with the same digits. Compare the results of `AsText`.
+
 What the reader gives for each cell:
 
 | In the file | You get |
