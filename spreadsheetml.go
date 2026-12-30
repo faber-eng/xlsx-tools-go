@@ -288,6 +288,7 @@ func isIgnoredSMLElement(name []byte) bool {
 }
 
 type smlRowsHandler struct {
+	scanner      *xmlScanner
 	conversion   smlConversion
 	yield        func(ReadRow, error) bool
 	wanting      bool
@@ -333,6 +334,8 @@ func (h *smlRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 	switch string(name) {
 	case "Row":
 		return h.openRow(attributes)
+	case "Table":
+		h.scanner.markElement()
 	case "Cell":
 		return h.openCell(attributes)
 	case "Data":
@@ -387,6 +390,9 @@ func (h *smlRowsHandler) close(name []byte) error {
 	case "Row":
 		return h.closeRow()
 	case "Table":
+		if err := h.scanner.endMarkedElement(); err != nil {
+			return err
+		}
 		return errSheetEnded
 	}
 	return nil
@@ -765,9 +771,10 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 	if typing.dates {
 		conversion.timeStyles = b.index.timeStyles
 	}
-	handler := &smlRowsHandler{conversion: conversion, yield: yield}
+	handler := &smlRowsHandler{conversion: conversion, yield: yield, columnAfter: 1}
 	start, end := b.index.starts[sheet], b.index.ends[sheet]
 	scanner := newOffsetXMLScanner(handler, spreadsheetMLPart, start, decodeRawText(b.file.view))
+	handler.scanner = scanner
 	scanner.hintSize(end - start)
 	reader := &nulCheckReader{inner: newRangeReader(b.file.source, start, end, b.budget, b.closed)}
 	err := scanner.scan(reader)

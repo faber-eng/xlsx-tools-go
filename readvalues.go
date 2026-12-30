@@ -193,6 +193,9 @@ func trimNumberSpace(text []byte) []byte {
 	for len(text) > 0 && isJSNumberSpace(text[len(text)-1]) {
 		text = text[:len(text)-1]
 	}
+	if len(text) > 0 && (text[0] >= utf8.RuneSelf || text[len(text)-1] >= utf8.RuneSelf) {
+		return bytes.TrimFunc(text, isJSSpace)
+	}
 	return text
 }
 

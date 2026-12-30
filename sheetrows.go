@@ -46,6 +46,7 @@ type rowConversion struct {
 
 type sheetRowsHandler struct {
 	rowConversion
+	scanner       *xmlScanner
 	finished      bool
 	wantText      bool
 	lastRow       int
@@ -133,6 +134,8 @@ func (h *sheetRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 		h.wantText = true
 	case "row":
 		return h.openRow(attributes)
+	case "sheetData":
+		h.scanner.markElement()
 	case "is":
 		h.inInline = true
 		h.inlineText = h.inlineText[:0]
@@ -210,6 +213,9 @@ func (h *sheetRowsHandler) close(name []byte) error {
 	case "row":
 		return h.closeRow()
 	case "sheetData":
+		if err := h.scanner.endMarkedElement(); err != nil {
+			return err
+		}
 		h.finished = true
 		return errSheetEnded
 	}

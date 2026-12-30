@@ -81,6 +81,8 @@ type xmlScanner struct {
 	minFill       int
 	chars         xmlCharChecker
 	documentStart int64
+	markedDepth   int
+	markedFinish  int64
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -98,6 +100,22 @@ func (s *xmlScanner) hintSize(size int64) {
 func (s *xmlScanner) skipToClose(name string) {
 	s.skipName = []byte(name)
 	s.skipDepth = s.depth - 1
+}
+
+func (s *xmlScanner) markElement() {
+	s.markedDepth = s.depth
+	s.markedFinish = s.finish
+}
+
+func (s *xmlScanner) endMarkedElement() error {
+	outside := s.markedDepth - 1
+	if s.finish == s.markedFinish {
+		outside = s.markedDepth
+	}
+	if s.depth != outside {
+		return s.fail("an end tag does not close its element")
+	}
+	return nil
 }
 
 func (s *xmlScanner) tooDeep() error {
