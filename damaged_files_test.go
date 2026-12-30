@@ -61,15 +61,22 @@ func checkDamagedCases(t *testing.T, cases []damagedCase, build func(xml string)
 
 func TestSheetDataMustCloseAtTheDepthOfItsStart(t *testing.T) {
 	row := `<row r="1"><c r="A1"><v>1</v></c></row>`
+	second := `<row r="2"><c r="A2"><v>2</v></c></row>`
+	third := `<row r="3"><c r="A3"><v>3</v></c></row>`
 	cases := []damagedCase{
 		{"valid", `<sheetData>` + row + `</sheetData>`, "1[1]", ""},
 		{"self-closing", `<sheetData/>`, "", ""},
 		{"inside another element", `<w><sheetData>` + row + `</sheetData></w>`, "1[1]", ""},
 		{"nested", `<sheetData><sheetData>` + row + `</sheetData></sheetData>`, "1[1]", ""},
+		{"self-closing row", `<sheetData><row r="1"/>` + second + `</sheetData>`, "1[]2[2]", ""},
+		{"row start with a wrong name", `<sheetData>` + row + strings.Replace(second, "<row", "<rox", 1) + `</sheetData>`, "1[1]", CodeBadXML},
+		{"row end with a wrong name", `<sheetData>` + row + strings.Replace(second, "</row>", "</rox>", 1) + third + `</sheetData>`, "1[1]", CodeBadXML},
+		{"last row end with a wrong name", `<sheetData>` + row + strings.Replace(second, "</row>", "</rox>", 1) + `</sheetData>`, "1[1]", CodeBadXML},
+		{"fault far after the data", `<sheetData>` + row + `</sheetData>` + strings.Repeat(`<f a="1"/>`, 30000) + `</x>`, "1[1]", ""},
 		{"wrong end tag after the data", `<sheetData>` + row + `</sheetData></x>`, "1[1]", ""},
-		{"row end without a start", `<sheetData></row></sheetData>`, "0[]", CodeBadXML},
-		{"row end before the data", `</row></sheetData>`, "0[]", CodeBadXML},
-		{"no start of the data", `<cols><c r="A1"><v>1</v></c></row></sheetData>`, "0[1]", CodeBadXML},
+		{"row end without a start", `<sheetData></row></sheetData>`, "", CodeBadXML},
+		{"row end before the data", `</row></sheetData>`, "", CodeBadXML},
+		{"no start of the data", `<cols><c r="A1"><v>1</v></c></row></sheetData>`, "", CodeBadXML},
 		{"wrong start of the data", `<sheetDat>` + row + `</sheetData>`, "1[1]", CodeBadXML},
 		{"row that does not close", `<sheetData>` + row + `<row r="2"><c r="A2"><v>2</v></c></sheetData>`, "1[1]", CodeBadXML},
 		{"element that does not close", `<sheetData><x>` + row + `</sheetData>`, "1[1]", CodeBadXML},
@@ -95,8 +102,11 @@ func TestSpreadsheetMLTableMustCloseAtTheDepthOfItsStart(t *testing.T) {
 		{"self-closing", `<Table/>`, "", ""},
 		{"cell end without a start", `<Table><Row>` + data + `</Cell></Row></Table>`, "1[]", CodeBadXML},
 		{"row that does not close", `<Table>` + row + `<Row><Cell>` + data + `</Cell></Table>`, "1[5]", CodeBadXML},
+		{"row start with a wrong name", `<Table>` + row + strings.Replace(row, "<Row", "<Rox", 1) + `</Table>`, "1[5]", CodeBadXML},
+		{"row end with a wrong name", `<Table>` + row + strings.Replace(row, "</Row", "</Rox", 1) + row + `</Table>`, "1[5]", CodeBadXML},
+		{"last row end with a wrong name", `<Table>` + row + strings.Replace(row, "</Row", "</Rox", 1) + `</Table>`, "1[5]", CodeBadXML},
 		{"wrong start of the table", `<Tabl>` + row + `</Table>`, "1[5]", CodeBadXML},
-		{"cells before the first row", `<Table><Rowx><Cell>` + data + `</Cell><Cell><Data ss:Type="Number">6</Data></Cell></Row></Table>`, "0[5 6]", ""},
+		{"cells before the first row", `<Table><Rowx><Cell>` + data + `</Cell><Cell><Data ss:Type="Number">6</Data></Cell></Row></Table>`, "", CodeBadXML},
 	}, func(xml string) []byte {
 		return []byte(`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Sheet1">` + xml + `</Worksheet></Workbook>`)
 	})

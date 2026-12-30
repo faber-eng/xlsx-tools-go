@@ -48,6 +48,7 @@ type sheetRowsHandler struct {
 	rowConversion
 	scanner       *xmlScanner
 	finished      bool
+	rowOpen       bool
 	wantText      bool
 	lastRow       int
 	rowNumber     int
@@ -216,6 +217,9 @@ func (h *sheetRowsHandler) close(name []byte) error {
 		if err := h.scanner.endMarkedElement(); err != nil {
 			return err
 		}
+		if h.rowOpen {
+			return h.scanner.fail("the rows end inside a row")
+		}
 		h.finished = true
 		return errSheetEnded
 	}
@@ -227,6 +231,10 @@ func (h *sheetRowsHandler) updateWantText() {
 }
 
 func (h *sheetRowsHandler) openRow(attributes *xmlAttributes) error {
+	if h.rowOpen {
+		return h.scanner.fail("a row starts inside a row")
+	}
+	h.rowOpen = true
 	declaredText, found := attributes.get("r")
 	declared := parseRowNumber(declaredText, found)
 	number := h.lastRow + 1
@@ -247,6 +255,10 @@ func (h *sheetRowsHandler) openRow(attributes *xmlAttributes) error {
 }
 
 func (h *sheetRowsHandler) closeRow() error {
+	if !h.rowOpen {
+		return h.scanner.fail("a row has no start tag")
+	}
+	h.rowOpen = false
 	values := h.values
 	length := len(values)
 	for length > 0 && values[length-1].kind == ValueEmpty {

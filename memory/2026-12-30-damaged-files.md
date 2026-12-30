@@ -4,9 +4,9 @@ The normal readers do not check the names of end tags. They check the depth one 
 
 - `markElement` keeps the depth at the start tag. `endMarkedElement` compares it at the end tag. A difference is `CodeBadXML`.
 - Without this check, a missing or an extra tag could drop a row, and the reader gave no error.
-- One comparison for each sheet costs no time that we can measure. A name check for each tag would.
+- One flag keeps if a row is open. A row start inside a row, a row end without a start and the end of the rows inside a row are errors. A tag with a wrong name keeps the depth correct, so the depth alone does not find it.
+- Known limit: a wrong name of a cell or value tag (`<c>`, `</c>`, `<v>`) loses that value, and the reader gives no error. A check for each cell costs time in each file, so there is none.
+- The scan stops at the end of the rows. The reader reads the rest only for the CRC-32. A fault after the rows gives no error, because all rows are correct.
 - Fixtures with a prefix, a self-closing element and nested elements are in `damaged_files_test.go`.
-- The reader still stops the XML scan at the end of the rows and reads the rest only for the CRC-32. A fault after the rows gives no error, because all rows are correct.
-- A SpreadsheetML cell before the first `Row` starts at column A. Before, its value was lost.
 - A number can have each white space of JavaScript around it, also U+FEFF and U+00A0, as in the npm package.
 - A zip directory that ends inside a record gives `CodeBadZip`, also when the name of that record is too long.
