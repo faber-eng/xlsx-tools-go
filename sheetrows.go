@@ -137,6 +137,8 @@ func (h *sheetRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 		return h.openRow(attributes)
 	case "sheetData":
 		h.scanner.markElement()
+	case "extLst":
+		h.scanner.skipElement("extLst")
 	case "is":
 		h.inInline = true
 		h.inlineText = h.inlineText[:0]

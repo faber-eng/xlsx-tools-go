@@ -68,6 +68,12 @@ func TestSheetDataMustCloseAtTheDepthOfItsStart(t *testing.T) {
 		{"self-closing", `<sheetData/>`, "", ""},
 		{"inside another element", `<w><sheetData>` + row + `</sheetData></w>`, "1[1]", ""},
 		{"nested", `<sheetData><sheetData>` + row + `</sheetData></sheetData>`, "1[1]", ""},
+		{"extLst in a row", `<sheetData><row r="1"><c r="A1"><v>1</v></c><extLst><ext><q:row>7</q:row></ext></extLst></row>` + second + `</sheetData>`, "1[1]2[2]", ""},
+		{"extLst in a cell", `<sheetData><row r="1"><c r="A1"><v>1</v><extLst><ext><q:v>7</q:v><q:c/></ext></extLst></c></row>` + second + `</sheetData>`, "1[1]2[2]", ""},
+		{"self-closing extLst", `<sheetData><row r="1"><c r="A1"><v>1</v><extLst/></c><extLst /></row>` + second + `</sheetData>`, "1[1]2[2]", ""},
+		{"extLst inside extLst", `<sheetData><row r="1"><c r="A1"><v>1</v></c><extLst><ext><q:extLst a="/>"><q:row/></q:extLst><q:extLst/><q:row>7</q:row></ext></extLst></row>` + second + `</sheetData>`, "1[1]2[2]", ""},
+		{"long extLst with nested ones", `<sheetData><row r="1"><c r="A1"><v>1</v></c><extLst><ext>` + strings.Repeat(`<q:extLst a="1"><q:row>7</q:row></q:extLst>`, 30000) + `</ext></extLst></row>` + second + `</sheetData>`, "1[1]2[2]", ""},
+		{"extLst that does not close", `<sheetData><row r="1"><c r="A1"><v>1</v></c><extLst><ext></row>` + second + `</sheetData>`, "", CodeBadXML},
 		{"self-closing row", `<sheetData><row r="1"/>` + second + `</sheetData>`, "1[]2[2]", ""},
 		{"row start with a wrong name", `<sheetData>` + row + strings.Replace(second, "<row", "<rox", 1) + `</sheetData>`, "1[1]", CodeBadXML},
 		{"row end with a wrong name", `<sheetData>` + row + strings.Replace(second, "</row>", "</rox>", 1) + third + `</sheetData>`, "1[1]", CodeBadXML},
@@ -88,7 +94,7 @@ func TestSheetDataMustCloseAtTheDepthOfItsStart(t *testing.T) {
 	prefixed := `<p:worksheet xmlns:p="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
 	t.Run("with a prefix", func(t *testing.T) {
 		checkDamagedCases(t, cases, func(xml string) []byte {
-			marked := strings.ReplaceAll(strings.ReplaceAll(xml, "<", "<p:"), "<p:/", "</p:")
+			marked := strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(xml, "<", "<p:"), "<p:/", "</p:"), "p:q:", "q:")
 			return buildTestXLSX(t, prefixed+marked+`</p:worksheet>`, buildOptions{})
 		})
 	})
