@@ -51,6 +51,7 @@ Decisions for this library, newest first. Read the entry before you change that 
 - [Property tests](memory/2026-12-28-property-tests.md): random inputs from a byte slice with a fixed seed. Put a fault in the code to prove that a property can fail.
 - [Row window of the .xls reader](memory/2026-12-30-xls-row-window.md): an index and one delete for 1,024 rows. No `slices.Delete` for each row on a long slice.
 - [The end of a writer](memory/2026-12-28-writer-lifecycle.md): `Abort` waits for the second goroutine, except when it runs inside it. The `Logger` runs after the cleanup.
+- [The insert row mark of a template table](memory/2026-12-30-template-table-mark.md): a fill keeps it. Known limit until after 1.0.0.
 - [Values of options in the XML](memory/2026-12-30-option-values.md): one check for each new style. One test sends a text with markup to each option.
 - [Damaged files in the readers](memory/2026-12-30-damaged-files.md): the depth and one row flag find a missing or extra tag. There is no check for each cell.
 
