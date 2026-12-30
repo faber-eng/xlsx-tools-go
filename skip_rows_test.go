@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func skippedRowNumbers(t *testing.T, options Options, rows ...Row) (string, error) {
+func skippedRowNumbers(t testing.TB, options Options, rows ...Row) (string, error) {
 	t.Helper()
 	var output bytes.Buffer
 	writer, err := NewWriter(&output, options)
@@ -134,5 +134,23 @@ func TestAHeaderRowAfterAnEmptyRowOfTheUserStartsNewColumnFormats(t *testing.T) 
 		Row{Cells: []Cell{{Value: Text("2026-01-02")}, {Value: Text("x")}}})
 	if kind != ValueText {
 		t.Errorf("kind %v", kind)
+	}
+}
+
+func eachRowComesAfterTheSkippedRows(t testing.TB, c *choices) {
+	want := ""
+	number := 0
+	rows := make([]Row, 1+c.below(12))
+	for index := range rows {
+		rows[index].SkipRows = c.below(8)
+		number += rows[index].SkipRows + 1
+		for range 1 + c.below(4) {
+			text := fmt.Sprintf(":%d", index)
+			rows[index].Cells = append(rows[index].Cells, Cell{Value: Text(text), Rowspan: 1 + c.below(5), Colspan: 1 + c.below(2)})
+			want += fmt.Sprintf("%d%s ", number, text)
+		}
+	}
+	if found, err := skippedRowNumbers(t, Options{}, rows...); err != nil || found != want {
+		t.Errorf("got %q, want %q, error %v", found, want, err)
 	}
 }
