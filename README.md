@@ -481,6 +481,8 @@ if err := writer.WriteHeader(header); err != nil {
 - **Text that does not match the type stays text.** The export does not fail.
 - **Use `data-value` for formatted text.** For `$1,299.50`, write `<td data-value="1299.5">$1,299.50</td>`.
 - **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too. This is also the rule for `Date`: the cell gets the text `1899-06-01`, or `1899-06-01 10:30:00` with a time, in `Options.Location`. The zero `time.Time` is an empty cell, because programs use it for "no value".
+- **The writer removes characters that XML cannot hold.** These are control characters other than tab, line feed and carriage return, U+FFFE, U+FFFF, and bytes that are not valid UTF-8. The rest of the text stays, and there is no error.
+- **An empty text is an empty cell.** The reader gives `ValueEmpty` for it.
 - **`NaN` and infinity become the text `NaN` and `Infinity`.** Excel has no number for them. As the result of a formula, the writer leaves them out, but not in a cell of the type `text`.
 - **A time zone gives the UTC clock time.** Excel has no time zones. A text with `Z` or an offset (`+05:30`, `-0800`) becomes the UTC date and time. For example, `2026-12-05T14:30:00+02:00` becomes 12:30 on 5 December. The time zone of the computer and `Options.Location` have no effect on it. The zone is valid only after a time. The hours of the offset are 0 to 23, and the minutes are 0 to 59. The date and time after the shift must be in the range of Excel. A text that breaks one of these rules stays text. `2026-12-05+05:00` and `2024-01-15-1234` have no time, so they stay text.
 - **A date without a format** gets `yyyy-mm-dd`. A date and time without a format gets `yyyy-mm-dd hh:mm:ss`.
@@ -628,6 +630,7 @@ A link makes a `HYPERLINK` formula in the cell. The cell is blue and underlined,
 ```
 
 - The schemes `http`, `https`, `mailto`, `ftp` and `file` make a link. A link that starts with `#` goes to a cell. A link without a scheme, for example `page.html`, also makes a link. Other schemes, for example `javascript:`, make no link.
+- A link with an empty text shows the address.
 - A link has 255 characters at most. This is the Excel limit of `HYPERLINK`.
 - A cell cannot have a formula and a link. This causes an error.
 
@@ -1764,6 +1767,7 @@ fmt.Println(summary.Rows, summary.Bytes)
 - `Abort` is safe from any goroutine. Call the other methods one at a time. See [Stop a writer and use one call at a time](#stop-a-writer-and-use-one-call-at-a-time).
 - A formula value or a rich text value causes a `*ConvertError` with `ConvertBadValue`. For a formula, write the field `Result`. For rich text, write the plain text.
 - The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
+- The zero `time.Time` is the text `0001-01-01` here. In an `.xlsx` file it is an empty cell.
 - A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
 - **Formula escape.** By default, a text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` at the start (CSV injection guard). Numbers, booleans and dates do not change, so `-5` stays `-5`. Set `NoEscapeFormulas` to write the text as it is.
 - A row of more than 16,384 values causes a `*ConvertError` with `ConvertTooManyFields`, and `Record` is the row number. The writer checks the length before it reads any value.
@@ -2379,7 +2383,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | **Writer** | | | |
 | Rows in each sheet, with the header | 1,048,576 | `MaxRows` (lower only) | `*SheetRowLimitError` |
 | Columns in a row | 16,384 | fixed | A `colspan` stops at column XFD. A cell that starts after it causes an error. |
-| Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. |
+| Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. The cut never splits a character. |
 | Different cell styles in a file, with the unlocked styles of protected sheets | 65,490 | fixed | `*WorkbookLimitError` with the code `LIMIT` |
 | Password of a sheet (`SheetProtection.Password`) | 1 to 255 UTF-16 units | fixed | Error |
 | Conditional formats on a sheet | 1,000 | fixed | Error |
