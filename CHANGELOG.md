@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **A date that Excel cannot store no longer becomes an empty cell.** A `Date` before 1900-03-01 or after 9999-12-31 is now text such as `1899-06-01`, as the README says. Before, the cell was empty and there was no error. If your data has such dates, for example dates of birth, check the files that you made. The zero `time.Time` stays an empty cell.
 - **A wrong value in a style no longer damages the file.** `TextAlign`, `BorderStyle` and `FontSize` now give an error for a value that Excel does not know. Before, the writer put the value into the file without a check. If your program takes these values from users, update now.
 - `SkipRows` skips all its rows after a cell with a rowspan. Before, it stopped at the last row of the rowspan, so the next row could be too high in the sheet. Check your files if you use `SkipRows` below a cell with a rowspan.
 - A header row after `SkipRows` inside a rowspan keeps the column types and formats of the header.
@@ -11,7 +12,7 @@
 - An `.xlsx` row or cell with an extension list (`extLst`) keeps its values, also when the list has elements with the names of rows or cells.
 - A number in a cell can have each white space of JavaScript around it, as in the npm package. An example is a no-break space. Before, the reader gave `CodeBadValue`.
 - A zip directory that ends too early gives `CodeBadZip`, also when the name of its last entry is too long. Before, it gave `CodeLimit`.
-- The README table of differences from the npm package had two wrong rows. The npm package also puts quotes around a number that contains the CSV delimiter, and it also keeps a year below 100. The table has five new rows.
+- The README table of differences from the npm package had two wrong rows. The npm package also puts quotes around a number that contains the CSV delimiter, and it also keeps a year below 100. The table has six new rows.
 
 ### Changed
 

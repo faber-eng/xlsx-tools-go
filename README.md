@@ -480,7 +480,8 @@ if err := writer.WriteHeader(header); err != nil {
 
 - **Text that does not match the type stays text.** The export does not fail.
 - **Use `data-value` for formatted text.** For `$1,299.50`, write `<td data-value="1299.5">$1,299.50</td>`.
-- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too.
+- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too. This is also the rule for `Date`: the cell gets the text `1899-06-01`, or `1899-06-01 10:30:00` with a time, in `Options.Location`. The zero `time.Time` is an empty cell, because programs use it for "no value".
+- **`NaN` and infinity become the text `NaN` and `Infinity`.** Excel has no number for them. As the result of a formula, the writer leaves them out, but not in a cell of the type `text`.
 - **A time zone gives the UTC clock time.** Excel has no time zones. A text with `Z` or an offset (`+05:30`, `-0800`) becomes the UTC date and time. For example, `2026-12-05T14:30:00+02:00` becomes 12:30 on 5 December. The time zone of the computer and `Options.Location` have no effect on it. The zone is valid only after a time. The hours of the offset are 0 to 23, and the minutes are 0 to 59. The date and time after the shift must be in the range of Excel. A text that breaks one of these rules stays text. `2026-12-05+05:00` and `2024-01-15-1234` have no time, so they stay text.
 - **A date without a format** gets `yyyy-mm-dd`. A date and time without a format gets `yyyy-mm-dd hh:mm:ss`.
 
@@ -2278,6 +2279,7 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | A date or a number that is not finite, inside a nested value | A date has the RFC 3339 form of Go. `NaN` and infinity cause an error. | A date has the form of `toISOString()`. `NaN` and infinity become `null`. |
 | An empty `Delimiter` or `EOL` | The default. | A `BAD_OPTION` error. |
 | A style without a setting, in a row with `Sparse` | `Style{}` is no style, so an empty cell is not in the file. | `style: {}` writes an empty cell with a style. |
+| The date 0001-01-01 00:00 UTC in an `.xlsx` cell | It is the zero `time.Time`, so the cell is empty. | The text of the date. |
 | A lone UTF-16 surrogate from the `_xD800_` form in a text | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in an `.xls` string | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in UTF-16 CSV input | U+FFFD. | JavaScript keeps it, and the XML writer removes it. |
