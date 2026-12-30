@@ -260,9 +260,25 @@ func optionTextObjectsOfASheet() []optionCase {
 	}
 }
 
+func optionTextConvert(source []byte) func() ([]byte, error) {
+	return func() ([]byte, error) {
+		var output bytes.Buffer
+		_, err := XlsToXlsx(bytes.NewReader(source), &output, XlsToXlsxOptions{NoHeader: true})
+		return output.Bytes(), err
+	}
+}
+
+func optionTextHTML(writer *Writer) error {
+	text := escapeXML(optionTextText)
+	return writer.WriteChunk(`<tr class="` + text + `"><td class="` + text + `" style="text-align:` + text + `;border-style:` + text + `">1</td></tr>`)
+}
+
 func TestNoTextOfAnOptionAddsAnElementToAPart(t *testing.T) {
 	cases := append(append(optionTextStyles(), optionTextCells()...), optionTextObjectsOfASheet()...)
 	cases = append(cases,
+		optionCase{"HTML class and style", true, optionTextFile(Options{}, optionTextHTML)},
+		optionCase{".xls cell", true, optionTextConvert(simpleXls([][]byte{xLabel(0, 0, optionTextText, 0)}, xlsSpec{}))},
+		optionCase{".ods cell", true, optionTextConvert(buildTestODS(t, odsTestTable("S", odsRow(odsWord(escapeXML(optionTextText))), ""), odsFile{}))},
 		optionCase{"template value", true, optionTextFill(t, optionTextText, map[string]any{"title": "x"})},
 		optionCase{"template single value", true, optionTextFill(t, 1, map[string]any{"title": optionTextText})},
 		optionCase{"template formula", true, optionTextFill(t, Formula(optionTextText), map[string]any{"title": "x"})},
