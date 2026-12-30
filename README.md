@@ -2122,7 +2122,9 @@ The writer and the reader use one `Value` type. Use `Kind()`, `AsText`, `AsNumbe
 | Make a value | Kind | Read with | Excel cell |
 |---|---|---|---|
 | `Text(string)` | `ValueText` | `AsText` | Text. |
-| `Number(float64)`, `Int(int64)` | `ValueNumber` | `AsNumber` | A number. |
+| `Number(float64)` | `ValueNumber` | `AsNumber` | A number. |
+| `Int(int64)` up to 2^53 (9,007,199,254,740,992) | `ValueNumber` | `AsNumber` | A number. |
+| `Int(int64)` past 2^53, or below -2^53 | `ValueText` | `AsText` | Text with all the digits, because an Excel number cannot hold them. Use `Number(float64(id))` for the nearest number. |
 | `Bool(bool)` | `ValueBoolean` | `AsBool` | TRUE or FALSE. |
 | `Date(time.Time)` | `ValueDate` | `AsTime` | A date. Excel shows it with the number format of the cell or the column. |
 | `Empty()` | `ValueEmpty` | `Kind()` | An empty cell. The zero `Value` is also empty. |

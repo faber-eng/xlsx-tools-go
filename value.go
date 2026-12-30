@@ -1,6 +1,11 @@
 package xlsx
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
+
+const maxExactInteger = 1 << 53
 
 type ValueKind uint8
 
@@ -43,7 +48,18 @@ func Number(number float64) Value {
 }
 
 func Int(number int64) Value {
+	if number > maxExactInteger || number < -maxExactInteger {
+		return exactInteger(strconv.FormatInt(number, 10))
+	}
 	return Value{kind: ValueNumber, number: float64(number)}
+}
+
+func exactInteger(digits string) Value {
+	return Value{kind: ValueText, flag: true, text: digits}
+}
+
+func (v *Value) isExactInteger() bool {
+	return v.kind == ValueText && v.flag
 }
 
 func Bool(flag bool) Value {
