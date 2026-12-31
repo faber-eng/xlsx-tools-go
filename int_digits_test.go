@@ -181,3 +181,80 @@ func TestAConditionalFormatRefusesAnIntPastTheExactRange(t *testing.T) {
 		}
 	}
 }
+
+func TestIntKeepsItsDigitsAsTheTextOfALink(t *testing.T) {
+	for _, item := range largeIntegers {
+		var output bytes.Buffer
+		writer, err := NewWriter(&output, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		link := Link("https://example.com/").WithText(Int(item.number))
+		if err := writer.WriteObjects([]map[string]any{{"a": link}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		values := tplRowsOf(t, output.Bytes(), 0)[2]
+		if len(values) != 1 {
+			t.Fatalf("%s: %d cells", item.digits, len(values))
+		}
+		formula, isFormula := values[0].AsFormula()
+		if !isFormula {
+			t.Fatalf("%s: the link has the kind %v", item.digits, values[0].Kind())
+		}
+		expectInteger(t, "link text", formula.Result, item.number, item.digits, ValueText)
+	}
+}
+
+func TestIntKeepsItsDigitsInASingleTemplateValue(t *testing.T) {
+	var source bytes.Buffer
+	writer, err := NewWriter(&source, Options{SheetName: "Data"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteRows([]Row{{Cells: []Cell{{Value: Text("{{id}}")}, {Value: Text("{{plain}}")}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteRows([]Row{{Cells: []Cell{{Value: Text("{{item}}")}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range largeIntegers {
+		filled := tplFill(t, source.Bytes(), []map[string]any{{"item": "x"}}, map[string]any{"id": Int(item.number), "plain": item.number}, TemplateOptions{Area: CellArea("Data", "A2")})
+		values := tplRowsOf(t, filled.data, 0)[1]
+		if len(values) != 2 {
+			t.Fatalf("%s: %d cells", item.digits, len(values))
+		}
+		for index, found := range values {
+			expectInteger(t, fmt.Sprintf("single value %d", index), found, item.number, item.digits, item.kind)
+		}
+	}
+}
+
+func TestAnUnsignedIntegerPastInt64KeepsItsDigits(t *testing.T) {
+	object := map[string]any{"a": uint64(math.MaxUint64), "b": uint64(math.MaxInt64) + 1}
+	var output bytes.Buffer
+	writer, err := NewWriter(&output, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteObjects([]map[string]any{object}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	values := tplRowsOf(t, output.Bytes(), 0)[2]
+	if len(values) != 2 {
+		t.Fatalf("%d cells", len(values))
+	}
+	for index, want := range []string{"18446744073709551615", "9223372036854775808"} {
+		if text, isText := values[index].AsText(); !isText || text != want {
+			t.Errorf("got %q, text %t, want %q", text, isText, want)
+		}
+	}
+}
