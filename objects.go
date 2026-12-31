@@ -9,11 +9,10 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
-
-const maxExactInteger = 1 << 53
 
 type FormulaValue struct {
 	Formula string
@@ -176,13 +175,6 @@ func fillObjectCell(cell *Cell, raw any) error {
 	return err
 }
 
-func integerValue(number int64) Value {
-	if number > maxExactInteger || number < -maxExactInteger {
-		return Text(fmt.Sprint(number))
-	}
-	return Int(number)
-}
-
 func plainValue(raw any) (Value, error) {
 	switch value := raw.(type) {
 	case nil:
@@ -192,9 +184,9 @@ func plainValue(raw any) (Value, error) {
 	case bool:
 		return Bool(value), nil
 	case int:
-		return integerValue(int64(value)), nil
+		return Int(int64(value)), nil
 	case int64:
-		return integerValue(value), nil
+		return Int(value), nil
 	case float64:
 		return Number(value), nil
 	case time.Time:
@@ -221,10 +213,10 @@ func reflectedValue(raw any) (Value, error) {
 	case reflect.Bool:
 		return Bool(reflected.Bool()), nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return integerValue(reflected.Int()), nil
+		return Int(reflected.Int()), nil
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 		if reflected.Uint() > maxExactInteger {
-			return Text(fmt.Sprint(reflected.Uint())), nil
+			return exactInteger(strconv.FormatUint(reflected.Uint(), 10)), nil
 		}
 		return Int(int64(reflected.Uint())), nil
 	case reflect.Float32, reflect.Float64:

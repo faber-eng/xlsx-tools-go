@@ -136,6 +136,10 @@ func (w *csvFieldWriter) appendScalar(dst []byte, scalar []byte) []byte {
 func (w *csvFieldWriter) appendField(dst []byte, value *Value) []byte {
 	switch value.kind {
 	case ValueText:
+		if value.isExactInteger() {
+			w.scratch = append(w.scratch[:0], value.text...)
+			return w.appendScalar(dst, w.scratch)
+		}
 		return w.appendText(dst, value.text)
 	case ValueNumber:
 		if w.plainNumbers {
