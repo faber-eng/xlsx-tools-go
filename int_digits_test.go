@@ -2,6 +2,7 @@ package xlsx
 
 import (
 	"bytes"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -12,6 +13,8 @@ var largeIntegers = []struct {
 	digits string
 	kind   ValueKind
 }{
+	{1<<53 - 1, "9007199254740991", ValueNumber},
+	{-(1<<53 - 1), "-9007199254740991", ValueNumber},
 	{1 << 53, "9007199254740992", ValueNumber},
 	{-(1 << 53), "-9007199254740992", ValueNumber},
 	{1<<53 + 1, "9007199254740993", ValueText},
@@ -19,6 +22,20 @@ var largeIntegers = []struct {
 	{1234567890123456789, "1234567890123456789", ValueText},
 	{math.MaxInt64, "9223372036854775807", ValueText},
 	{math.MinInt64, "-9223372036854775808", ValueText},
+}
+
+func expectInteger(t *testing.T, label string, found Value, number int64, digits string, kind ValueKind) {
+	t.Helper()
+	if found.Kind() != kind {
+		t.Errorf("%s, %s: kind %v, want %v", label, digits, found.Kind(), kind)
+		return
+	}
+	if text, isText := found.AsText(); isText && text != digits {
+		t.Errorf("%s, %s: text %q", label, digits, text)
+	}
+	if value, isNumber := found.AsNumber(); isNumber && value != float64(number) {
+		t.Errorf("%s, %s: number %v", label, digits, value)
+	}
 }
 
 func readShownCells(t *testing.T, options Options, row Row) []Value {
@@ -91,23 +108,62 @@ func TestIntKeepsItsDigitsInCSVWithoutAFormulaGuard(t *testing.T) {
 
 func TestIntKeepsItsDigitsInEachKindOfCell(t *testing.T) {
 	for _, item := range largeIntegers {
-		if item.kind == ValueNumber {
-			continue
-		}
 		value := Int(item.number)
-		values := readShownCells(t, Options{DetectNumbers: true}, Row{Cells: []Cell{
+		cells := []Cell{
 			{Value: value},
 			{Value: value, Type: TypeNumber},
 			{Value: Formula("A9").WithResult(value).Value()},
 			{Value: Comment("note").On(value)},
-		}})
-		if len(values) != 4 {
-			t.Fatalf("%d cells", len(values))
+		}
+		for _, header := range []bool{false, true} {
+			values := readShownCells(t, Options{DetectNumbers: true}, Row{Cells: cells, Header: header})
+			if len(values) != len(cells) {
+				t.Fatalf("header %t: %d cells", header, len(values))
+			}
+			for index, found := range values {
+				expectInteger(t, fmt.Sprintf("header %t, cell %d", header, index), found, item.number, item.digits, item.kind)
+			}
+		}
+	}
+}
+
+func TestIntKeepsItsDigitsInObjects(t *testing.T) {
+	for _, item := range largeIntegers {
+		object := map[string]any{"a": Int(item.number), "b": item.number, "c": int(item.number)}
+		if item.number > 0 {
+			object["d"] = uint64(item.number)
+		}
+		var output bytes.Buffer
+		writer, err := NewWriter(&output, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.WriteObjects([]map[string]any{object}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		values := tplRowsOf(t, output.Bytes(), 0)[2]
+		if len(values) != len(object) {
+			t.Fatalf("%s: %d cells", item.digits, len(values))
 		}
 		for index, found := range values {
-			if text, isText := found.AsText(); !isText || text != item.digits {
-				t.Errorf("%s, cell %d: kind %v, text %q", item.digits, index, found.Kind(), text)
-			}
+			expectInteger(t, fmt.Sprintf("object cell %d", index), found, item.number, item.digits, item.kind)
+		}
+	}
+}
+
+func TestIntKeepsItsDigitsInATemplate(t *testing.T) {
+	source := tplSimpleTemplate(t)
+	for _, item := range largeIntegers {
+		filled := tplFill(t, source, []map[string]any{{"date": Int(item.number), "item": item.number, "qty": Int(item.number)}}, nil, TemplateOptions{})
+		values := tplRowsOf(t, filled.data, 0)[5]
+		if len(values) < 3 {
+			t.Fatalf("%s: %d cells", item.digits, len(values))
+		}
+		for index, found := range values[:3] {
+			expectInteger(t, fmt.Sprintf("template cell %d", index), found, item.number, item.digits, item.kind)
 		}
 	}
 }

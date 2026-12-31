@@ -16,6 +16,7 @@
 
 ### Changed
 
+- **`Int` past 2^53 (9,007,199,254,740,992), or below -2^53, now makes a text cell with all the digits.** Before, it made a number with other last digits, for example for a 19-digit ID. Excel functions such as `SUM` ignore a text cell. To keep the number, use `Number(float64(id))`. This applies to rows, formula results, templates and `NewCSVWriter`. A CSV file now has all the digits. `AsNumber` returns false for such a value, and `AsText` gives the digits. A conditional format gives an error for it. A plain Go integer in `WriteObjects` was already text.
 - The conformance tests now use the npm package 0.39.1.
 
 ## 0.28.2 (2026-12-30)
