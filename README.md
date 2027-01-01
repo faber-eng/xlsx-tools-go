@@ -939,7 +939,7 @@ if _, err := writer.Close(); err != nil {
 
 **Values** are `Value` types, as in cells:
 
-- `Number` or `Int`. The size must be less than 1e308. A number other than 0 with a size below 2.2250738585072014e-308 is an error.
+- `Number` or `Int`. The size must be less than 1e308. A number other than 0 with a size below 2.2250738585072014e-308 is an error. An `Int` past 2^53 (9,007,199,254,740,992), or below -2^53, is an error too. Use `Number(float64(id))` for the nearest number, or `Text`.
 - `Text` of 255 UTF-16 units at most. Excel ignores the case when it compares texts.
 - `Bool`.
 - `Date` from 1900-03-01. It uses `Options.Location`.
