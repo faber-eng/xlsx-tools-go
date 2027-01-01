@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.28.3 (2027-01-01)
+
+### Fixed
+
+- **A date that Excel cannot store no longer becomes an empty cell.** A `Date` before 1900-03-01 or after 9999-12-31 is now text such as `1899-06-01`, as the README says. Before, the cell was empty and there was no error. If your data has such dates, for example dates of birth, check the files that you made. The zero `time.Time` stays an empty cell.
+- **A wrong value in a style no longer damages the file.** `TextAlign`, `BorderStyle` and `FontSize` now give an error for a value that Excel does not know. Before, the writer put the value into the file without a check. If your program takes these values from users, update now.
+- `SkipRows` skips all its rows after a cell with a rowspan. Before, it stopped at the last row of the rowspan, so the next row could be too high in the sheet. Check your files if you use `SkipRows` below a cell with a rowspan.
+- A header row after `SkipRows` inside a rowspan keeps the column types and formats of the header.
+- **A damaged sheet no longer loses a row without an error.** When the start or the end tag of a row is missing or has a wrong name, the reader now gives `CodeBadXML`. Before, it could drop the row or give it a wrong number. This applies to `.xlsx` and SpreadsheetML files.
+- An `.xlsx` row or cell with an extension list (`extLst`) keeps its values, also when the list has elements with the names of rows or cells.
+- A number in a cell can have each white space of JavaScript around it, as in the npm package. An example is a no-break space. Before, the reader gave `CodeBadValue`.
+- A zip directory that ends too early gives `CodeBadZip`, also when the name of its last entry is too long. Before, it gave `CodeLimit`.
+- The README table of differences from the npm package had two wrong rows. The npm package also puts quotes around a number that contains the CSV delimiter, and it also keeps a year below 100. The table has six new rows.
+
+### Changed
+
+- **`Int` past 2^53 (9,007,199,254,740,992), or below -2^53, now makes a text cell with all the digits.** Before, it made a number with other last digits, for example for a 19-digit ID. Excel functions such as `SUM` ignore a text cell. To keep the number, use `Number(float64(id))`. This applies to rows, formula results, templates and `NewCSVWriter`. A CSV file now has all the digits. `AsNumber` returns false for such a value, and `AsText` gives the digits. A conditional format gives an error for it. A plain Go integer in `WriteObjects` was already text.
+- The conformance tests now use the npm package 0.39.1.
+
 ## 0.28.2 (2026-12-30)
 
 ### Fixed

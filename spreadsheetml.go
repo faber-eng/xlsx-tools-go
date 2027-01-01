@@ -288,9 +288,11 @@ func isIgnoredSMLElement(name []byte) bool {
 }
 
 type smlRowsHandler struct {
+	scanner      *xmlScanner
 	conversion   smlConversion
 	yield        func(ReadRow, error) bool
 	wanting      bool
+	rowOpen      bool
 	lastRow      int
 	lastQueued   int
 	rowNumber    int
@@ -333,6 +335,8 @@ func (h *smlRowsHandler) open(name []byte, attributes *xmlAttributes) error {
 	switch string(name) {
 	case "Row":
 		return h.openRow(attributes)
+	case "Table":
+		h.scanner.markElement()
 	case "Cell":
 		return h.openCell(attributes)
 	case "Data":
@@ -387,12 +391,22 @@ func (h *smlRowsHandler) close(name []byte) error {
 	case "Row":
 		return h.closeRow()
 	case "Table":
+		if err := h.scanner.endMarkedElement(); err != nil {
+			return err
+		}
+		if h.rowOpen {
+			return h.scanner.fail("the rows end inside a row")
+		}
 		return errSheetEnded
 	}
 	return nil
 }
 
 func (h *smlRowsHandler) openRow(attributes *xmlAttributes) error {
+	if h.rowOpen {
+		return h.scanner.fail("a row starts inside a row")
+	}
+	h.rowOpen = true
 	declaredText, found := attributes.get("Index")
 	declared := integerAttribute(declaredText, found)
 	number := h.lastRow + 1
@@ -421,6 +435,10 @@ func (h *smlRowsHandler) openRow(attributes *xmlAttributes) error {
 }
 
 func (h *smlRowsHandler) closeRow() error {
+	if !h.rowOpen {
+		return h.scanner.fail("a row has no start tag")
+	}
+	h.rowOpen = false
 	values := h.values
 	length := len(values)
 	for length > 0 && values[length-1].kind == ValueEmpty {
@@ -768,6 +786,7 @@ func (b *spreadsheetMLBook) rows(options ReadOptions, sheet int, yield func(Read
 	handler := &smlRowsHandler{conversion: conversion, yield: yield}
 	start, end := b.index.starts[sheet], b.index.ends[sheet]
 	scanner := newOffsetXMLScanner(handler, spreadsheetMLPart, start, decodeRawText(b.file.view))
+	handler.scanner = scanner
 	scanner.hintSize(end - start)
 	reader := &nulCheckReader{inner: newRangeReader(b.file.source, start, end, b.budget, b.closed)}
 	err := scanner.scan(reader)

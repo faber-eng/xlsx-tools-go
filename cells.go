@@ -230,6 +230,13 @@ func (c *gridCell) setDate(serial float64, style *Style, cellType CellType, colu
 	c.setNumber(serial, style, format)
 }
 
+func unstorableDateText(moment time.Time, location *time.Location) string {
+	if moment.IsZero() {
+		return ""
+	}
+	return string(appendDateText(nil, moment, location))
+}
+
 func fillGridCell(dst *gridCell, value *Value, style *Style, cellType CellType, column columnFormat, options typingOptions) {
 	effectiveType := cellType
 	if effectiveType == "" {
@@ -240,7 +247,7 @@ func fillGridCell(dst *gridCell, value *Value, style *Style, cellType CellType, 
 	case ValueDate:
 		serial, valid := dateToSerial(value.moment, options.location)
 		if !valid {
-			dst.style = *style
+			dst.setText(unstorableDateText(value.moment, options.location), style)
 			return
 		}
 		dst.setDate(serial, style, effectiveType, column.numberFormat)

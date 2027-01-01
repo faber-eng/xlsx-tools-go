@@ -77,10 +77,14 @@ type xmlScanner struct {
 	finish        int64
 	skipName      []byte
 	skipDepth     int
+	skipNested    bool
+	skipLevel     int
 	sizeHint      int
 	minFill       int
 	chars         xmlCharChecker
 	documentStart int64
+	markedDepth   int
+	markedFinish  int64
 }
 
 func newXMLScanner(handler xmlHandler, part string) *xmlScanner {
@@ -98,6 +102,29 @@ func (s *xmlScanner) hintSize(size int64) {
 func (s *xmlScanner) skipToClose(name string) {
 	s.skipName = []byte(name)
 	s.skipDepth = s.depth - 1
+	s.skipNested = false
+}
+
+func (s *xmlScanner) skipElement(name string) {
+	s.skipToClose(name)
+	s.skipNested = true
+	s.skipLevel = 0
+}
+
+func (s *xmlScanner) markElement() {
+	s.markedDepth = s.depth
+	s.markedFinish = s.finish
+}
+
+func (s *xmlScanner) endMarkedElement() error {
+	outside := s.markedDepth - 1
+	if s.finish == s.markedFinish {
+		outside = s.markedDepth
+	}
+	if s.depth != outside {
+		return s.fail("an end tag does not close its element")
+	}
+	return nil
 }
 
 func (s *xmlScanner) tooDeep() error {
@@ -365,6 +392,10 @@ func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
 				return open, err
 			}
 			if bytes.Equal(buffer[nameStart:nameEnd], s.skipName) {
+				if s.skipNested && s.skipLevel > 0 {
+					s.skipLevel--
+					continue
+				}
 				name := s.skipName
 				s.skipName = nil
 				s.depth = s.skipDepth
@@ -381,8 +412,22 @@ func (s *xmlScanner) skipScan(buffer []byte, from int) (int, error) {
 			if err := s.checkToken(buffer, open, position); err != nil {
 				return open, err
 			}
+			if s.skipNested && opensElement(buffer[open+1:end], s.skipName) {
+				s.skipLevel++
+			}
 		}
 	}
+}
+
+func opensElement(tag, localName []byte) bool {
+	if len(tag) < 2 || tag[len(tag)-2] == '/' {
+		return false
+	}
+	nameEnd := 0
+	for nameEnd < len(tag)-1 && !isXMLSpace(tag[nameEnd]) {
+		nameEnd++
+	}
+	return bytes.Equal(localXMLName(tag[:nameEnd]), localName)
 }
 
 func endOfStartTag(buffer []byte, from int) int {

@@ -4,7 +4,7 @@
 
 Write, read and convert Excel files in Go, with flat memory for any number of rows. Default limits on text, cells and output stop a small file that makes very much output. See [Read files from users](#read-files-from-users).
 
-This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.38.1. This document is for Go version v0.28.2.
+This is the Go version of [`@faber-eng/xlsx-tools`](https://github.com/faber-eng/xlsx-tools). For the same input, the two libraries write the same sheet XML. For the same file, they read the same rows. Tests compare the writer, the reader, the conversions, the CSV writer and the templates with the npm package 0.39.1. This document is for Go version v0.28.3.
 
 [Install](#install) · [Quick start](#quick-start) · [Guides](#guides) · [Reference](#reference) · [Limits](#limits) · [Performance](#performance) · [Docs](https://xlsx-tools-go.faberengineering.tech/docs/) · [Changelog](https://github.com/faber-eng/xlsx-tools-go/blob/main/CHANGELOG.md) · [npm version](https://github.com/faber-eng/xlsx-tools)
 
@@ -480,7 +480,10 @@ if err := writer.WriteHeader(header); err != nil {
 
 - **Text that does not match the type stays text.** The export does not fail.
 - **Use `data-value` for formatted text.** For `$1,299.50`, write `<td data-value="1299.5">$1,299.50</td>`.
-- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too.
+- **Dates before 1 March 1900 stay text.** Excel shows these dates incorrectly. A date after 9999-12-31 23:59:59.999 stays text too. This is also the rule for `Date`: the cell gets the text `1899-06-01`, or `1899-06-01 10:30:00` with a time, in `Options.Location`. The zero `time.Time` is an empty cell, because programs use it for "no value".
+- **The writer removes characters that XML cannot hold.** These are control characters other than tab, line feed and carriage return, U+FFFE, U+FFFF, and bytes that are not valid UTF-8. The rest of the text stays, and there is no error.
+- **An empty text is an empty cell.** The reader gives `ValueEmpty` for it.
+- **`NaN` and infinity become the text `NaN` and `Infinity`.** Excel has no number for them. As the result of a formula, the writer leaves them out, but not in a cell of the type `text`.
 - **A time zone gives the UTC clock time.** Excel has no time zones. A text with `Z` or an offset (`+05:30`, `-0800`) becomes the UTC date and time. For example, `2026-12-05T14:30:00+02:00` becomes 12:30 on 5 December. The time zone of the computer and `Options.Location` have no effect on it. The zone is valid only after a time. The hours of the offset are 0 to 23, and the minutes are 0 to 59. The date and time after the shift must be in the range of Excel. A text that breaks one of these rules stays text. `2026-12-05+05:00` and `2024-01-15-1234` have no time, so they stay text.
 - **A date without a format** gets `yyyy-mm-dd`. A date and time without a format gets `yyyy-mm-dd hh:mm:ss`.
 
@@ -502,6 +505,12 @@ Put CSS in the `style` attribute of `<td>`, `<th>` or `<tr>`. A style on a cell 
 Classes: `text-left`, `text-center`, `text-right`, `bold`, `font-bold`, `font-normal`, `border-none`.
 
 The default style is Calibri 11, centered text that goes on more than one line when necessary, thin borders and no fill. Excel shows its gridlines. Set `BackgroundColor` or the CSS `background-color` to fill a cell. The values `none` and `transparent` also give no fill.
+
+A `Style` refuses a value that Excel does not know:
+
+- `TextAlign` takes `left`, `center`, `right`, `justify`, `fill`, `general`, `centerContinuous` and `distributed`.
+- `BorderStyle` takes `none`, `thin`, `medium`, `thick`, `hair`, `dotted`, `dashed`, `double`, `dashDot`, `dashDotDot`, `mediumDashed`, `mediumDashDot`, `mediumDashDotDot` and `slantDashDot`.
+- `FontSize` takes a number from 1 to 409. 0 is the default size.
 
 `Style.Underline` is `UnderlineOn` or `UnderlineOff`. In CSS, `text-decoration: underline` and `text-decoration: none` set it.
 
@@ -621,6 +630,7 @@ A link makes a `HYPERLINK` formula in the cell. The cell is blue and underlined,
 ```
 
 - The schemes `http`, `https`, `mailto`, `ftp` and `file` make a link. A link that starts with `#` goes to a cell. A link without a scheme, for example `page.html`, also makes a link. Other schemes, for example `javascript:`, make no link.
+- A link with an empty text shows the address.
 - A link has 255 characters at most. This is the Excel limit of `HYPERLINK`.
 - A cell cannot have a formula and a link. This causes an error.
 
@@ -1678,7 +1688,7 @@ func (w *Workbook) ToXlsx(dst io.Writer, options XlsToXlsxOptions) (Result, erro
 
 The options are in [XlsxToCSVOptions](#xlsxtocsvoptions).
 
-- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`. A number, a date or a boolean also gets quotes when its text contains the delimiter, for example a decimal point as the delimiter. The npm package does not do this.
+- A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`. A number, a date or a boolean also gets quotes when its text contains the delimiter, for example a decimal point as the delimiter.
 - A number has the same text as `String(number)` in JavaScript. A boolean is `TRUE` or `FALSE`. An empty cell is empty. A date is `YYYY-MM-DD` when the time is 00:00:00.000, and `YYYY-MM-DD HH:MM:SS` when it is not. Milliseconds follow (`.mmm`) only when they are not zero. The time zone is `Location` (`time.Local` by default). With `SerialDates`, a date cell gives its serial number.
 - Each row has its own number of fields. The reader gives no trailing empty cells, so a row can have fewer fields than the header. To pad the rows, a function must look ahead, and memory would grow.
 - A row that is missing in the file is not written. With `BlankRows` it is an empty line.
@@ -1757,6 +1767,7 @@ fmt.Println(summary.Rows, summary.Bytes)
 - `Abort` is safe from any goroutine. Call the other methods one at a time. See [Stop a writer and use one call at a time](#stop-a-writer-and-use-one-call-at-a-time).
 - A formula value or a rich text value causes a `*ConvertError` with `ConvertBadValue`. For a formula, write the field `Result`. For rich text, write the plain text.
 - The text of a value is the same as in `XlsxToCSV`. A number has the text of `String(number)` in JavaScript, and `NaN` and `Infinity` too. A boolean is `TRUE` or `FALSE`. A date is `YYYY-MM-DD`, or `YYYY-MM-DD HH:MM:SS` with `.mmm` when the milliseconds are not zero. An empty value is an empty field. A row with no values is an empty line, and a row with one empty value is `""`.
+- The zero `time.Time` is the text `0001-01-01` here. In an `.xlsx` file it is an empty cell.
 - A field has quotes when it contains the delimiter, `"`, CR or LF, or has a space at the start or at the end. A `"` becomes `""`.
 - **Formula escape.** By default, a text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` at the start (CSV injection guard). Numbers, booleans and dates do not change, so `-5` stays `-5`. Set `NoEscapeFormulas` to write the text as it is.
 - A row of more than 16,384 values causes a `*ConvertError` with `ConvertTooManyFields`, and `Record` is the row number. The writer checks the length before it reads any value.
@@ -2122,7 +2133,9 @@ The writer and the reader use one `Value` type. Use `Kind()`, `AsText`, `AsNumbe
 | Make a value | Kind | Read with | Excel cell |
 |---|---|---|---|
 | `Text(string)` | `ValueText` | `AsText` | Text. |
-| `Number(float64)`, `Int(int64)` | `ValueNumber` | `AsNumber` | A number. |
+| `Number(float64)` | `ValueNumber` | `AsNumber` | A number. |
+| `Int(int64)` up to 2^53 (9,007,199,254,740,992) | `ValueNumber` | `AsNumber` | A number. |
+| `Int(int64)` past 2^53, or below -2^53 | `ValueText` | `AsText` | Text with all the digits, because an Excel number cannot hold them. Use `Number(float64(id))` for the nearest number. |
 | `Bool(bool)` | `ValueBoolean` | `AsBool` | TRUE or FALSE. |
 | `Date(time.Time)` | `ValueDate` | `AsTime` | A date. Excel shows it with the number format of the cell or the column. |
 | `Empty()` | `ValueEmpty` | `Kind()` | An empty cell. The zero `Value` is also empty. |
@@ -2130,6 +2143,8 @@ The writer and the reader use one `Value` type. Use `Kind()`, `AsText`, `AsNumbe
 | `Comment(text).On(value)` | `ValueComment` | `Kind()` | The cell of `value` with a note. See [Comments](#comments). |
 | `Formula(text)` with `WithResult`, `WithArray` | `ValueFormula` | `AsFormula` | A live formula. See [Read formulas](#read-formulas). |
 | `Link(url)` with `WithText`, `Image(source)` | | | A link or a picture, in `WriteObjects`. |
+
+Do not compare an `Int` past 2^53 with `==`. It is not equal to a `Text` with the same digits. Compare the results of `AsText`.
 
 What the reader gives for each cell:
 
@@ -2268,7 +2283,12 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | A limit of 0 in a struct field | `MaxOutputBytes`, `MaxCells` and `MaxHTMLCells` use the default for 0. | An option that is not set uses the default. |
 | Reader limits of the text formats | The units are bytes. | The units are characters. |
 | Keys of objects | Without `Columns`, the keys of the first object are in alphabetical order. | The keys keep their order. |
-| CSV output | A number, a date or a boolean gets quotes when its text contains the delimiter. | No quotes. |
+| Keys of an object or a map inside a value | The JSON text has the keys of a map in alphabetical order. | The keys keep their order. |
+| A date or a number that is not finite, inside a nested value | A date has the RFC 3339 form of Go. `NaN` and infinity cause an error. | A date has the form of `toISOString()`. `NaN` and infinity become `null`. |
+| An empty `Delimiter` or `EOL` | The default. | A `BAD_OPTION` error. |
+| A style without a setting, in a row with `Sparse` | `Style{}` is no style, so an empty cell is not in the file. | `style: {}` writes an empty cell with a style. |
+| The date 0001-01-01 00:00 UTC in an `.xlsx` cell | It is the zero `time.Time`, so the cell is empty. | The text of the date. |
+| A lone UTF-16 surrogate from the `_xD800_` form in a text | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in an `.xls` string | U+FFFD. | JavaScript keeps it. |
 | A lone UTF-16 surrogate in UTF-16 CSV input | U+FFFD. | JavaScript keeps it, and the XML writer removes it. |
 | Row queue | None. The reader gives each row to your loop at once. | A queue with a pause at 1,048,576 cell slots. |
@@ -2293,7 +2313,6 @@ The two libraries write the same sheet XML and read the same rows. These parts d
 | Conditional formats | Constructors such as `CellValueFormat`. A color scale takes 2 or 3 points in order. | Objects with `type`. A color scale takes `min`, `mid` and `max`. |
 | A tag in the HTML of the writer | `WriteHTML` limits a tag to 1,048,576 bytes. `WriteChunk`, `WriteHeader` and `Convert` have no limit for a tag. | No limit (the input is one string). |
 | Collect a sheet | `Collect(seq, maxRows)` on the iterator. 0 gives the default of 100,000. | `.toArray({ maxRows })` on the result of `readRows` and `readObjects`. |
-| A year below 100 in the ISO text that the reader types | The year stays as it is. `0050-06-01T00:00:00Z` is in the year 50. | JavaScript `Date.UTC` maps the years 0 to 99 to 1900 to 1999. |
 
 ### Errors
 
@@ -2308,7 +2327,7 @@ The code texts (`BAD_OPTION`, `BAD_CSV`, and so on) are the same as in the npm p
 | | `CodeEncrypted` | An `.xls` or `.xlsx` file with a password, opened without `WithPassword`. Also an `.ods` file with a password, or an encrypted zip entry. | Give `WithPassword`. For an `.ods` file, remove the password in LibreOffice. |
 | | `CodeWrongPassword` | The password does not open the file. | Give the right password. |
 | | `CodeMissingPart` | A compound file with no Workbook stream. | Check the file. |
-| | `CodeBadXML` | A SpreadsheetML file that is not valid, a DOCTYPE, or an entity. A surrogate reference with no pair, or a NUL character in SpreadsheetML. An HTML file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted value. A bad source name of an `.xlsx` or SpreadsheetML file in `XlsToXlsx`. | Check the file. |
+| | `CodeBadXML` | A sheet whose start and end tags do not agree at the end of its rows. A SpreadsheetML file that is not valid, a DOCTYPE, or an entity. A surrogate reference with no pair, or a NUL character in SpreadsheetML. An HTML file that ends inside a comment, a declaration, a `<script>` or `<style>` element, a `<plaintext>` element or a quoted value. A bad source name of an `.xlsx` or SpreadsheetML file in `XlsToXlsx`. | Check the file. |
 | | `CodeBadValue` | A value that the format does not allow. Examples: a shared formula without a master before it, a bad `ref`, a bad shared index, a bad array range. Also more rows in a sheet than the limit. | Check the file. |
 | | `CodeLimit` | A reader limit, or the output limit of a conversion to CSV or JSON. Examples: more than 256 levels of XML, 16 levels of tables, 256 attributes, more than 4,096 sheets, or 65,536 styles. Also a sheet name over 1,024 bytes or a relationship attribute over 4,096 bytes. Also an XML tag, text or comment with more than 1,048,576 characters. Also a read past `WithMaxTextBytes` or `WithMaxCells`, or an output past `MaxOutputBytes`. Also a sheet with more rows than the `maxRows` of `Collect`. See [Limits](#limits). | Set the limit higher, or reject the file. |
 | | `CodeUnsupported` | A flat `.fods` file, an OpenOffice.org 1.x file or an OpenDocument file that is not a spreadsheet. An XML file that is not SpreadsheetML, or an HTML page with no table. The main page of an Excel web page with frames. A file that is only the workbook part (`xl/workbook.xml`) of an `.xlsx` file. UTF-32 text or an encoding that the reader does not read. Comma-separated text, with a hint for `CSVToXlsx`. Excel 5.0 or 95 (BIFF5), or Excel 2.x to 4.x, with a message to save the file as `.xlsx`. `Rows` of a chart sheet or a macro sheet. A cell for a row that the reader already gave, with more rows between than the sort window holds. | Open the file in Excel and save it as `.xlsx`. For CSV, use `CSVToXlsx`. |
@@ -2368,7 +2387,7 @@ When a method of the writer returns an error, the writer stops the export. The n
 | **Writer** | | | |
 | Rows in each sheet, with the header | 1,048,576 | `MaxRows` (lower only) | `*SheetRowLimitError` |
 | Columns in a row | 16,384 | fixed | A `colspan` stops at column XFD. A cell that starts after it causes an error. |
-| Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. |
+| Text in a cell | 32,767 characters | fixed | The writer keeps the first 32,767 characters. The HTML reader keeps only these characters. The cut never splits a character. |
 | Different cell styles in a file, with the unlocked styles of protected sheets | 65,490 | fixed | `*WorkbookLimitError` with the code `LIMIT` |
 | Password of a sheet (`SheetProtection.Password`) | 1 to 255 UTF-16 units | fixed | Error |
 | Conditional formats on a sheet | 1,000 | fixed | Error |
@@ -2994,7 +3013,7 @@ The test `TestConformance` compares the output with files in `testdata/conforman
 - files that a port of the npm test builder wrote,
 - the file that the npm fuzz test found.
 
-The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.38.1 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.38.1 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
+The test `TestTextConformance` does the same for each file in `testdata/read/text/files`. The files are the Excel and hand-written text fixtures of the npm package and the hostile cases. The hostile cases are billion laughs, XXE, deep nesting, huge attributes, unclosed tags, `rowspan` amplification, invalid encodings, NUL bytes and the limits. The test compares the rows and the error codes for a path, an `io.ReaderAt` and a stream. The generators of the npm package 0.39.1 write the same files in `testdata/read` and `testdata/convert`. The test `TestCSVWriterConformance` compares the CSV writer with the npm package for each case in `testdata/csvwriter`. The generator with the npm package 0.39.1 writes the same files. To make these files again, run `node csv-writer.mjs` in `conformance`. It uses the pinned npm package. To use an npm checkout, set `XLSX_TOOLS_PACKAGE` to the path of its `dist/index.js`. To make the other files again after you change a case:
 
 ```sh
 cd conformance

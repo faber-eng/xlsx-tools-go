@@ -783,7 +783,8 @@ func (w *Workbook) readFormatRows(options ReadOptions, yield func(ReadRow, error
 		return err
 	}
 	defer reader.Close()
-	err = newXMLScanner(handler, part).scan(reader)
+	handler.scanner = newXMLScanner(handler, part)
+	err = handler.scanner.scan(reader)
 	switch {
 	case errors.Is(err, errReadStopped):
 		return nil

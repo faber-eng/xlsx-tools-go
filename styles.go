@@ -236,11 +236,32 @@ func (r *styleRegistry) addCellFormat(format string) (int, error) {
 	return r.cellFormats.indexOf(format), nil
 }
 
-func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
+func checkStyle(style Style) error {
 	switch style.VerticalAlign {
 	case "", "top", "center", "bottom":
 	default:
-		return "", errors.New(`xlsx: Cell style: VerticalAlign must be "top", "center" or "bottom"`)
+		return errors.New(`xlsx: Cell style: VerticalAlign must be "top", "center" or "bottom"`)
+	}
+	switch style.TextAlign {
+	case "", "left", "center", "right", "justify", "fill", "general", "centerContinuous", "distributed":
+	default:
+		return errors.New("xlsx: Cell style: TextAlign must be one of left, center, right, justify, fill, general, centerContinuous, distributed")
+	}
+	switch style.BorderStyle {
+	case "", "none", "thin", "medium", "thick", "hair", "dotted", "dashed", "double", "dashDot", "dashDotDot",
+		"mediumDashed", "mediumDashDot", "mediumDashDotDot", "slantDashDot":
+	default:
+		return errors.New("xlsx: Cell style: BorderStyle must be one of none, thin, medium, thick, hair, dotted, dashed, double, dashDot, dashDotDot, mediumDashed, mediumDashDot, mediumDashDotDot, slantDashDot")
+	}
+	if style.FontSize != 0 && !(style.FontSize >= minRunFontSize && style.FontSize <= maxFontSize) {
+		return fmt.Errorf("xlsx: Cell style: FontSize must be a number from %d to %d", minRunFontSize, maxFontSize)
+	}
+	return nil
+}
+
+func (r *styleRegistry) cellFormatXML(style Style) (string, error) {
+	if err := checkStyle(style); err != nil {
+		return "", err
 	}
 	fontID := r.fonts.indexOf(fontXML(style))
 	fillID := r.fills.indexOf(fillXML(style))

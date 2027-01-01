@@ -230,6 +230,9 @@ func (a *zipArchive) readEntries(directory zipDirectory) error {
 		extraLength := int(binary.LittleEndian.Uint16(header[30:]))
 		commentLength := int(binary.LittleEndian.Uint16(header[32:]))
 		if nameLength > maxZipNameBytes {
+			if _, err := reader.Discard(nameLength + extraLength + commentLength); err != nil {
+				return directoryReadError(err)
+			}
 			return readError(CodeLimit, fmt.Sprintf("A zip entry name is longer than %d bytes", maxZipNameBytes))
 		}
 		name = growBytes(name, nameLength)

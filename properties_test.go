@@ -589,22 +589,31 @@ func theStreamBlocksDoNotChangeATable(t testing.TB, c *choices) {
 
 func theReadBlocksDoNotChangeATable(t testing.TB, c *choices) {
 	for _, table := range c.blockTables() {
-		rest := c.maybeCut(table.rows + table.tail)
-		read := func(length int) propertyRead {
-			result := readProperty(t, strings.NewReader(table.head+table.filler(length)+rest), ReadOptions{BlankRows: true})
-			result.rows = result.rows[min(table.fillerRows, len(result.rows)):]
-			return result
+		theReadBlocksDoNotChange(t, c, table)
+	}
+}
+
+func theReadBlocksDoNotChangeOneTable(t testing.TB, c *choices) {
+	tables := c.blockTables()
+	theReadBlocksDoNotChange(t, c, tables[c.below(len(tables))])
+}
+
+func theReadBlocksDoNotChange(t testing.TB, c *choices, table blockTable) {
+	rest := c.maybeCut(table.rows + table.tail)
+	read := func(length int) propertyRead {
+		result := readProperty(t, strings.NewReader(table.head+table.filler(length)+rest), ReadOptions{BlankRows: true})
+		result.rows = result.rows[min(table.fillerRows, len(result.rows)):]
+		return result
+	}
+	want := read(1)
+	for range 4 {
+		start := 0
+		if c.next()%2 == 0 {
+			start = max(0, len(table.head)-len("<table>"))
 		}
-		want := read(1)
-		for range 4 {
-			start := 0
-			if c.next()%2 == 0 {
-				start = max(0, len(table.head)-len("<table>"))
-			}
-			before := start + textBlockBytes - len(table.head)
-			overhead := len(table.filler(before)) - before
-			wantSameRead(t, table.name, read(before-overhead-c.below(len(rest)+1)), want)
-		}
+		before := start + textBlockBytes - len(table.head)
+		overhead := len(table.filler(before)) - before
+		wantSameRead(t, table.name, read(before-overhead-c.below(len(rest)+1)), want)
 	}
 }
 
@@ -881,6 +890,7 @@ func TestProperties(t *testing.T) {
 		{"the blocks of WriteHTML do not change the file", 200, theBlocksOfWriteHTMLDoNotChangeTheFile},
 		{"a read opens at its limit", 100, aReadOpensAtItsLimit},
 		{"a sheet takes its row limit", 40, aSheetTakesItsRowLimit},
+		{"each row comes directly after the skipped rows", 200, eachRowComesAfterTheSkippedRows},
 		{"the cells are in order", 200, theCellsAreInOrder},
 		{"a limit stops the read", 60, aLimitStopsTheRead(largeFile)},
 		{"a fill keeps its values and the other parts", 100, aFillKeepsItsValuesAndTheOtherParts},
@@ -903,6 +913,6 @@ func TestThePropertyTextsAreValid(t *testing.T) {
 func FuzzPropertyRows(f *testing.F)       { fuzzProperty(f, theRowsComeBack) }
 func FuzzPropertyCSVFields(f *testing.F)  { fuzzProperty(f, aCSVFieldComesBack) }
 func FuzzPropertyConversion(f *testing.F) { fuzzProperty(f, aConversionToCSVAndBackKeepsTheTexts) }
-func FuzzPropertyBlocks(f *testing.F)     { fuzzProperty(f, theReadBlocksDoNotChangeATable) }
+func FuzzPropertyBlocks(f *testing.F)     { fuzzProperty(f, theReadBlocksDoNotChangeOneTable) }
 func FuzzPropertyWriteHTML(f *testing.F)  { fuzzProperty(f, theBlocksOfWriteHTMLDoNotChangeTheFile) }
 func FuzzPropertyTemplate(f *testing.F)   { fuzzProperty(f, aFillKeepsItsValuesAndTheOtherParts) }

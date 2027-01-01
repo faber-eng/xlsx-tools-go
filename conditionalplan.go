@@ -299,6 +299,9 @@ func (c *formatContext) operand(value Value, subject string) (string, error) {
 	case ValueBoolean:
 		return strings.ToUpper(strconv.FormatBool(value.flag)), nil
 	case ValueText:
+		if value.isExactInteger() {
+			return "", c.fail(": %s is a whole number past 2^53, and Excel cannot compare all its digits. Use Number for the nearest number, or Text", subject)
+		}
 		length := utf16Length(value.text)
 		if length > maxFormatText {
 			return "", c.fail(": the text of %s has more than %d characters", subject, maxFormatText)
